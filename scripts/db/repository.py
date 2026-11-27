@@ -45,6 +45,14 @@ class ProductRepository(Protocol):
         """ดู history ของสินค้าข้าม batch (commission/sales เปลี่ยนยังไง)"""
         ...
 
+    def get_product_by_id(self, product_id: int) -> Product | None:
+        """ดึงสินค้าตาม DB primary key"""
+        ...
+
+    def get_posted_item_ids(self) -> set[str]:
+        """ดึง item_id ของสินค้าที่เคยสร้างโพสต์แล้ว"""
+        ...
+
     # -- Post --
 
     def create_post(self, post: Post) -> int:

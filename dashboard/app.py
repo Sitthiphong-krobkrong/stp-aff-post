@@ -13,6 +13,7 @@ from dashboard.pages import (
     posts,
     products,
     record_stats,
+    select_caption,
 )
 
 st.set_page_config(
@@ -33,11 +34,13 @@ def main():
     st.sidebar.title("STP Picks")
     page = st.sidebar.radio(
         "เมนู",
-        ["ภาพรวม", "สินค้า", "โพสต์", "ผลลัพธ์", "บันทึกสถิติ"],
+        ["ภาพรวม", "เลือก & สร้าง Caption", "สินค้า", "โพสต์", "ผลลัพธ์", "บันทึกสถิติ"],
     )
 
     if page == "ภาพรวม":
         overview.render(repo)
+    elif page == "เลือก & สร้าง Caption":
+        select_caption.render(repo)
     elif page == "สินค้า":
         products.render(repo)
     elif page == "โพสต์":

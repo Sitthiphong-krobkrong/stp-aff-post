@@ -132,6 +132,29 @@ class SQLiteProductRepository:
         ).fetchall()
         return [self._row_to_product(r) for r in rows]
 
+    def get_product_by_id(self, product_id: int) -> Product | None:
+        row = self._conn.execute(
+            "SELECT * FROM products WHERE id = ?", (product_id,)
+        ).fetchone()
+        return self._row_to_product(row) if row else None
+
+    def get_posted_item_ids(self) -> set[str]:
+        """ดึง item_id ของสินค้าที่เคยสร้างโพสต์แล้ว (ทุก status)"""
+        rows = self._conn.execute(
+            """SELECT DISTINCT pr.item_id
+               FROM posts p JOIN products pr ON p.product_id = pr.id
+               WHERE pr.item_id != ''"""
+        ).fetchall()
+        return {r["item_id"] for r in rows}
+
+    def get_product_db_id(self, item_id: str) -> int | None:
+        """หา DB primary key ของสินค้าล่าสุดจาก item_id"""
+        row = self._conn.execute(
+            "SELECT id FROM products WHERE item_id = ? ORDER BY id DESC LIMIT 1",
+            (item_id,),
+        ).fetchone()
+        return row["id"] if row else None
+
     # -- Post --
 
     def create_post(self, post: Post) -> int:
