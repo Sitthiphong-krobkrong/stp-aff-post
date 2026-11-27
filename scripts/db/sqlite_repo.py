@@ -1,0 +1,279 @@
+"""
+SQLite implementation ของ ProductRepository
+DB file เก็บที่ output/stp_aff.db (อยู่ใน .gitignore แล้ว)
+"""
+
+import json
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+from scripts.db.models import SCHEMA_SQL
+from scripts.scrape import Post, PostStats, Product
+
+DEFAULT_DB_PATH = Path("output/stp_aff.db")
+
+
+class SQLiteProductRepository:
+    """SQLite implementation — ใช้สำหรับ local dev / single user"""
+
+    def __init__(self, db_path: Path = DEFAULT_DB_PATH):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._db_path = db_path
+        self._conn = sqlite3.connect(str(db_path))
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA foreign_keys=ON")
+        self._init_schema()
+
+    def _init_schema(self):
+        self._conn.executescript(SCHEMA_SQL)
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+    # -- save --
+
+    def save_batch(self, products: list[Product], batch_name: str = "") -> int:
+        now = datetime.now().isoformat()
+        cur = self._conn.execute(
+            "INSERT INTO batches (name, source, product_count, scraped_at) VALUES (?, ?, ?, ?)",
+            (batch_name, "shopee", len(products), now),
+        )
+        batch_id = cur.lastrowid
+
+        for p in products:
+            self._conn.execute(
+                """INSERT OR REPLACE INTO products
+                   (batch_id, item_id, name, shop_name, affiliate_link,
+                    image_urls, commission_rate, sales_count, category,
+                    price_range, scraped_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    batch_id,
+                    p.item_id,
+                    p.name,
+                    p.shop_name,
+                    p.affiliate_link,
+                    json.dumps(p.image_urls, ensure_ascii=False),
+                    p.commission_rate,
+                    p.sales_count,
+                    p.category,
+                    p.price_range,
+                    p.scraped_at,
+                ),
+            )
+
+        self._conn.commit()
+        return batch_id
+
+    # -- read --
+
+    def get_batch(self, batch_id: int) -> list[Product]:
+        rows = self._conn.execute(
+            "SELECT * FROM products WHERE batch_id = ?", (batch_id,)
+        ).fetchall()
+        return [self._row_to_product(r) for r in rows]
+
+    def latest_batch(self) -> tuple[int, list[Product]] | None:
+        row = self._conn.execute(
+            "SELECT id FROM batches ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        batch_id = row["id"]
+        return batch_id, self.get_batch(batch_id)
+
+    def list_batches(self) -> list[dict]:
+        rows = self._conn.execute(
+            "SELECT id, name, source, product_count, scraped_at FROM batches ORDER BY id DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    # -- search --
+
+    def search_products(
+        self,
+        *,
+        min_commission: float | None = None,
+        min_sales: int | None = None,
+        category: str | None = None,
+        keyword: str | None = None,
+        limit: int = 50,
+    ) -> list[Product]:
+        clauses: list[str] = []
+        params: list = []
+
+        if min_commission is not None:
+            clauses.append("commission_rate >= ?")
+            params.append(min_commission)
+        if min_sales is not None:
+            clauses.append("sales_count >= ?")
+            params.append(min_sales)
+        if category:
+            clauses.append("category LIKE ?")
+            params.append(f"%{category}%")
+        if keyword:
+            clauses.append("(name LIKE ? OR shop_name LIKE ?)")
+            params.extend([f"%{keyword}%", f"%{keyword}%"])
+
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM products {where} ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+
+        rows = self._conn.execute(sql, params).fetchall()
+        return [self._row_to_product(r) for r in rows]
+
+    def get_product_history(self, item_id: str) -> list[Product]:
+        rows = self._conn.execute(
+            "SELECT * FROM products WHERE item_id = ? ORDER BY scraped_at DESC",
+            (item_id,),
+        ).fetchall()
+        return [self._row_to_product(r) for r in rows]
+
+    # -- Post --
+
+    def create_post(self, post: Post) -> int:
+        cur = self._conn.execute(
+            """INSERT INTO posts
+               (product_id, platform, caption, affiliate_link,
+                image_paths, status, posted_at, fb_post_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                post.product_id,
+                post.platform,
+                post.caption,
+                post.affiliate_link,
+                json.dumps(post.image_paths, ensure_ascii=False),
+                post.status,
+                post.posted_at,
+                post.fb_post_id,
+                post.created_at,
+            ),
+        )
+        self._conn.commit()
+        return cur.lastrowid
+
+    def update_post_status(self, post_id: int, status: str, fb_post_id: str = "") -> None:
+        params: list = [status]
+        set_clause = "status = ?"
+        if status == "posted":
+            set_clause += ", posted_at = ?"
+            params.append(datetime.now().isoformat())
+        if fb_post_id:
+            set_clause += ", fb_post_id = ?"
+            params.append(fb_post_id)
+        params.append(post_id)
+        self._conn.execute(f"UPDATE posts SET {set_clause} WHERE id = ?", params)
+        self._conn.commit()
+
+    def get_post(self, post_id: int) -> Post | None:
+        row = self._conn.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
+        return self._row_to_post(row) if row else None
+
+    def list_posts(self, status: str | None = None) -> list[Post]:
+        if status:
+            rows = self._conn.execute(
+                "SELECT * FROM posts WHERE status = ? ORDER BY id DESC", (status,)
+            ).fetchall()
+        else:
+            rows = self._conn.execute("SELECT * FROM posts ORDER BY id DESC").fetchall()
+        return [self._row_to_post(r) for r in rows]
+
+    # -- Post Stats --
+
+    def record_stats(self, stats: PostStats) -> int:
+        cur = self._conn.execute(
+            """INSERT INTO post_stats
+               (post_id, clicks, orders, commission, reach, engagement, recorded_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                stats.post_id,
+                stats.clicks,
+                stats.orders,
+                stats.commission,
+                stats.reach,
+                stats.engagement,
+                stats.recorded_at,
+            ),
+        )
+        self._conn.commit()
+        return cur.lastrowid
+
+    def get_post_stats(self, post_id: int) -> list[PostStats]:
+        rows = self._conn.execute(
+            "SELECT * FROM post_stats WHERE post_id = ? ORDER BY recorded_at DESC",
+            (post_id,),
+        ).fetchall()
+        return [self._row_to_stats(r) for r in rows]
+
+    def top_posts(self, order_by: str = "clicks", limit: int = 10) -> list[dict]:
+        # aggregate latest stats per post
+        allowed = {"clicks", "orders", "commission", "reach", "engagement"}
+        col = order_by if order_by in allowed else "clicks"
+        rows = self._conn.execute(
+            f"""SELECT p.id as post_id, pr.name as product_name,
+                       p.status, p.posted_at,
+                       COALESCE(s.clicks, 0) as clicks,
+                       COALESCE(s.orders, 0) as orders,
+                       COALESCE(s.commission, 0) as commission,
+                       COALESCE(s.reach, 0) as reach,
+                       COALESCE(s.engagement, 0) as engagement
+                FROM posts p
+                JOIN products pr ON p.product_id = pr.id
+                LEFT JOIN (
+                    SELECT post_id, clicks, orders, commission, reach, engagement,
+                           ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY recorded_at DESC) as rn
+                    FROM post_stats
+                ) s ON s.post_id = p.id AND s.rn = 1
+                ORDER BY {col} DESC
+                LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    # -- helpers --
+
+    @staticmethod
+    def _row_to_post(row: sqlite3.Row) -> Post:
+        return Post(
+            product_id=row["product_id"],
+            caption=row["caption"],
+            affiliate_link=row["affiliate_link"],
+            platform=row["platform"],
+            image_paths=json.loads(row["image_paths"]),
+            status=row["status"],
+            posted_at=row["posted_at"] or "",
+            fb_post_id=row["fb_post_id"],
+            created_at=row["created_at"],
+            id=row["id"],
+        )
+
+    @staticmethod
+    def _row_to_stats(row: sqlite3.Row) -> PostStats:
+        return PostStats(
+            post_id=row["post_id"],
+            clicks=row["clicks"],
+            orders=row["orders"],
+            commission=row["commission"],
+            reach=row["reach"],
+            engagement=row["engagement"],
+            recorded_at=row["recorded_at"],
+            id=row["id"],
+        )
+
+    @staticmethod
+    def _row_to_product(row: sqlite3.Row) -> Product:
+        return Product(
+            name=row["name"],
+            shop_name=row["shop_name"],
+            affiliate_link=row["affiliate_link"],
+            image_urls=json.loads(row["image_urls"]),
+            commission_rate=row["commission_rate"],
+            sales_count=row["sales_count"],
+            category=row["category"],
+            item_id=row["item_id"],
+            price_range=row["price_range"],
+            scraped_at=row["scraped_at"],
+        )
