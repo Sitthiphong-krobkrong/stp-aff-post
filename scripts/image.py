@@ -1,0 +1,134 @@
+"""
+IMAGE — gen รูปใหม่ผ่าน ChatGPT web (DALL-E)
+ส่งรูป original เป็น reference → prompt ให้ gen รูปใหม่ที่แสดงสินค้าเดียวกัน
+ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
+"""
+
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+from scripts.scrape import Product
+
+
+def build_gen_prompt(product: Product) -> str:
+    """สร้าง prompt สำหรับส่งให้ ChatGPT gen รูปใหม่"""
+    # ดึง keyword/feature จากชื่อสินค้า
+    name = product.name
+    category = product.category or "สินค้า"
+
+    prompt = (
+        f"I'm attaching a product photo as reference. "
+        f"Please generate a NEW, original product image that shows the same type of item: "
+        f'"{name}" (category: {category}).\n\n'
+        f"Requirements:\n"
+        f"- Create a completely new image, NOT a copy of the reference\n"
+        f"- Show the product clearly on a clean, simple background\n"
+        f"- Professional product photography style\n"
+        f"- Well-lit, high quality, appealing for social media\n"
+        f"- The product should match the general type and features of the reference\n"
+        f"- Do NOT include any text, watermarks, logos, or brand names in the image\n"
+        f"- Square aspect ratio (1:1)"
+    )
+    return prompt
+
+
+def build_chatgpt_instructions(product: Product, original_image_path: str) -> str:
+    """สร้าง step-by-step instructions สำหรับ Chrome MCP → ChatGPT flow"""
+    prompt = build_gen_prompt(product)
+
+    instructions = f"""
+=== ChatGPT Image Generation Steps ===
+
+Product: {product.name}
+Original image: {original_image_path}
+
+Steps:
+1. เปิด ChatGPT web (https://chatgpt.com)
+2. เริ่ม chat ใหม่ หรือใช้ chat ที่เปิดอยู่
+3. กดปุ่ม attachment (clip icon) แล้ว upload รูป:
+   {original_image_path}
+4. พิมพ์ prompt:
+   ---
+   {prompt}
+   ---
+5. รอให้ ChatGPT gen รูปเสร็จ
+6. กด download รูปที่ gen ได้
+7. Save ไปที่ output folder ของสินค้า
+
+Note:
+- ตรวจว่ารูปที่ gen ตรงกับสินค้าจริง ไม่บิดเบือน
+- ถ้ารูปไม่ดี ให้ขอ gen ใหม่
+- ห้ามใช้รูป original โดยตรง
+"""
+    return instructions
+
+
+# ---------------------------------------------------------------------------
+# Image file management
+# ---------------------------------------------------------------------------
+
+def get_output_dir(product: Product) -> Path:
+    """สร้าง output directory สำหรับสินค้า"""
+    slug = product.name[:40].replace(" ", "-").lower()
+    today = datetime.now().strftime("%Y-%m-%d")
+    output_dir = Path("output") / f"{today}-{slug}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
+
+
+def save_generated_image(source_path: Path, product: Product, index: int = 0) -> Path:
+    """Copy รูปที่ gen แล้วไปเก็บใน output/<product>/generated/"""
+    output_dir = get_output_dir(product)
+    gen_dir = output_dir / "generated"
+    gen_dir.mkdir(exist_ok=True)
+
+    ext = source_path.suffix or ".png"
+    dest = gen_dir / f"gen-{index}{ext}"
+    shutil.copy2(source_path, dest)
+    return dest
+
+
+def save_original_reference(source_path: Path, product: Product, index: int = 0) -> Path:
+    """Copy รูป original ไปเก็บเป็น reference (ห้ามโพสต์)"""
+    output_dir = get_output_dir(product)
+    orig_dir = output_dir / "original"
+    orig_dir.mkdir(exist_ok=True)
+
+    ext = source_path.suffix or ".jpg"
+    dest = orig_dir / f"ref-{index}{ext}"
+    shutil.copy2(source_path, dest)
+    return dest
+
+
+def list_generated_images(product: Product) -> list[Path]:
+    """List รูปที่ gen แล้วของสินค้า"""
+    output_dir = get_output_dir(product)
+    gen_dir = output_dir / "generated"
+    if not gen_dir.exists():
+        return []
+    return sorted(gen_dir.glob("gen-*"))
+
+
+def validate_generated_image(image_path: Path) -> dict:
+    """ตรวจเบื้องต้นว่ารูปที่ gen ใช้ได้"""
+    result = {"valid": True, "issues": []}
+
+    if not image_path.exists():
+        result["valid"] = False
+        result["issues"].append("ไฟล์ไม่พบ")
+        return result
+
+    size = image_path.stat().st_size
+    if size < 10_000:  # < 10KB น่าจะเป็นรูปเสีย
+        result["valid"] = False
+        result["issues"].append(f"ไฟล์เล็กเกินไป ({size} bytes)")
+
+    if size > 20_000_000:  # > 20MB ใหญ่เกินไป
+        result["issues"].append(f"ไฟล์ใหญ่มาก ({size // 1_000_000} MB)")
+
+    ext = image_path.suffix.lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+        result["issues"].append(f"format ไม่ปกติ: {ext}")
+
+    return result

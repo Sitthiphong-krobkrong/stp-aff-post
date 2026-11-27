@@ -8,6 +8,7 @@ import streamlit as st
 from scripts.db.sqlite_repo import SQLiteProductRepository
 
 from dashboard.pages import (
+    image_gen,
     overview,
     performance,
     posts,
@@ -34,13 +35,15 @@ def main():
     st.sidebar.title("STP Picks")
     page = st.sidebar.radio(
         "เมนู",
-        ["ภาพรวม", "เลือก & สร้าง Caption", "สินค้า", "โพสต์", "ผลลัพธ์", "บันทึกสถิติ"],
+        ["ภาพรวม", "เลือก & สร้าง Caption", "Gen รูปใหม่", "สินค้า", "โพสต์", "ผลลัพธ์", "บันทึกสถิติ"],
     )
 
     if page == "ภาพรวม":
         overview.render(repo)
     elif page == "เลือก & สร้าง Caption":
         select_caption.render(repo)
+    elif page == "Gen รูปใหม่":
+        image_gen.render(repo)
     elif page == "สินค้า":
         products.render(repo)
     elif page == "โพสต์":
