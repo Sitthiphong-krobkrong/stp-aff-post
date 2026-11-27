@@ -1,0 +1,19 @@
+# STP Aff Post — Default settings
+
+[shopee]
+# URL ของ affiliate dashboard
+dashboard_url = "https://affiliate.shopee.co.th"
+
+[caption]
+# สไตล์ caption
+style = "casual_thai"
+# ห้ามใส่ราคาในโพสต์
+no_price = true
+
+[image]
+# ใช้ ChatGPT web ผ่าน Chrome (ไม่ใช้ API)
+provider = "chatgpt_web"
+
+[output]
+# โฟลเดอร์เก็บ post packages
+dir = "output"
