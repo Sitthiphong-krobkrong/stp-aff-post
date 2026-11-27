@@ -1,22 +1,24 @@
 """
 Shopee affiliate scrape — orchestration script
-Claude Code เรียก script นี้เพื่อ run full scrape flow ผ่าน Chrome MCP
 
-Usage (จาก Claude Code):
-    python scripts/run_scrape.py [--batch-name NAME]
+Usage:
+    python scripts/run_scrape.py --import FILE.json   # import JSON จาก bookmarklet
+    python scripts/run_scrape.py --latest              # แสดง scrape ล่าสุด
+    python scripts/run_scrape.py --batches             # list ทุก batch
+    python scripts/run_scrape.py --stats               # top posts performance
 
-Flow:
-    1. เปิด Chrome MCP ไปที่ Shopee affiliate dashboard
-    2. อ่าน product listings จากหน้า dashboard
-    3. Extract ข้อมูล: name, shop, images, link, commission, sales
-    4. Save products JSON + download reference images
+Scrape flow:
+    1. เปิด Chrome → ไป affiliate.shopee.co.th/offer/product-link
+    2. เปิด DevTools console (F12) → paste bookmarklet.js → Enter
+    3. JSON file จะ download → import ด้วย --import
 """
 
 import argparse
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
-# เพิ่ม project root เข้า path เพื่อ import scripts module
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.db.sqlite_repo import SQLiteProductRepository
@@ -139,28 +141,116 @@ def show_stats():
     repo.close()
 
 
+def import_json(file_path: str, batch_name: str = ""):
+    """Import JSON ที่ได้จาก bookmarklet → save เข้า DB"""
+    path = Path(file_path)
+    if not path.exists():
+        # ลองหาใน Downloads folder
+        downloads = Path.home() / "Downloads" / file_path
+        if downloads.exists():
+            path = downloads
+        else:
+            print(f"ไม่พบไฟล์: {file_path}")
+            print(f"ลองหาใน Downloads: {downloads} — ก็ไม่เจอ")
+            return
+
+    with open(path) as f:
+        data = json.load(f)
+
+    raw_products = data.get("products", [])
+    if not raw_products:
+        print("ไม่พบสินค้าใน JSON file")
+        return
+
+    # แปลงเป็น Product objects
+    now = datetime.now().isoformat()
+    products = []
+    for i, p in enumerate(raw_products):
+        item_id = p.get("item_id", "") or f"scraped-{i}"
+        products.append(Product(
+            name=p.get("name", ""),
+            shop_name=p.get("shop_name", ""),
+            affiliate_link=p.get("affiliate_link", ""),
+            image_urls=p.get("image_urls", []),
+            commission_rate=p.get("commission_rate"),
+            sales_count=p.get("sales_count"),
+            category=p.get("category", ""),
+            item_id=item_id,
+            price_range=p.get("price_range", ""),
+            scraped_at=now,
+        ))
+
+    # filter สินค้าที่มีชื่อจริง (ไม่ใช่ help/footer links)
+    skip_keywords = ["ช่วยเหลือ", "นโยบาย", "Help Centre", "เงื่อนไข", "ติดต่อ"]
+    filtered = [
+        p for p in products
+        if p.name and len(p.name) > 3
+        and not any(kw in p.name for kw in skip_keywords)
+    ]
+
+    if not filtered:
+        print(f"หลัง filter เหลือ 0 สินค้า (จาก {len(products)} รายการ)")
+        return
+
+    # Save เข้า DB
+    if not batch_name:
+        batch_name = f"scrape-{datetime.now().strftime('%Y%m%d-%H%M')}"
+
+    repo = SQLiteProductRepository()
+    batch_id = repo.save_batch(filtered, batch_name=batch_name)
+    print(f"Import สำเร็จ: {len(filtered)} สินค้า → Batch #{batch_id} ({batch_name})")
+
+    # แสดง top 5
+    by_comm = sorted(filtered, key=lambda p: p.commission_rate or 0, reverse=True)
+    print("\nTop 5 by commission:")
+    for i, p in enumerate(by_comm[:5], 1):
+        comm = f"{p.commission_rate}%" if p.commission_rate else "N/A"
+        print(f"  {i}. {p.name[:50]} | commission: {comm}")
+
+    # Save JSON สำรองไว้ใน output/.scrape/
+    scrape_dir = Path(__file__).resolve().parent.parent / "output" / ".scrape"
+    scrape_dir.mkdir(parents=True, exist_ok=True)
+    backup = scrape_dir / path.name
+    if path.resolve() != backup.resolve():
+        import shutil
+        shutil.copy2(path, backup)
+        print(f"\nJSON backup: {backup}")
+
+    repo.close()
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Shopee affiliate scrape orchestration")
-    parser.add_argument("--steps", action="store_true", help="แสดง scrape steps")
+    parser = argparse.ArgumentParser(description="Shopee affiliate scrape")
+    parser.add_argument("--import", dest="import_file", help="Import JSON จาก bookmarklet")
     parser.add_argument("--latest", action="store_true", help="แสดง scrape ล่าสุด")
     parser.add_argument("--batches", action="store_true", help="แสดง list ทุก batch")
     parser.add_argument("--stats", action="store_true", help="แสดง top posts performance")
+    parser.add_argument("--steps", action="store_true", help="แสดง scrape steps")
     parser.add_argument("--batch-name", default="", help="ชื่อ batch สำหรับ save")
     args = parser.parse_args()
 
-    if args.steps:
-        print_steps()
+    if args.import_file:
+        import_json(args.import_file, args.batch_name)
     elif args.latest:
         show_latest()
     elif args.batches:
         show_batches()
     elif args.stats:
         show_stats()
-    else:
+    elif args.steps:
         print_steps()
-        print("---")
-        print("Claude Code: ใช้ Chrome MCP ทำตาม steps ด้านบน")
-        print("แล้วเรียก repo.save_batch() เพื่อบันทึกผลลัพธ์")
+    else:
+        print("Usage:")
+        print("  1. เปิด Chrome → affiliate.shopee.co.th/offer/product-link")
+        print("  2. F12 → Console → paste scripts/bookmarklet.js → Enter")
+        print("  3. JSON download แล้ว → import:")
+        print("     python scripts/run_scrape.py --import ~/Downloads/shopee-scrape-*.json")
+        print("")
+        print("Commands:")
+        print("  --import FILE   Import JSON จาก bookmarklet")
+        print("  --latest        แสดง scrape ล่าสุด")
+        print("  --batches       แสดง list ทุก batch")
+        print("  --stats         Top posts performance")
 
 
 if __name__ == "__main__":

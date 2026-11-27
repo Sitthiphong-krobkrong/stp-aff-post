@@ -1,0 +1,256 @@
+# Handoff: STP Affiliate Post Generator
+
+## สถานะปัจจุบัน (2026-11-27)
+
+Flow ทำครบ 1 รอบแรกสำเร็จแล้ว — SCRAPE → SELECT → CAPTION → IMAGE → PACKAGE
+
+### สิ่งที่ทำเสร็จแล้ว
+
+| Step | Status | รายละเอียด |
+|------|--------|------------|
+| SCRAPE | Done | ดึง 19 สินค้าจาก Shopee affiliate dashboard (Batch #5) |
+| SELECT | Done | เลือก Seagull Mini Food Chopper (comm 17%, sales 10K+, score สูงสุด) |
+| CAPTION | Done | เขียน caption ภาษาไทย casual + affiliate link |
+| IMAGE | Done | ChatGPT DALL-E gen รูปใหม่ 1536x1024 (2.8MB) |
+| PACKAGE | Done | `output/2026-11-27-seagull-food-chopper/` พร้อม review |
+
+### Post ที่สร้างแล้ว (ใน DB)
+
+| Post # | Product | Status | มี Link | มีรูป |
+|--------|---------|--------|---------|-------|
+| #5 | Seagull Food Chopper | draft | Yes | Yes (generated) |
+| #6 | P&P แผ่นลับเล็บแมว | ready | Yes | Yes (generated) |
+| #7 | โคมไฟข้างเตียง | draft | No | No |
+
+**Post #5 และ #6 พร้อม review** — Post #6 มีแพ็กเกจใน `output/2026-11-27-pp-cat-scratch-mat/` (`post.json` ระบุ `ready_for_review`; สถานะใน DB เป็น `ready`) ส่วน Post #7 ยังขาด affiliate link และรูปใหม่
+
+---
+
+## Architecture
+
+```
+stp-aff-post/
+├── CLAUDE.md              # Project instructions + hard boundaries
+├── AGENTS.md              # Agent instructions (Codex/Claude)
+├── pyproject.toml         # deps: streamlit, playwright
+│
+├── scripts/
+│   ├── scrape.py          # Dataclasses: Product, Post, PostStats + save/load helpers
+│   ├── scraper.py         # Playwright scraper (ใช้ไม่ได้กับ Shopee SSO → ดู "Scrape Method" ด้านล่าง)
+│   ├── run_scrape.py      # CLI: --import JSON, --latest, --batches, --stats
+│   ├── bookmarklet.js     # Chrome console bookmarklet สำหรับ manual scrape
+│   ├── select.py          # Product scoring: WEIGHTS = {comm:0.35, sales:0.30, images:0.15, fresh:0.20}
+│   ├── caption.py         # Caption generator: hook templates + banned phrases + CTA
+│   ├── image.py           # DALL-E prompt builder + image file management
+│   ├── package.py         # Create post package directory
+│   └── db/
+│       ├── models.py      # SQLite schema (batches, products, posts, post_stats)
+│       ├── sqlite_repo.py # SQLiteProductRepository — CRUD ทั้งหมด
+│       └── repository.py  # Abstract base (ไม่ได้ใช้งานจริง)
+│
+├── dashboard/             # Streamlit UI (scaffold แล้ว ยังไม่เสร็จ)
+│   ├── app.py
+│   └── pages/
+│       ├── overview.py, products.py, posts.py
+│       ├── performance.py, record_stats.py
+│       ├── select_caption.py, image_gen.py
+│
+├── templates/
+│   └── caption_fb.md      # Caption style guide
+│
+├── config/
+│   └── settings.toml      # App config
+│
+└── output/
+    ├── stp_aff.db                              # SQLite DB (batches, products, posts, stats)
+    ├── .scrape/shopee-scrape-2026-11-27.json   # Raw scrape JSON (19 products)
+    └── 2026-11-27-seagull-food-chopper/        # Post package (1 ตัวแรก)
+        ├── post.json       # {product_name, caption, affiliate_link, images, status}
+        ├── caption.txt
+        ├── product.json
+        ├── original/       # รูป reference จาก listing (ห้ามโพสต์)
+        └── generated/      # รูปที่ DALL-E gen ใหม่ (ใช้โพสต์ได้)
+            └── product.png
+```
+
+---
+
+## วิธี Scrape ที่ใช้ได้จริง
+
+### Method 1: AppleScript → Chrome JS injection (ใช้ได้ macOS เท่านั้น)
+
+Shopee affiliate dashboard ต้อง login ด้วย session จริง — Playwright + stealth ถูก detect ทุกที
+
+**วิธีที่ work:**
+1. User login Shopee affiliate ใน Chrome ปกติก่อน
+2. ใช้ AppleScript inject JavaScript เข้า Chrome tab ที่เปิดอยู่
+3. JS extract product data → return JSON string
+
+```bash
+# ต้องเปิด: Chrome → View → Developer → Allow JavaScript from Apple Events
+# หรือ toggle ผ่าน System Events:
+osascript -e '
+tell application "Google Chrome" to activate
+delay 0.5
+tell application "System Events"
+    tell process "Google Chrome"
+        click menu item "Allow JavaScript from Apple Events" of menu "Developer" of menu item "Developer" of menu "View" of menu bar 1
+    end tell
+end tell
+'
+
+# Execute JS ใน Chrome tab
+osascript -e '
+tell application "Google Chrome"
+    tell active tab of front window
+        execute javascript "... JS code ..."
+    end tell
+end tell
+'
+```
+
+**ข้อจำกัด:**
+- macOS only
+- ต้องเปิด "Allow JavaScript from Apple Events" ใน Chrome (ปิดทุกครั้งที่ Chrome restart)
+- ต้องมี Accessibility permission สำหรับ System Events keystroke
+
+### Method 2: Bookmarklet (manual backup)
+
+ถ้า AppleScript ไม่ work:
+1. เปิด Chrome → login Shopee affiliate
+2. F12 → Console → paste `scripts/bookmarklet.js` → Enter
+3. JSON file download อัตโนมัติ
+4. Import: `python scripts/run_scrape.py --import ~/Downloads/shopee-scrape-*.json`
+
+---
+
+## วิธี Generate Image
+
+### ChatGPT Web → DALL-E (ใช้ได้จริง)
+
+ไม่ใช้ OpenAI API key — ใช้ ChatGPT web ผ่าน browser automation
+
+**Flow:**
+1. เปิด ChatGPT ใน Chrome (regular chat, **ไม่ใช่ temporary chat** — temporary ไม่รองรับ image gen)
+2. Paste prompt ด้วย ClipboardEvent (reliable กว่า System Events paste)
+3. Submit ด้วย:
+   - **JS click send button**: `document.querySelector('button[data-testid="send-button"]').click()` — ใช้ได้ถ้ามี Allow JS from Apple Events
+   - **System Events keystroke**: `keystroke return` — ใช้ได้ถ้ามี Accessibility permission
+4. Poll response: หา `[data-message-author-role=assistant]` หรือ body text ที่มี "ChatGPT พูดว่า"
+5. Download รูป: หา `img[alt="รูปภาพที่สร้าง 1"]` → canvas → toBlob → download
+
+**Code สำหรับ paste prompt (JS injection):**
+```javascript
+(function() {
+    var editor = document.querySelector('#prompt-textarea') || document.querySelector('[contenteditable=true]');
+    if (!editor) return 'NO_EDITOR';
+    editor.focus();
+    var dt = new DataTransfer();
+    dt.setData('text/plain', `PROMPT_TEXT_HERE`);
+    var evt = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+    editor.dispatchEvent(evt);
+    return 'PASTED';
+})()
+```
+
+**Prompt template** (อยู่ใน `scripts/image.py` → `build_gen_prompt()`):
+```
+Generate a product photo of [product description].
+[key features from product name].
+Lifestyle product photography style, soft natural lighting.
+No text, no logos, no watermarks.
+```
+
+---
+
+## วิธี Get Affiliate Link
+
+Shopee affiliate link ไม่ได้มาพร้อม scrape — ต้องกดปุ่ม "เอา ลิงก์" ใน dashboard
+
+**Flow (AppleScript):**
+1. Navigate Chrome ไปที่ affiliate.shopee.co.th/offer/product_offer
+2. หาสินค้าในหน้า → กดปุ่ม "เอา ลิงก์" ข้าง product
+3. รอ popup/textarea ที่มี link (format: `https://s.shopee.co.th/...`)
+4. Copy link → save ลง DB
+
+**ปัญหาที่เจอ:**
+- หลัง scroll ลงไป กดปุ่มไม่ติด (button ถูก overlay)
+- ต้อง scroll ให้ product อยู่ใน viewport ก่อนกด
+
+---
+
+## งานที่ต้องทำต่อ
+
+### Priority 1: ตรวจ Post #6 และทำ Post #7 ให้จบ
+- [x] Get affiliate link สำหรับ P&P แผ่นลับเล็บแมว (product-16, comm 42%)
+- [ ] Get affiliate link สำหรับ โคมไฟข้างเตียง (product-7, comm 12%, sales 20K)
+- [x] Generate image สำหรับ Post #6 (P&P แผ่นลับเล็บแมว)
+- [ ] Generate image สำหรับ Post #7 (โคมไฟข้างเตียง)
+- [ ] STP ตรวจและอนุมัติ Post #6
+- [ ] Update post package สำหรับ Post #7
+
+### Priority 2: Automate ให้เป็น single command
+- [ ] สร้าง `scripts/run_flow.py` ที่รวม SCRAPE → SELECT → CAPTION → IMAGE → PACKAGE
+- [ ] Handle Chrome automation (AppleScript) ใน Python wrapper
+- [ ] Auto-retry affiliate link extraction (scroll + click)
+- [ ] Auto-retry ChatGPT image generation (poll + download)
+
+### Priority 3: Dashboard
+- [ ] Streamlit dashboard (scaffold อยู่ใน `dashboard/`) ยังไม่ functional
+- [ ] ดู plan อยู่ที่ `.claude/plans/twinkling-waddling-zebra.md`
+
+### Priority 4: Improvements
+- [ ] Support batch processing (หลายสินค้าต่อ run)
+- [ ] Better caption generation (ตอนนี้ template-based, caption ที่ใช้จริงเขียนมือ)
+- [ ] Image validation (ตรวจว่ารูป gen ตรงกับสินค้า)
+- [ ] FB posting integration (manual → semi-auto)
+
+---
+
+## DB Schema
+
+```sql
+batches   (id, name, source, product_count, scraped_at)
+products  (id, batch_id FK, item_id, name, shop_name, affiliate_link,
+           image_urls JSON, commission_rate, sales_count, category,
+           price_range, scraped_at)
+posts     (id, product_id FK, platform, caption, affiliate_link,
+           image_paths JSON, status, posted_at, fb_post_id, created_at)
+post_stats (id, post_id FK, clicks, orders, commission, reach, engagement, recorded_at)
+```
+
+**Post status flow:** `draft → ready → posted → archived`
+
+---
+
+## Key Python Imports
+
+```python
+from scripts.scrape import Product, Post, PostStats
+from scripts.db.sqlite_repo import SQLiteProductRepository
+from scripts.select import rank_products, score_product
+from scripts.caption import generate_caption, generate_caption_draft
+from scripts.image import build_gen_prompt, save_generated_image
+from scripts.package import create_package
+```
+
+---
+
+## Hard Boundaries (จาก CLAUDE.md)
+
+- ห้ามโพสต์เองโดยไม่ได้รับอนุมัติจาก STP
+- ห้ามใส่ราคาในโพสต์
+- ห้ามอ้าง claim ที่ไม่มีหลักฐาน
+- ห้ามใช้รูปจาก listing โดยตรง — gen รูปใหม่เสมอ
+- ห้ามใช้ OpenAI API key — ใช้ ChatGPT web ผ่าน browser เท่านั้น
+- ห้ามใส่ secret ในโค้ดหรือ commit
+
+---
+
+## macOS Prerequisites
+
+สำหรับ browser automation ต้องมี:
+1. **Chrome** — View → Developer → Allow JavaScript from Apple Events (ต้องเปิดใหม่ทุกครั้งที่ Chrome restart)
+2. **Accessibility permission** — System Settings → Privacy & Security → Accessibility → enable Claude (หรือ app ที่รัน)
+3. **Shopee login** — เปิด Chrome แล้ว login affiliate.shopee.co.th ก่อน
+4. **ChatGPT login** — เปิด chatgpt.com แล้ว login ก่อน

@@ -33,7 +33,8 @@ def render(repo: SQLiteProductRepository):
     st.divider()
     st.subheader("Ranking สินค้า")
 
-    top_n = st.slider("จำนวนสินค้าที่แสดง", 3, min(20, len(products)), min(5, len(products)))
+    max_display = max(len(products), 1)
+    top_n = st.slider("จำนวนสินค้าที่แสดง", 1, min(20, max_display), min(5, max_display)) if max_display > 1 else len(products)
     posted_ids = repo.get_posted_item_ids()
     ranked = rank_products(products, posted_ids, top_n=top_n)
 
