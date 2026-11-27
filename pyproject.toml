@@ -3,10 +3,10 @@ name = "stp-aff-post"
 version = "0.1.0"
 description = "FB affiliate post generator for STP Picks"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["streamlit>=1.40"]
 
 [tool.setuptools]
-packages = ["scripts"]
+packages = ["scripts", "scripts.db", "dashboard", "dashboard.pages"]
 
 [project.scripts]
 scrape = "scripts.run_scrape:main"
