@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS posts (
     platform        TEXT    NOT NULL DEFAULT 'facebook',
     caption         TEXT    NOT NULL DEFAULT '',
     affiliate_link  TEXT    NOT NULL DEFAULT '',
+    sub_id          TEXT    NOT NULL DEFAULT '',
     image_paths     TEXT    NOT NULL DEFAULT '[]',
     status          TEXT    NOT NULL DEFAULT 'draft',
     posted_at       TEXT,

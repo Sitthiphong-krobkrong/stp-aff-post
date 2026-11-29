@@ -1,11 +1,14 @@
 """หน้าเลือกสินค้า + gen caption — SELECT & CAPTION flow"""
 
+from dataclasses import replace
+
 import streamlit as st
 
-from scripts.caption import generate_caption, generate_caption_draft
+from scripts.caption import generate_caption_draft
 from scripts.db.sqlite_repo import SQLiteProductRepository
 from scripts.scrape import Post
 from scripts.select import rank_products
+from scripts.sub_id import generate_sub_id
 
 
 def render(repo: SQLiteProductRepository):
@@ -78,15 +81,53 @@ def render(repo: SQLiteProductRepository):
         dc2.markdown(f"**หมวดหมู่:** {p.category}")
         dc2.markdown(f"**Score breakdown:** {sp.breakdown}")
 
-    # Gen caption
-    draft = generate_caption_draft(p)
+    # Create a stable ID per product selection before the affiliate link is generated.
+    sub_id_key = f"sub_id_{p.item_id or p.name}"
+    link_key = f"affiliate_link_{p.item_id or p.name}"
+    confirmed_key = f"sub_id_confirmed_{p.item_id or p.name}"
+    caption_key = f"caption_{p.item_id or p.name}"
+    caption_link_key = f"caption_link_{p.item_id or p.name}"
+    used_sub_ids = st.session_state.setdefault("used_sub_ids", [])
+    if sub_id_key not in st.session_state or st.session_state[sub_id_key] in used_sub_ids:
+        for key in (link_key, confirmed_key, caption_key, caption_link_key):
+            st.session_state.pop(key, None)
+        st.session_state[sub_id_key] = generate_sub_id(p.item_id)
+    sub_id = st.session_state[sub_id_key]
+    if st.button("สร้าง Sub ID ใหม่", key=f"new_sub_id_{p.item_id or p.name}"):
+        st.session_state.pop(sub_id_key, None)
+        for key in (link_key, confirmed_key, caption_key, caption_link_key):
+            st.session_state.pop(key, None)
+        st.rerun()
+    st.markdown("**Sub ID สำหรับโพสต์นี้**")
+    st.code(sub_id)
+    st.caption(
+        "นำ Sub ID นี้ไปใส่ใน Shopee Affiliate > ลิงก์ที่กำหนดเอง > Get Link "
+        "แล้วค่อยนำลิงก์ที่ได้มาใส่ด้านล่าง"
+    )
+
+    affiliate_link = st.text_input(
+        "Affiliate link ที่สร้างด้วย Sub ID นี้",
+        value="",
+        key=link_key,
+    )
+    link_confirmed = st.checkbox(
+        "ยืนยันว่าใส่ Sub ID ข้างต้นตอนสร้างลิงก์ใน Shopee แล้ว",
+        key=confirmed_key,
+    )
+
+    # Generate caption using the new affiliate URL, never the scraped legacy link.
+    post_product = replace(p, affiliate_link=affiliate_link.strip())
+    draft = generate_caption_draft(post_product)
+    if st.session_state.get(caption_link_key) != affiliate_link.strip():
+        st.session_state[caption_key] = draft["caption"]
+        st.session_state[caption_link_key] = affiliate_link.strip()
 
     st.markdown("**Caption ที่สร้างได้:**")
     caption_text = st.text_area(
         "แก้ไข caption ได้ก่อน save",
         value=draft["caption"],
         height=150,
-        key=f"caption_{p.item_id}",
+        key=caption_key,
     )
 
     cc1, cc2 = st.columns(2)
@@ -94,7 +135,10 @@ def render(repo: SQLiteProductRepository):
     cc2.caption(f"Keyword: {draft['keyword']} | Features: {', '.join(draft['features'])}")
 
     # -- Save เป็น Post --
-    if st.button("บันทึกเป็นโพสต์ (draft)"):
+    if st.button("บันทึกเป็นโพสต์ (draft)", disabled=not link_confirmed):
+        if not affiliate_link.strip():
+            st.error("กรุณาใส่ Affiliate link ที่สร้างพร้อม Sub ID")
+            return
         product_db_id = repo.get_product_db_id(p.item_id)
         if product_db_id is None:
             st.error("ไม่พบสินค้าใน DB")
@@ -103,7 +147,9 @@ def render(repo: SQLiteProductRepository):
         post = Post(
             product_id=product_db_id,
             caption=caption_text,
-            affiliate_link=p.affiliate_link,
+            affiliate_link=affiliate_link.strip(),
+            sub_id=sub_id,
         )
         post_id = repo.create_post(post)
+        used_sub_ids.append(sub_id)
         st.success(f"สร้าง Post #{post_id} สำเร็จ (status: draft)")

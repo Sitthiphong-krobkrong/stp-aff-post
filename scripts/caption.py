@@ -119,13 +119,12 @@ def generate_caption(product: Product) -> str:
     cta_idx = hash(product.item_id or product.name + "cta") % len(CTA_TEMPLATES)
     cta = CTA_TEMPLATES[cta_idx]
 
-    # ประกอบ caption
-    lines = [hook]
+    # เริ่มด้วยลิงก์พิกัดตามรูปแบบโพสต์ของ STP Picks
+    lines = [f"พิกัด : {product.affiliate_link}", "", hook]
     if detail:
         lines.append(detail)
     lines.append("")
     lines.append(f"{cta}")
-    lines.append(product.affiliate_link)
 
     caption = "\n".join(lines)
 

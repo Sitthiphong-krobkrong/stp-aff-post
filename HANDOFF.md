@@ -165,13 +165,14 @@ No text, no logos, no watermarks.
 
 ## วิธี Get Affiliate Link
 
-Shopee affiliate link ไม่ได้มาพร้อม scrape — ต้องกดปุ่ม "เอา ลิงก์" ใน dashboard
+Shopee affiliate link ไม่ได้มาพร้อม scrape — ต้องสร้างใน Shopee Affiliate Dashboard พร้อม Sub ID ของโพสต์นั้น
 
 **Flow (AppleScript):**
-1. Navigate Chrome ไปที่ affiliate.shopee.co.th/offer/product_offer
-2. หาสินค้าในหน้า → กดปุ่ม "เอา ลิงก์" ข้าง product
-3. รอ popup/textarea ที่มี link (format: `https://s.shopee.co.th/...`)
-4. Copy link → save ลง DB
+1. สร้าง Sub ID ในหน้าเลือกสินค้า (หรือใช้ `scripts.sub_id.generate_sub_id(item_id)`)
+2. Navigate Chrome ไปที่ Shopee Affiliate > ลิงก์ที่กำหนดเอง
+3. วาง URL สินค้า Shopee และ Sub ID → กด Get Link
+4. Copy short link → วางในหน้าเลือกสินค้าและยืนยันว่า ID ถูกใส่ตอนสร้างลิงก์
+5. Save post; ระบบเก็บ Sub ID ไว้ใน DB และ package
 
 **ปัญหาที่เจอ:**
 - หลัง scroll ลงไป กดปุ่มไม่ติด (button ถูก overlay)

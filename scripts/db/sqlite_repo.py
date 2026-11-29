@@ -28,6 +28,13 @@ class SQLiteProductRepository:
 
     def _init_schema(self):
         self._conn.executescript(SCHEMA_SQL)
+        post_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(posts)")
+        }
+        if "sub_id" not in post_columns:
+            self._conn.execute(
+                "ALTER TABLE posts ADD COLUMN sub_id TEXT NOT NULL DEFAULT ''"
+            )
         self._conn.commit()
 
     def close(self):
@@ -160,14 +167,15 @@ class SQLiteProductRepository:
     def create_post(self, post: Post) -> int:
         cur = self._conn.execute(
             """INSERT INTO posts
-               (product_id, platform, caption, affiliate_link,
+               (product_id, platform, caption, affiliate_link, sub_id,
                 image_paths, status, posted_at, fb_post_id, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 post.product_id,
                 post.platform,
                 post.caption,
                 post.affiliate_link,
+                post.sub_id,
                 json.dumps(post.image_paths, ensure_ascii=False),
                 post.status,
                 post.posted_at,
@@ -264,6 +272,7 @@ class SQLiteProductRepository:
             product_id=row["product_id"],
             caption=row["caption"],
             affiliate_link=row["affiliate_link"],
+            sub_id=row["sub_id"],
             platform=row["platform"],
             image_paths=json.loads(row["image_paths"]),
             status=row["status"],

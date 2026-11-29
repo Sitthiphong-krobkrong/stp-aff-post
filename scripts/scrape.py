@@ -36,6 +36,7 @@ class Post:
     product_id: int
     caption: str
     affiliate_link: str
+    sub_id: str = ""
     platform: str = "facebook"
     image_paths: list[str] = field(default_factory=list)
     status: str = "draft"  # draft → ready → posted → archived

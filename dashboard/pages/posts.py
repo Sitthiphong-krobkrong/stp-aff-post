@@ -53,6 +53,7 @@ def _render_post_card(repo: SQLiteProductRepository, post):
         # Affiliate link
         if post.affiliate_link:
             st.markdown(f"[Affiliate Link]({post.affiliate_link})")
+        st.caption(f"Sub ID: {post.sub_id or 'ไม่มี (โพสต์เก่า)'}")
 
         if post.posted_at:
             st.caption(f"โพสต์เมื่อ: {post.posted_at[:19]}")
