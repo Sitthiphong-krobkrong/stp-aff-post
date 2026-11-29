@@ -13,7 +13,7 @@ def render(repo: SQLiteProductRepository):
     sc1, sc2 = st.columns(2)
     order_by = sc1.selectbox(
         "เรียงตาม",
-        ["clicks", "orders", "commission", "reach", "engagement"],
+        ["clicks", "orders", "commission", "reach", "engagement", "views", "followers_gained"],
     )
     limit = sc2.slider("จำนวน", 5, 50, 10)
 
@@ -36,6 +36,8 @@ def render(repo: SQLiteProductRepository):
             "commission": st.column_config.NumberColumn("Commission", format="%.2f"),
             "reach": "Reach",
             "engagement": "Engagement",
+            "views": "Views",
+            "followers_gained": "ผู้ติดตามที่เพิ่ม",
         },
         use_container_width=True,
         hide_index=True,
@@ -71,6 +73,9 @@ def render(repo: SQLiteProductRepository):
             "Commission": s.commission,
             "Reach": s.reach,
             "Engagement": s.engagement,
+            "Views": s.views,
+            "ผู้ติดตามที่เพิ่ม": s.followers_gained,
+            "หมายเหตุ": s.source_note,
         }
         for s in reversed(stats)  # oldest first สำหรับ chart
     ])
@@ -88,6 +93,9 @@ def render(repo: SQLiteProductRepository):
 
     st.markdown("**Reach & Engagement**")
     st.line_chart(df[["Reach", "Engagement"]])
+
+    st.markdown("**Views & Followers gained**")
+    st.line_chart(df[["Views", "ผู้ติดตามที่เพิ่ม"]])
 
     # -- Raw data --
     with st.expander("ข้อมูลดิบ"):

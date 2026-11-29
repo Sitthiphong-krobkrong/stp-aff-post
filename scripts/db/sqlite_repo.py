@@ -35,6 +35,19 @@ class SQLiteProductRepository:
             self._conn.execute(
                 "ALTER TABLE posts ADD COLUMN sub_id TEXT NOT NULL DEFAULT ''"
             )
+        stats_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(post_stats)")
+        }
+        stats_migrations = {
+            "views": "INTEGER",
+            "followers_gained": "INTEGER",
+            "source_note": "TEXT NOT NULL DEFAULT ''",
+        }
+        for column, definition in stats_migrations.items():
+            if column not in stats_columns:
+                self._conn.execute(
+                    f"ALTER TABLE post_stats ADD COLUMN {column} {definition}"
+                )
         self._conn.commit()
 
     def close(self):
@@ -217,8 +230,9 @@ class SQLiteProductRepository:
     def record_stats(self, stats: PostStats) -> int:
         cur = self._conn.execute(
             """INSERT INTO post_stats
-               (post_id, clicks, orders, commission, reach, engagement, recorded_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+               (post_id, clicks, orders, commission, reach, engagement,
+                views, followers_gained, source_note, recorded_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 stats.post_id,
                 stats.clicks,
@@ -226,6 +240,9 @@ class SQLiteProductRepository:
                 stats.commission,
                 stats.reach,
                 stats.engagement,
+                stats.views,
+                stats.followers_gained,
+                stats.source_note,
                 stats.recorded_at,
             ),
         )
@@ -241,7 +258,10 @@ class SQLiteProductRepository:
 
     def top_posts(self, order_by: str = "clicks", limit: int = 10) -> list[dict]:
         # aggregate latest stats per post
-        allowed = {"clicks", "orders", "commission", "reach", "engagement"}
+        allowed = {
+            "clicks", "orders", "commission", "reach", "engagement",
+            "views", "followers_gained",
+        }
         col = order_by if order_by in allowed else "clicks"
         rows = self._conn.execute(
             f"""SELECT p.id as post_id, pr.name as product_name,
@@ -250,11 +270,14 @@ class SQLiteProductRepository:
                        COALESCE(s.orders, 0) as orders,
                        COALESCE(s.commission, 0) as commission,
                        COALESCE(s.reach, 0) as reach,
-                       COALESCE(s.engagement, 0) as engagement
+                       COALESCE(s.engagement, 0) as engagement,
+                       s.views as views,
+                       s.followers_gained as followers_gained
                 FROM posts p
                 JOIN products pr ON p.product_id = pr.id
                 LEFT JOIN (
                     SELECT post_id, clicks, orders, commission, reach, engagement,
+                           views, followers_gained,
                            ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY recorded_at DESC) as rn
                     FROM post_stats
                 ) s ON s.post_id = p.id AND s.rn = 1
@@ -291,6 +314,9 @@ class SQLiteProductRepository:
             commission=row["commission"],
             reach=row["reach"],
             engagement=row["engagement"],
+            views=row["views"],
+            followers_gained=row["followers_gained"],
+            source_note=row["source_note"],
             recorded_at=row["recorded_at"],
             id=row["id"],
         )

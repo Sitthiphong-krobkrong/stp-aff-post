@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS post_stats (
     commission  REAL    NOT NULL DEFAULT 0,
     reach       INTEGER NOT NULL DEFAULT 0,
     engagement  INTEGER NOT NULL DEFAULT 0,
+    views       INTEGER,
+    followers_gained INTEGER,
+    source_note TEXT    NOT NULL DEFAULT '',
     recorded_at TEXT    NOT NULL
 );
 

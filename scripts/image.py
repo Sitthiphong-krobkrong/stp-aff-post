@@ -54,7 +54,7 @@ Steps:
    ---
 5. รอให้ ChatGPT gen รูปเสร็จ
 6. กด download รูปที่ gen ได้
-7. Save ไปที่ output folder ของสินค้า
+7. Save ไปที่ output/ready-to-post folder ของสินค้าที่เลือกทำโพสต์
 
 Note:
 - ตรวจว่ารูปที่ gen ตรงกับสินค้าจริง ไม่บิดเบือน
@@ -69,19 +69,17 @@ Note:
 # ---------------------------------------------------------------------------
 
 def get_output_dir(product: Product) -> Path:
-    """สร้าง output directory สำหรับสินค้า"""
+    """คืน path ของ post package โดยไม่สร้าง directory ระหว่างค้นคว้า/ดูสินค้า"""
     slug = product.name[:40].replace(" ", "-").lower()
     today = datetime.now().strftime("%Y-%m-%d")
-    output_dir = Path("output") / f"{today}-{slug}"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    return output_dir
+    return Path("output") / "ready-to-post" / f"{today}-{slug}"
 
 
 def save_generated_image(source_path: Path, product: Product, index: int = 0) -> Path:
-    """Copy รูปที่ gen แล้วไปเก็บใน output/<product>/generated/"""
+    """Copy รูปที่ gen แล้วไปเก็บใน output/ready-to-post/<product>/generated/"""
     output_dir = get_output_dir(product)
     gen_dir = output_dir / "generated"
-    gen_dir.mkdir(exist_ok=True)
+    gen_dir.mkdir(parents=True, exist_ok=True)
 
     ext = source_path.suffix or ".png"
     dest = gen_dir / f"gen-{index}{ext}"
@@ -93,7 +91,7 @@ def save_original_reference(source_path: Path, product: Product, index: int = 0)
     """Copy รูป original ไปเก็บเป็น reference (ห้ามโพสต์)"""
     output_dir = get_output_dir(product)
     orig_dir = output_dir / "original"
-    orig_dir.mkdir(exist_ok=True)
+    orig_dir.mkdir(parents=True, exist_ok=True)
 
     ext = source_path.suffix or ".jpg"
     dest = orig_dir / f"ref-{index}{ext}"

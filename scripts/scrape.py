@@ -59,6 +59,9 @@ class PostStats:
     commission: float = 0.0
     reach: int = 0
     engagement: int = 0
+    views: int | None = None
+    followers_gained: int | None = None
+    source_note: str = ""
     recorded_at: str = field(default_factory=lambda: datetime.now().isoformat())
     id: int | None = None
 
@@ -67,11 +70,12 @@ class PostStats:
 # Save / Load
 # ---------------------------------------------------------------------------
 
-SCRAPE_DIR = Path("output/.scrape")
+SCRAPE_DIR = Path("output/research/scrapes")
+LEGACY_SCRAPE_DIR = Path("output/.scrape")
 
 
 def save_products(products: list[Product], batch_name: str = "") -> Path:
-    """บันทึก list สินค้าเป็น JSON — เก็บใน output/.scrape/"""
+    """บันทึกข้อมูลสินค้าที่ค้นพบ — เก็บใน output/research/scrapes/"""
     SCRAPE_DIR.mkdir(parents=True, exist_ok=True)
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -100,10 +104,13 @@ def load_products(path: Path) -> list[Product]:
 
 def latest_scrape() -> Path | None:
     """หา scrape file ล่าสุด"""
-    if not SCRAPE_DIR.exists():
-        return None
-    files = sorted(SCRAPE_DIR.glob("products-*.json"), reverse=True)
-    return files[0] if files else None
+    files = [
+        path
+        for directory in (SCRAPE_DIR, LEGACY_SCRAPE_DIR)
+        if directory.exists()
+        for path in directory.glob("products-*.json")
+    ]
+    return max(files, key=lambda path: path.name) if files else None
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +118,7 @@ def latest_scrape() -> Path | None:
 # ---------------------------------------------------------------------------
 
 def download_images(product: Product, output_dir: Path) -> list[Path]:
-    """ดาวน์โหลดรูปสินค้าจาก URL เก็บใน output_dir/original/"""
+    """ดาวน์โหลดรูปอ้างอิงเข้า original/ ของ package ที่เลือกทำโพสต์แล้ว"""
     original_dir = output_dir / "original"
     original_dir.mkdir(parents=True, exist_ok=True)
 

@@ -1,6 +1,8 @@
 # Handoff: STP Affiliate Post Generator
 
-## สถานะปัจจุบัน (2026-11-27)
+## Snapshot เดิม (2026-11-27)
+
+ตารางด้านล่างเป็นบันทึกจากวันที่ 27 พ.ย. 2026 ไม่ใช่สถานะล่าสุด; ให้ยึด `output/ready-to-post/`, `output/published/` และ DB ปัจจุบันเป็นหลัก
 
 Flow ทำครบ 1 รอบแรกสำเร็จแล้ว — SCRAPE → SELECT → CAPTION → IMAGE → PACKAGE
 
@@ -22,7 +24,7 @@ Flow ทำครบ 1 รอบแรกสำเร็จแล้ว — SCRA
 | #6 | P&P แผ่นลับเล็บแมว | ready | Yes | Yes (generated) |
 | #7 | โคมไฟข้างเตียง | draft | No | No |
 
-**Post #5 และ #6 พร้อม review** — Post #6 มีแพ็กเกจใน `output/2026-11-27-pp-cat-scratch-mat/` (`post.json` ระบุ `ready_for_review`; สถานะใน DB เป็น `ready`) ส่วน Post #7 ยังขาด affiliate link และรูปใหม่
+**Snapshot ณ วันที่เขียน:** Post #5 และ #6 เคยพร้อม review — แพ็กเกจปัจจุบันของ Seagull อยู่ใน `output/ready-to-post/2026-11-27-seagull-food-chopper/`; แพ็กเกจแผ่นลับเล็บอยู่ใน `output/published/2026-11-27-pp-cat-scratch-mat/`
 
 ---
 
@@ -63,15 +65,30 @@ stp-aff-post/
 │
 └── output/
     ├── stp_aff.db                              # SQLite DB (batches, products, posts, stats)
-    ├── .scrape/shopee-scrape-2026-11-27.json   # Raw scrape JSON (19 products)
-    └── 2026-11-27-seagull-food-chopper/        # Post package (1 ตัวแรก)
-        ├── post.json       # {product_name, caption, affiliate_link, images, status}
-        ├── caption.txt
-        ├── product.json
-        ├── original/       # รูป reference จาก listing (ห้ามโพสต์)
-        └── generated/      # รูปที่ DALL-E gen ใหม่ (ใช้โพสต์ได้)
-            └── product.png
+    ├── research/                                # ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
+    │   ├── imports/                             # JSON ต้นทางจากการค้นหา
+    │   ├── scrapes/                             # snapshot ข้อมูลสินค้า
+    │   └── image-tests/<date>-<product>/        # ภาพทดลองก่อนเลือกทำโพสต์
+    ├── ready-to-post/                           # package ที่พร้อมให้ตรวจและโพสต์ด้วยคน
+    │   └── <date>-<product>/                    # โครงสร้าง package ตามรายการด้านล่าง
+    └── published/                               # package ที่โพสต์แล้ว
+        └── <date>-<product>/
+            ├── post.json   # {product_name, caption, affiliate_link, images, status}
+            ├── caption.txt
+            ├── product.json
+            ├── original/   # รูป reference จาก listing (ห้ามโพสต์)
+            ├── generated/  # รูปที่ ChatGPT web หรือ Codex image_gen สร้างใหม่
+            └── image-generation.md # prompt และ provenance ของรูป
 ```
+
+### Image generation: Claude Code และ Codex
+
+- **Claude Code:** ใช้ Chrome MCP เปิด ChatGPT web ที่ login แล้ว อัปโหลดรูป reference สร้างภาพ แล้วดาวน์โหลดจากบทสนทนา บันทึก URL ของบทสนทนาและ prompt ไว้ใน `image-generation.md`
+- **Codex:** ใช้เครื่องมือ `image_gen` โดยแนบรูป reference ภาพจะไม่ปรากฏใน ChatGPT web history ให้ copy output เข้าโฟลเดอร์งานและบันทึก prompt, source image, เวลา และชื่อไฟล์ไว้ใน `image-generation.md`
+- ก่อนสร้าง ให้เลือกภาพเดียวหรืออัลบั้ม 3–4 ภาพตามความชัดเจนและจำนวนคุณสมบัติที่ยืนยันได้ พร้อมบันทึกเหตุผล ผู้ใช้ปรับจำนวนก่อนทำ package ได้
+- ถ้าทำภาพ 4 ใบสำหรับโพสต์เดียว ให้เป็นไฟล์ภาพเดี่ยว 4 ไฟล์ที่คุมโทนเดียวกัน ไม่สร้างเป็น collage
+- ทั้งสองทางต้องตรวจความตรงกับสินค้าและห้ามโพสต์อัตโนมัติ
+- คู่มือและตัวอย่าง log อยู่ใน `templates/image_generation.md`
 
 ---
 
@@ -194,7 +211,7 @@ Shopee affiliate link ไม่ได้มาพร้อม scrape — ต้�
 - [ ] สร้าง `scripts/run_flow.py` ที่รวม SCRAPE → SELECT → CAPTION → IMAGE → PACKAGE
 - [ ] Handle Chrome automation (AppleScript) ใน Python wrapper
 - [ ] Auto-retry affiliate link extraction (scroll + click)
-- [ ] Auto-retry ChatGPT image generation (poll + download)
+- [ ] Support image generation through ChatGPT web (Claude) and `image_gen` (Codex), including output copy and provenance log
 
 ### Priority 3: Dashboard
 - [ ] Streamlit dashboard (scaffold อยู่ใน `dashboard/`) ยังไม่ functional

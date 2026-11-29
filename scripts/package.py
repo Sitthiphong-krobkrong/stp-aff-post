@@ -24,7 +24,7 @@ def create_package(
         raise ValueError("ต้องระบุ Affiliate link ที่สร้างพร้อม Sub ID")
     if output_dir is None:
         slug = product_name[:40].replace(" ", "-").lower()
-        output_dir = Path("output") / f"{date.today().isoformat()}-{slug}"
+        output_dir = Path("output") / "ready-to-post" / f"{date.today().isoformat()}-{slug}"
 
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "generated").mkdir(exist_ok=True)

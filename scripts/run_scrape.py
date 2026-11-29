@@ -22,13 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.db.sqlite_repo import SQLiteProductRepository
-from scripts.scrape import (
-    Product,
-    download_images,
-    latest_scrape,
-    load_products,
-    save_products,
-)
+from scripts.scrape import Product
 
 # ---------------------------------------------------------------------------
 # Chrome MCP navigation steps
@@ -54,18 +48,19 @@ SCRAPE_STEPS = """
    สำหรับแต่ละสินค้าใน list ดึง:
    - name: ชื่อสินค้า
    - shop_name: ชื่อร้าน
-   - affiliate_link: link affiliate (กดปุ่ม copy/generate ถ้าจำเป็น)
-   - image_urls: URL รูปสินค้า
+   - affiliate_link: link ที่มีไว้เปิดดูสินค้า/อ้างอิงระหว่างคัดเลือก; ตอนทำโพสต์ต้องสร้าง affiliate link ใหม่พร้อม Sub ID
+   - image_urls: URL รูปสินค้า (เก็บเป็นข้อมูลอ้างอิง ยังไม่ดาวน์โหลด)
    - commission_rate: อัตราค่าคอม (%)
    - sales_count: ยอดขาย/ยอด order
    - category: หมวดหมู่
    - item_id: product ID
    - price_range: ช่วงราคา (reference เท่านั้น ไม่โพสต์)
 
-4. SAVE
+4. SAVE AS RESEARCH
    - สร้าง Product objects จากข้อมูลที่ extract ได้
-   - เรียก save_products() เพื่อบันทึก JSON
-   - เรียก download_images() เพื่อดาวน์โหลดรูป reference
+   - บันทึกข้อมูลลง batch ใน SQLite และเก็บ JSON ไว้ใน output/research/
+   - อย่าสร้างโฟลเดอร์รายสินค้าและยังไม่ดาวน์โหลดรูป
+   - ดาวน์โหลดรูปและสร้าง output/ready-to-post/<date>-<product>/ เมื่อเลือกสินค้ามาทำโพสต์แล้วเท่านั้น
 
 5. SUMMARY
    - แสดงจำนวนสินค้าที่ scrape ได้
@@ -207,8 +202,8 @@ def import_json(file_path: str, batch_name: str = ""):
         comm = f"{p.commission_rate}%" if p.commission_rate else "N/A"
         print(f"  {i}. {p.name[:50]} | commission: {comm}")
 
-    # Save JSON สำรองไว้ใน output/.scrape/
-    scrape_dir = Path(__file__).resolve().parent.parent / "output" / ".scrape"
+    # Save raw research JSON outside post-package directories.
+    scrape_dir = Path(__file__).resolve().parent.parent / "output" / "research" / "imports"
     scrape_dir.mkdir(parents=True, exist_ok=True)
     backup = scrape_dir / path.name
     if path.resolve() != backup.resolve():

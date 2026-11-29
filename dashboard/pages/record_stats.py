@@ -1,4 +1,4 @@
-"""หน้าบันทึกสถิติ — form input clicks/orders/commission + history"""
+"""หน้าบันทึกสถิติโพสต์จาก Facebook และ Shopee"""
 
 import streamlit as st
 
@@ -44,6 +44,10 @@ def render(repo: SQLiteProductRepository):
         fc4, fc5 = st.columns(2)
         reach = fc4.number_input("Reach", min_value=0, step=1, value=0)
         engagement = fc5.number_input("Engagement", min_value=0, step=1, value=0)
+        fc6, fc7 = st.columns(2)
+        views = fc6.number_input("การรับชม (Views)", min_value=0, step=1, value=None)
+        followers_gained = fc7.number_input("ผู้ติดตามที่เพิ่ม", min_value=0, step=1, value=None)
+        source_note = st.text_input("แหล่งข้อมูล/หมายเหตุ", placeholder="เช่น ภาพสถิติ Facebook; ตัวเลขอื่นไม่ได้แสดง")
 
         submitted = st.form_submit_button("บันทึก")
 
@@ -55,6 +59,9 @@ def render(repo: SQLiteProductRepository):
             commission=commission,
             reach=reach,
             engagement=engagement,
+            views=views,
+            followers_gained=followers_gained,
+            source_note=source_note,
         )
         stat_id = repo.record_stats(stats)
         st.success(f"บันทึกสำเร็จ (stat_id={stat_id})")
@@ -72,6 +79,9 @@ def render(repo: SQLiteProductRepository):
                 "Commission": s.commission,
                 "Reach": s.reach,
                 "Engagement": s.engagement,
+                "Views": s.views,
+                "ผู้ติดตามที่เพิ่ม": s.followers_gained,
+                "หมายเหตุ": s.source_note,
             }
             for s in history
         ]
