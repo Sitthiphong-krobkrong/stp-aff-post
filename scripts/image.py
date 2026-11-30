@@ -4,8 +4,8 @@ IMAGE — gen รูปใหม่ผ่าน ChatGPT web (DALL-E)
 ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 """
 
+import json
 import shutil
-from datetime import datetime
 from pathlib import Path
 
 from scripts.scrape import Product
@@ -69,14 +69,42 @@ Note:
 # ---------------------------------------------------------------------------
 
 def get_output_dir(product: Product) -> Path:
-    """คืน path ของ post package โดยไม่สร้าง directory ระหว่างค้นคว้า/ดูสินค้า"""
+    """คืน candidate folder ที่ใช้ item ID เป็น key เพื่อไม่ให้ candidate ซ้ำ"""
+    if not product.item_id:
+        raise ValueError("ต้องมี item_id ก่อนเก็บรูปใน research/candidates เพื่อป้องกัน candidate ซ้ำ")
     slug = product.name[:40].replace(" ", "-").lower()
-    today = datetime.now().strftime("%Y-%m-%d")
-    return Path("output") / "ready-to-post" / f"{today}-{slug}"
+    output = Path("output")
+    candidates = output / "research" / "candidates"
+    candidate_matches = []
+    for bucket in (candidates, output / "ready-to-post", output / "published", output / "research" / "archive"):
+        if not bucket.exists():
+            continue
+        for metadata in bucket.rglob("product.json"):
+            try:
+                existing = json.loads(metadata.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if str(existing.get("item_id", "")) != str(product.item_id):
+                continue
+            if bucket == candidates:
+                candidate_matches.append(metadata.parent)
+            else:
+                raise FileExistsError(
+                    f"Shopee item_id {product.item_id} already exists in {metadata.parent}; "
+                    "review or archive the existing record before reusing it"
+                )
+    if len(candidate_matches) > 1:
+        raise FileExistsError(
+            f"Multiple research candidates exist for item_id {product.item_id}; "
+            "archive duplicate records before continuing"
+        )
+    if candidate_matches:
+        return candidate_matches[0]
+    return candidates / f"{product.item_id}-{slug}"
 
 
 def save_generated_image(source_path: Path, product: Product, index: int = 0) -> Path:
-    """Copy รูปที่ gen แล้วไปเก็บใน output/ready-to-post/<product>/generated/"""
+    """Copy รูปที่ gen แล้วไปเก็บใน research candidate จนกว่าจะกำหนดรอบโพสต์"""
     output_dir = get_output_dir(product)
     gen_dir = output_dir / "generated"
     gen_dir.mkdir(parents=True, exist_ok=True)

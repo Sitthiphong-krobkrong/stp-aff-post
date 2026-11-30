@@ -1,20 +1,31 @@
 # stp-aff-post — Claude Code Instructions
 
 ## Mission
-สร้างโพสต์ Facebook สำหรับ STP Picks affiliate โดยดึงสินค้าจาก Shopee, gen รูปใหม่ผ่าน ChatGPT, เตรียม caption + link พร้อมโพสต์
+ทำงาน affiliate อัตโนมัติประมาณ 95% ตั้งแต่เลือกสินค้าและสร้างสื่อจนตั้งเวลาโพสต์ Facebook; STP ตรวจ scheduled posts ใน Facebook เป็นด่านสุดท้ายก่อนเผยแพร่
 
 ## Flow
+
+เป้าหมายคือให้ระบบตั้งเวลาโพสต์ Facebook ครบทั้งสามรอบก่อนให้ STP ตรวจใน Facebook; repository ปัจจุบันยังไม่มี Facebook scheduling integration จึงห้ามอ้างว่าตั้งเวลาแล้วจนกว่าจะเพิ่มและตรวจ integration จริง
 
 ```
 1. SCRAPE   — Chrome MCP เข้า Shopee affiliate dashboard (login แล้ว) ดึงสินค้า+รูป+link
 2. SELECT   — เลือกสินค้าที่เหมาะโพสต์ (commission, ยอดขาย, รูปสวย)
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Claude ใช้ ChatGPT web ผ่าน Chrome MCP; Codex ใช้ `image_gen` โดยตรง
-5. PACKAGE  — รวม รูปใหม่ + caption + affiliate link → พร้อมโพสต์
+5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
+6. SCHEDULE — ตั้งเวลาโพสต์ที่ 07:30, 12:30, 18:30 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
+7. HUMAN REVIEW — หลังตั้งเวลาครบ ให้ STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 ```
 
+## Daily posting cadence
+- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:30, 12:30 และ 18:30 เวลาไทย (`Asia/Bangkok`)
+- กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package/ข้อมูลโพสต์
+- ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก และตรวจสถานะก่อนนำสินค้าที่เคยอยู่ในคิวกลับมาใช้
+- ระบบตั้งเวลาโพสต์ล่วงหน้าอัตโนมัติได้เมื่อผ่าน gates; STP ตรวจ scheduled posts ใน Facebook หลังระบบตั้งเวลาครบ
+
 ## Hard boundaries
-- ห้ามโพสต์เองโดยไม่ได้รับอนุมัติจาก STP
+- ตั้งเวลาโพสต์ล่วงหน้าผ่าน Facebook ได้หลัง package ผ่าน QA; ห้ามเผยแพร่ทันทีโดยข้ามรอบตั้งเวลา
+- ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลาเผยแพร่
 - ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
 - ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
 - ห้ามใส่ secret / password ในโค้ดหรือ commit
@@ -28,6 +39,10 @@
 - Hook จากคุณสมบัติจริงของสินค้า ไม่ใช่สำนวนสำเร็จรูป
 - ใส่ affiliate link ท้ายโพสต์
 
+## Product selection rules
+- Default to household and everyday utility products; skip food unless STP explicitly asks for food.
+- Before selection, compare listing item ID and product type with DB and `output/published/`. Treat an already posted same or near-identical product type as used; archive the candidate with the reason instead of counting it as a missing post.
+
 ## Image generation rules
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
 - Claude Code: อัปโหลดรูปใน ChatGPT web ผ่าน Chrome MCP แล้วดาวน์โหลดภาพจากบทสนทนานั้น
@@ -40,9 +55,11 @@
 
 ## File structure
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
-- `output/research/candidates/<date>-<product>/` — สินค้าที่กำลังพิจารณา/ยังยืนยัน listing หรือลิงก์ไม่ครบ
+- `output/research/candidates/<item-id>-<product>/` — candidate ที่ยังไม่ซ้ำกับ ready/published
+- `output/research/archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
 - `output/research/image-tests/<date>-<product>/` — ภาพทดลองก่อนตัดสินใจทำโพสต์
-- `output/ready-to-post/<date>-<product>/` — package ที่เตรียมแล้วและรอ STP review/โพสต์
+- `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
+- `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` — package ที่ผ่าน QA และมีรอบโพสต์ที่กำหนดแล้ว
 - `output/published/<date>-<product>/` — package ที่โพสต์แล้ว เก็บพร้อม log/สถิติ
   - `product.json` — ข้อมูลสินค้าที่ดึงมา
   - `original/` — รูปจาก listing (reference เท่านั้น ห้ามโพสต์)

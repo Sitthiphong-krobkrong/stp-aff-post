@@ -4,7 +4,8 @@
 """
 
 import json
-from datetime import date
+import re
+from datetime import datetime
 from pathlib import Path
 
 
@@ -22,9 +23,24 @@ def create_package(
         raise ValueError("ต้องระบุ Sub ID ที่ใช้สร้าง Affiliate link ก่อนทำ package")
     if not isinstance(affiliate_link, str) or not affiliate_link.strip():
         raise ValueError("ต้องระบุ Affiliate link ที่สร้างพร้อม Sub ID")
+    target_date = str(product_data.get("target_post_date", "")).strip()
+    target_time = str(product_data.get("target_post_time", "")).strip()
+    time_match = re.search(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", target_time)
+    try:
+        datetime.strptime(target_date, "%Y-%m-%d")
+    except ValueError as exc:
+        raise ValueError("ต้องกำหนด target_post_date รูปแบบ YYYY-MM-DD ก่อนสร้าง ready-to-post package") from exc
+    if not time_match:
+        raise ValueError("ต้องกำหนด target_post_time (HH:MM, Asia/Bangkok) ก่อนสร้าง ready-to-post package")
+    hour, minute = map(int, time_match.groups())
+    if hour > 23 or minute > 59:
+        raise ValueError("target_post_time ต้องเป็นเวลา 24 ชั่วโมงที่ถูกต้อง")
+    slug = product_name[:40].replace(" ", "-").lower()
+    package_name = f"{target_date}_{hour:02d}{minute:02d}-{slug}"
     if output_dir is None:
-        slug = product_name[:40].replace(" ", "-").lower()
-        output_dir = Path("output") / "ready-to-post" / f"{date.today().isoformat()}-{slug}"
+        output_dir = Path("output") / "ready-to-post" / package_name
+    elif "ready-to-post" in output_dir.parts and output_dir.name != package_name:
+        raise ValueError(f"ready-to-post folder ต้องชื่อ {package_name}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "generated").mkdir(exist_ok=True)
@@ -43,6 +59,8 @@ def create_package(
         "caption": caption,
         "affiliate_link": affiliate_link,
         "sub_id": sub_id.strip(),
+        "target_post_date": target_date,
+        "target_post_time": target_time,
         "images": [str(p) for p in generated_images],
         "status": "ready_for_review",
     }

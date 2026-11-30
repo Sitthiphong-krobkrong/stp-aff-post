@@ -13,7 +13,7 @@ When source evidence is ambiguous, pause on unverified claims and choose one ima
 1. Open the logged-in Chrome session through Chrome MCP.
 2. Open ChatGPT web and upload the selected product's original image as reference.
 3. Generate new product photos, review each one, then download the chosen files.
-4. Save them under `output/research/image-tests/<date>-<product>/generated/` while the product is still being considered, or under `output/ready-to-post/<date>-<product>/generated/` after starting a post package.
+4. Save them under `output/research/image-tests/<date>-<product>/generated/` while the product is still being considered, or under `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` after assigning a posting slot.
 5. Record the ChatGPT conversation URL, prompt, reference path, generation time, and downloaded filenames in `image-generation.md`.
 
 ## Codex
@@ -21,7 +21,7 @@ When source evidence is ambiguous, pause on unverified claims and choose one ima
 1. Select the original product image from the research or post package.
 2. Call the `image_gen` tool with that image as the reference and the shared visual direction in the prompt.
 3. Review the generated output. The image is created by Codex and does not appear in ChatGPT web history.
-4. Copy the generated file from the tool's output location (commonly `~/.codex/generated_images/<session>/`) into `output/research/image-tests/<date>-<product>/generated/` while the product is still being considered, or into `output/ready-to-post/<date>-<product>/generated/` after starting a post package.
+4. Copy the generated file from the tool's output location (commonly `~/.codex/generated_images/<session>/`) into `output/research/image-tests/<date>-<product>/generated/` while the product is still being considered, or into `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` after assigning a posting slot.
 5. Record `Codex image_gen`, prompt, reference path, generation time, tool-returned model/version if available, and filenames in `image-generation.md`. Do not invent a model/version value if the tool does not report one.
 
 ## Shared rules

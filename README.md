@@ -20,7 +20,7 @@
     |
     v
 [Package — รอ review และโพสต์เอง]
-  output/ready-to-post/<date>-<product>/
+  output/ready-to-post/<YYYY-MM-dd_HHmm>-<product>/
     ├── product.json     ข้อมูลสินค้า
     ├── original/        รูปจาก listing (reference)
     ├── generated/       รูปที่ ChatGPT web หรือ Codex image_gen สร้างใหม่
@@ -29,14 +29,22 @@
     └── post.json        package สำเร็จ
     |
     v
-[STP review + อนุมัติ → โพสต์ FB เอง → ย้าย package ไป output/published/]
+[ระบบตั้งเวลาโพสต์อัตโนมัติครบสามรอบ → STP ตรวจ scheduled posts ใน Facebook → บันทึกผล]
 ```
+
+## เป้าหมายรายวัน
+
+- เตรียม 3 สินค้าเป็น 3 post packages ต่อวัน สำหรับรอบ 07:30, 12:30 และ 18:30 (เวลาไทย)
+- หนึ่งรอบต่อหนึ่งสินค้า และระบุรอบเป้าหมายไว้ใน package
+- ระบบตั้งเวลาล่วงหน้าผ่าน Facebook ให้ครบทั้งสามรอบ แล้ว STP ตรวจโพสต์ที่ตั้งเวลาไว้ใน Facebook และแก้หรือยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 
 ## Requirements
 
 - Claude Code CLI + Chrome MCP extension (เมื่อใช้ Claude)
 - Codex ที่เปิดใช้ `image_gen` (เมื่อใช้ Codex)
 - Chrome login Shopee affiliate dashboard
+
+สถานะเป้าหมาย: ระบบทำงานอัตโนมัติจนตั้งเวลา Facebook ครบ 3 รอบ แล้ว STP ตรวจ scheduled posts ใน Facebook เป็นขั้นตอนสุดท้าย; โค้ดใน repository ปัจจุบันยังไม่มีตัวเชื่อมตั้งเวลา Facebook จึงห้ามรายงานว่าตั้งเวลาแล้วจนกว่าจะมีการเพิ่มและตรวจ integration นี้จริง
 - Chrome login ChatGPT (สำหรับ workflow ของ Claude เท่านั้น)
 
 ## Usage
@@ -55,14 +63,18 @@
 5. เปิด ChatGPT ผ่าน Chrome MCP เพื่อสร้างและดาวน์โหลดรูป แล้วบันทึก prompt และ conversation URL ใน `image-generation.md`
 6. เตรียม package ใน `output/ready-to-post/`
 
-เมื่อใช้ Codex ให้ทำขั้นเลือกสินค้าและสร้าง affiliate link ตาม flow เดียวกัน แต่ใช้ `image_gen` สร้างภาพโดยตรง รูปจะไม่อยู่ใน ChatGPT web history; ให้ copy ไฟล์ที่ tool สร้างเข้า `output/research/image-tests/` สำหรับงานทดลอง หรือ `output/ready-to-post/<date>-<product>/generated/` สำหรับ package ที่เลือกแล้ว พร้อมบันทึก prompt และแหล่งที่มาใน `image-generation.md`
+เมื่อใช้ Codex ให้ทำขั้นเลือกสินค้าและสร้าง affiliate link ตาม flow เดียวกัน แต่ใช้ `image_gen` สร้างภาพโดยตรง รูปจะไม่อยู่ใน ChatGPT web history; ให้เก็บภาพระหว่างค้นคว้าไว้ใน `output/research/candidates/<item-id>-<product>/generated/` หรือ `output/research/image-tests/` สำหรับงานทดลอง เมื่อกำหนดรอบโพสต์แล้วจึงทำ package ใน `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` พร้อมบันทึก prompt และแหล่งที่มาใน `image-generation.md`
+
+ชื่อโฟลเดอร์ package ที่กำหนดรอบแล้วใช้วันและเวลารอบโพสต์ตามเวลาไทย (`Asia/Bangkok`) รูปแบบ `YYYY-MM-dd_HHmm-<product>`; package ที่ทำเสร็จแต่ยังรอรอบอยู่ที่ `ready-to-post/pending-slot/<item-id>-<product>/`. `research/candidates` ต้องไม่ซ้ำกับสินค้าที่มี package แล้ว; เมื่อเลือกทำ package แล้วหรือใช้ต่อไม่ได้ ให้ archive พร้อมเหตุผล
 
 รายละเอียดขั้นตอน เครื่องมือ และรูปแบบบันทึก provenance อยู่ใน [`templates/image_generation.md`](templates/image_generation.md)
 
 ก่อนสร้างภาพ ให้ agent แนะนำว่าจะใช้ภาพเดียวหรืออัลบั้ม 3–4 ภาพ พร้อมเหตุผลจากข้อมูลและรูปอ้างอิงของสินค้านั้น บันทึกตัวเลือกไว้ใน `image-generation.md`; ผู้ใช้เปลี่ยนจำนวนก่อนทำ package ได้
 
+ค่าเริ่มต้นให้เลือกของใช้ในบ้าน/ของใช้ทั่วไปก่อน ไม่เลือกอาหารเว้นแต่ STP ขอโดยตรง และต้องเทียบทั้ง item ID กับชนิดสินค้าใน `output/published/` เพื่อกันการทำสินค้าชนิดเดิมหรือใกล้เคียงซ้ำ
+
 ทุกโพสต์ใหม่ต้องใช้ Sub ID ใหม่ โดยใส่ ID ใน Shopee ตอนกด Get Link; การเติม ID ลงใน package ภายหลังไม่ทำให้ลิงก์เดิมเริ่มติดตามย้อนหลัง
 
-การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/`; เมื่อยืนยันสินค้าและเตรียม package แล้วจึงสร้าง `output/ready-to-post/<date>-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/<date>-<product>/` พร้อมอัปเดต DB และ posting log
+การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/<item-id>-<product>/` โดยใช้ item ID เป็นตัวกันซ้ำ; เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; เมื่อกำหนดวัน/เวลาโพสต์แล้วจึงสร้าง `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
 
-STP ตรวจแล้วโพสต์เอง
+ระบบตั้งเวลาโพสต์; STP ตรวจใน Facebook เป็นขั้นตอนสุดท้าย

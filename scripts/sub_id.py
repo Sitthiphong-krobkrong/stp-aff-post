@@ -13,4 +13,6 @@ def generate_sub_id(item_id: str = "", *, now: datetime | None = None) -> str:
     if product_token:
         parts.append(product_token)
     parts.append(suffix)
-    return "-".join(parts)
+    # Shopee's advanced Sub_id fields accept letters and digits only.
+    # Keep the date, item suffix, and random component while removing separators.
+    return "".join(parts).upper()
