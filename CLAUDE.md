@@ -9,7 +9,7 @@
 
 ```
 1. SCRAPE   — Chrome MCP เข้า Shopee affiliate dashboard (login แล้ว) ดึงสินค้า+รูป+link
-2. SELECT   — เลือกสินค้าที่เหมาะโพสต์ (commission, ยอดขาย, รูปสวย)
+2. SELECT   — ตรวจหมวด ความซ้ำ และ offer/listing ให้ตรงกัน แล้วเทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Claude ใช้ ChatGPT web ผ่าน Chrome MCP; Codex ใช้ `image_gen` โดยตรง
 5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
@@ -41,7 +41,12 @@
 
 ## Product selection rules
 - Default to household and everyday utility products; skip food unless STP explicitly asks for food.
+- Before creating a `research/candidates/` folder, download at least one actual image from the same item-ID listing into `original/`, visually check the product type, and record the file path and source URL in `product.json` and the research note. An image URL or search result alone is insufficient. Keep leads without a verifiable exact-listing image in `research/scrapes/` or archive them with a reason; never substitute a similar product image.
 - Before selection, compare listing item ID and product type with DB and `output/published/`. Treat an already posted same or near-identical product type as used; archive the candidate with the reason instead of counting it as a missing post.
+- Confirm that the Affiliate offer and listing have the same item ID, and verify the product facts used in the caption, sales, and social-channel commission before selecting a product for a package. Keep incomplete evidence in `research/candidates/` with the missing checks recorded.
+- Use `scripts/select.py` scores only to rank candidates that passed category and duplicate checks. A high score does not replace verified offer, Affiliate link with Sub ID, actual listing reference image, or product-image fidelity; do not invent minimum commission or sales thresholds.
+- Compare the offer price, sales count, social-channel commission rate, and estimated commission per order (`price × rate`) together. Do not select by the highest rate or sales count alone. For variant-dependent prices, show a range only when the price and rate for each included variant are verified; otherwise mark the estimate unknown. An estimate is not actual earnings.
+- Move a package to `ready-to-post` only after its exact-item Affiliate link/Sub ID, archived listing image, and generated-image fidelity have been checked.
 
 ## Image generation rules
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
