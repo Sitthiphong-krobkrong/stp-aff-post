@@ -60,7 +60,7 @@
 
 ## File structure
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
-- `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate ตามวันที่เริ่มค้นข้อมูล (Asia/Bangkok); ค้นต่อวันอื่นใช้โฟลเดอร์เดิม และตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
+- `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันที่จะโพสต์ (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
 - `output/research/archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
 - `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
 - `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` — package ที่ผ่าน QA และมีรอบโพสต์ที่กำหนดแล้ว
