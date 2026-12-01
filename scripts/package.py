@@ -18,11 +18,15 @@ def create_package(
     generated_images: list[Path],
     output_dir: Path | None = None,
 ) -> Path:
-    """สร้าง post package; ต้องใช้ Sub ID เดียวกับที่ใส่ตอนสร้าง affiliate link"""
+    """สร้าง post package จากภาพ UGC 4 รูปตามลำดับอัปโหลด (รูปแรกเป็น Hero)"""
     if not isinstance(sub_id, str) or not sub_id.strip():
         raise ValueError("ต้องระบุ Sub ID ที่ใช้สร้าง Affiliate link ก่อนทำ package")
     if not isinstance(affiliate_link, str) or not affiliate_link.strip():
         raise ValueError("ต้องระบุ Affiliate link ที่สร้างพร้อม Sub ID")
+    if len(generated_images) != 4 or len(set(generated_images)) != 4:
+        raise ValueError("ต้องมีภาพ UGC 4 ไฟล์ที่ไม่ซ้ำกัน โดยไฟล์แรกเป็น Hero")
+    if any(not image.is_file() for image in generated_images):
+        raise ValueError("ต้องมีไฟล์ภาพ UGC ครบทั้ง 4 รูปก่อนสร้าง package")
     target_date = str(product_data.get("target_post_date", "")).strip()
     target_time = str(product_data.get("target_post_time", "")).strip()
     time_match = re.search(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", target_time)
@@ -62,6 +66,7 @@ def create_package(
         "target_post_date": target_date,
         "target_post_time": target_time,
         "images": [str(p) for p in generated_images],
+        "image_roles": ["hero", "angle_2", "angle_3", "angle_4"],
         "status": "ready_for_review",
     }
     (output_dir / "post.json").write_text(

@@ -13,8 +13,10 @@ from zoneinfo import ZoneInfo
 from scripts.scrape import Product
 
 
-def build_gen_prompt(product: Product) -> str:
-    """สร้าง prompt สำหรับส่งให้ ChatGPT gen รูปใหม่"""
+def build_gen_prompt(product: Product, image_index: int = 1) -> str:
+    """สร้าง prompt ภาพ UGC 1 รูปในอัลบั้ม 4 รูป โดยรูปแรกเป็น Hero"""
+    if image_index not in range(1, 5):
+        raise ValueError("image_index ต้องอยู่ระหว่าง 1 ถึง 4")
     # ดึง keyword/feature จากชื่อสินค้า
     name = product.name
     category = product.category or "สินค้า"
@@ -25,10 +27,11 @@ def build_gen_prompt(product: Product) -> str:
         f'"{name}" (category: {category}).\n\n'
         f"Requirements:\n"
         f"- Create a completely new image, NOT a copy of the reference\n"
-        f"- Show the product clearly on a clean, simple background\n"
-        f"- Professional product photography style\n"
-        f"- Well-lit, high quality, appealing for social media\n"
-        f"- The product should match the general type and features of the reference\n"
+        f"- This is image {image_index} of a four-image UGC album; image 1 is the Hero\n"
+        f"- {'Show the whole product clearly as the Hero' if image_index == 1 else 'Show another verified angle or visible detail of the same product'}\n"
+        f"- Casual smartphone photo in a real home, natural light, not a studio or professional product photo\n"
+        f"- Keep all four images in one identifiable room with consistent lighting and color\n"
+        f"- Preserve the visible shape, color, material and construction of the reference; invent no features\n"
         f"- Do NOT include any text, watermarks, logos, or brand names in the image\n"
         f"- Square aspect ratio (1:1)"
     )
