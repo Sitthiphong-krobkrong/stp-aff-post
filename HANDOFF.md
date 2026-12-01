@@ -1,40 +1,57 @@
 # Handoff: STP Affiliate Post Generator
 
-## สถานะล่าสุด — 2026-12-01
+## สถานะล่าสุด — 2026-12-01 (อัปเดต 17:01 ICT)
 
 ให้ยึดหัวข้อนี้เป็นสถานะปัจจุบัน ส่วน snapshot วันที่ 27 พ.ย. ด้านล่างเป็นประวัติเดิม
 
-### โพสต์วันนี้
-- STP แจ้งว่าโพสต์ CIVAGO รอบ 12:30 วันที่ 1 ธ.ค. แล้ว; package อยู่ `output/published/2026-12-01-civago-coffee-mug/`, DB post #21 เป็น `posted` และไม่มี Facebook URL/ID หรือเวลาจริง
-- รอบ 07:30 Bean Bag อยู่ `output/published/2026-12-01-beanbag-lounger/`; STP แจ้งว่าโพสต์แล้ว แต่ยังไม่มี URL/ID
-- รอบ 18:30 Milin Clean Spray ยังอยู่ `output/ready-to-post/2026-12-01_1830-milin-clean-spray/`; อย่ารายงานว่าตั้งเวลา/โพสต์สำเร็จหากไม่มีการยืนยันจาก Facebook
+### โพสต์ 1 ธ.ค. 2026 (วันนี้)
+- 07:30 Bean Bag — โพสต์แล้ว `output/published/2026-12-01-beanbag-lounger/`
+- 12:30 CIVAGO แก้วกาแฟ — โพสต์แล้ว `output/published/2026-12-01-civago-coffee-mug/`
+- 18:30 Milin Clean Spray — ยังอยู่ `output/ready-to-post/2026-12-01_1830-milin-clean-spray/`; ยังไม่ได้ยืนยันว่าโพสต์
 
-### เตรียมโพสต์ 2 ธ.ค. 2026
-- แผนและข้อมูล offer: `output/research/2026-12-02-preparation.md`
-- candidate ทั้งหมดเริ่มค้น 30 พ.ย. จึงอยู่ใต้ `output/research/candidates/2026-11-30/`:
-  - Aimi กล่องเก็บเสื้อผ้า `42254687451`, รอบเป้าหมาย 07:30; ราคาแสดง ฿126, 20,000+ ขาย, social 12%, ประมาณ ฿15.12/ออเดอร์
-  - Rele ที่คว่ำจาน `25379487292`, รอบเป้าหมาย 12:30; ฿679, 170 ขาย, social 11%, ประมาณ ฿74.69/ออเดอร์
-  - Tiny Decor ตะกร้ารับพัสดุ `24648232651`, รอบเป้าหมาย 18:30; ฿59, 509 ขาย, social 12%, ประมาณ ฿7.08/ออเดอร์
-- แต่ละ candidate มี `original/listing-reference.jpg`, `generated/hero.png`, `image-generation.md`, `caption-draft-2026-12-02.txt`, research note และ `product.json`
-- Sub ID ใช้ Advanced fields สองช่อง: `STPPicks` + ชื่อสินค้าและ `FB20261202`; รูปแบบรายงานและ short link:
-  - Aimi: `STPPicks-AimiClothesBoxFB20261202` — `https://s.shopee.co.th/5AuTjOjzku`
-  - Rele: `STPPicks-ReleDishRackFB20261202` — `https://s.shopee.co.th/3g5fwcXkph`
-  - Tiny Decor: `STPPicks-TinyParcelBasketFB20261202` — `https://s.shopee.co.th/7VIOVirpnU`
-- ลิงก์ถูกสร้างจาก offer ในโปรไฟล์ Chrome `Stp (Stp.picks.014)` สำหรับ item ID ตรงกัน แต่ยังไม่ได้เปิดตรวจปลายทาง; ต้องตรวจ short links, ตัวเลือกสินค้ากับราคา/ค่าคอม และ QA ภาพก่อนทำ package `ready-to-post`
-- ยังไม่มี Facebook scheduling ยืนยันสำหรับ 2 ธ.ค. และไม่มี package พร้อมโพสต์
+### โพสต์ 2 ธ.ค. 2026 (พรุ่งนี้) — มี package แต่ QA ยังไม่ครบ
+3 packages อยู่ใน `output/research/qa-pending/` พร้อมภาพ UGC 4 รูปต่อชุด โดยรูปแรกเป็น Hero; ยังไม่ส่งให้ STP ตั้งเวลาจนกว่าการตรวจ variant และภาพจะครบ:
 
-### โครงสร้าง candidate และการเปลี่ยนแปลงใน worktree
-- Candidate path ใหม่: `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/`, วันที่ค้นครั้งแรกตาม `Asia/Bangkok`; ค้นต่อใช้โฟลเดอร์เดิม และ item ID ต้องเช็กซ้ำข้ามวันที่
-- `scripts/image.py` สร้าง path ตาม `Product.scraped_at` และค้น item ID ซ้ำข้ามโฟลเดอร์วันที่; `scripts/scrape.py` ใช้เวลา Bangkok
-- `scripts/sub_id.py` สร้างรูปแบบอ่านง่ายสองช่อง; README, AGENTS, CLAUDE และ image template ปรับตามแล้ว
-- มีการรัน compile, path checks และ `git diff --check` ผ่าน; ไม่มีการ commit
-- Worktree ยังมีการแก้ไขที่ผู้ใช้ยังไม่ได้ commit: `AGENTS.md`, `CLAUDE.md`, `README.md`, `scripts/image.py`, `scripts/run_scrape.py`, `scripts/scrape.py`, `scripts/sub_id.py`, `templates/image_generation.md`; ห้าม revert
+| รอบ | สินค้า | Item ID | Affiliate Link | Sub ID | ค่าคอม |
+|-----|--------|---------|----------------|--------|--------|
+| 07:30 | Aimi กล่องเก็บเสื้อผ้า | `42254687451` | `https://s.shopee.co.th/5AuTjOjzku` | `STPPicks-AimiClothesBoxFB20261202` | 12% (~15.12) |
+| 12:30 | Rele ที่คว่ำจาน | `25379487292` | `https://s.shopee.co.th/3g5fwcXkph` | `STPPicks-ReleDishRackFB20261202` | 11% (~74.69) |
+| 18:30 | Tiny Decor ตะกร้าลวด | `24648232651` | `https://s.shopee.co.th/7VIOVirpnU` | `STPPicks-TinyParcelBasketFB20261202` | 12% (~7.08) |
 
-### งานถัดไปที่แนะนำ
-1. เปิด offer ที่ล็อกอิน ตรวจปลายทาง short link ทั้งสามและยืนยันว่าแต่ละลิงก์ยังไป item ID ที่ถูกต้อง
-2. ตรวจตัวเลือก/ราคา/ค่าคอมที่ใช้จริงจาก listing และ QA ภาพ generated เทียบ original; ปรับภาพถ้าโครงสร้างสินค้าคลาดเคลื่อน
-3. เมื่อผ่าน ให้สร้าง package 3 รอบใน `ready-to-post` ตามชื่อ `2026-12-02_0730-...`, `1230`, `1830` พร้อม Sub ID, caption, provenance และ paths ที่อัปเดต
-4. ตรวจ Facebook scheduled post ทั้งสามก่อนรายงานว่าสำเร็จ; ห้ามกดเผยแพร่ทันที
+แต่ละ package มี:
+- `caption.txt` — caption ภาษาไทย casual พร้อมลิงก์
+- `post.json` — metadata ครบ (item ID, Sub ID, link, time slot)
+- `generated/01-hero.png, 02-angle.png, 03-*.png, 04-*.png` — ภาพ UGC style 4 รูปอัลบั้ม ลำดับจริงใน `post.json`
+- `original/listing-reference.jpg` — ภาพอ้างอิงจาก listing (ห้ามโพสต์)
+- `image-generation.md` — provenance ของภาพ
+
+**Image style:** UGC (User Generated Content) — ถ่ายมือถือ casual ไม่ดู AI; STP เลือกใช้สไตล์นี้ถาวร
+
+### Candidates (research data)
+บันทึก candidate ของ 3 สินค้านี้เริ่มค้น 30 พ.ย. และย้ายไป `output/research/archive/` หลังสร้าง package แล้ว เพื่อไม่ให้ item ID ซ้ำใน active candidates; ภาพทดลองเดิมเก็บเป็นประวัติ:
+- `hero.png` — ภาพเดิมจาก Codex
+- `tone1-3.png` — professional variants (Studio/Lifestyle/Moody)
+- `ugc-1-3.png` — UGC variants เดิม (ตรวจที่ `image-generation.md` ของ package ว่าภาพใดถูกเลือกใช้)
+
+### Pending checks
+- `affiliate_link_destination_check`: `product.json`/`post.json` บันทึกว่า verified ทั้ง 3 เมื่อ 1 ธ.ค. 09:21 ICT; รอบนี้ยังไม่ได้เปิดตรวจใหม่
+- `offer_variant_check`: pending ทั้ง 3 — ราคาและค่าคอมอาจต่างตาม variant ที่เลือก
+- Image QA: มี 4 ภาพต่อ package และเก็บ provenance แล้ว; ยังต้องยืนยันความตรงกับ variant/โครงสินค้าจาก Affiliate offer ก่อนถือว่าผ่าน QA
+- Facebook scheduling: ยังไม่ได้รับหลักฐานว่าตั้งเวลา 3 รอบ; STP ทำทั้งการตั้งเวลาและตรวจ scheduled post ผ่าน Facebook
+- 17:01 ICT: เปิด Chrome profile `Stp (Stp.picks.014)` เข้า Shopee Affiliate dashboard ได้ แต่หน้า exact offer ของ Tiny Decor และหน้ารายการ offer หลังย้อนกลับแสดงหน้าว่าง จึงยังยืนยัน variant สดไม่ได้; อย่าเลื่อน package ออกจาก `qa-pending` จากข้อมูล snapshot เดิม
+
+### Pending: Sub ID format
+- STP ชี้ว่า Sub ID มีรูปแบบเฉพาะ ยังไม่ได้ตกลงมาตรฐาน
+- รูปแบบที่ STP ใช้จริง (Bean Bag): `FB{YYMMDD}{item_id}` เช่น `FB26120124587716151`
+- รูปแบบจาก script `sub_id.py`: `STPPicks-{Product}FB{YYYYMMDD}`
+- packages พรุ่งนี้ใช้ format จาก script อยู่ — **ต้องถาม STP ว่าจะใช้แบบไหนเป็นมาตรฐาน แล้วอัปเดต script + packages ให้ตรงกัน**
+- ถ้าเปลี่ยน format ต้องสร้าง affiliate link ใหม่ใน Shopee dashboard ด้วย (Sub ID ฝังใน link ตอนสร้าง)
+
+### งานถัดไป
+1. **ตกลง Sub ID format** กับ STP แล้วอัปเดต `scripts/sub_id.py` + packages
+2. เมื่อ QA ผ่านแล้ว STP ตั้งเวลาโพสต์ Facebook 3 รอบผ่าน Meta Business Suite (copy caption + อัปโหลดภาพ UGC 4 รูปตาม `post.json`) แล้วตรวจ scheduled post ใน Facebook
+3. เตรียม candidates สำหรับ 3 ธ.ค. 2026
+4. ปิด background HTTP server port 8899 (PID 64243) ถ้ายังทำงานอยู่
 
 ---
 
@@ -123,7 +140,7 @@ stp-aff-post/
 
 - **Claude Code:** ใช้ Chrome MCP เปิด ChatGPT web ที่ login แล้ว อัปโหลดรูป reference สร้างภาพ แล้วดาวน์โหลดจากบทสนทนา บันทึก URL ของบทสนทนาและ prompt ไว้ใน `image-generation.md`
 - **Codex:** ใช้เครื่องมือ `image_gen` โดยแนบรูป reference ภาพจะไม่ปรากฏใน ChatGPT web history ให้ copy output เข้าโฟลเดอร์งานและบันทึก prompt, source image, เวลา และชื่อไฟล์ไว้ใน `image-generation.md`
-- ก่อนสร้าง ให้เลือกภาพเดียวหรืออัลบั้ม 3–4 ภาพตามความชัดเจนและจำนวนคุณสมบัติที่ยืนยันได้ พร้อมบันทึกเหตุผล ผู้ใช้ปรับจำนวนก่อนทำ package ได้
+- กติกาปัจจุบัน: ทุกโพสต์ใช้ภาพ UGC แยกเต็มเฟรม 4 รูป โดยรูปแรกเป็น Hero และต้องบันทึก prompt/ที่มา/ลำดับภาพใน `image-generation.md`
 - ถ้าทำภาพ 4 ใบสำหรับโพสต์เดียว ให้เป็นไฟล์ภาพเดี่ยว 4 ไฟล์ที่คุมโทนเดียวกัน ไม่สร้างเป็น collage
 - ทั้งสองทางต้องตรวจความตรงกับสินค้าและห้ามโพสต์อัตโนมัติ
 - คู่มือและตัวอย่าง log อยู่ใน `templates/image_generation.md`

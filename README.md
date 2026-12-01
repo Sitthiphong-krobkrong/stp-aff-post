@@ -16,7 +16,7 @@
 [สร้างภาพตาม agent]
   Claude: Chrome MCP → ChatGPT web → upload รูปอ้างอิง → generate/download
   Codex: image_gen → แนบรูปอ้างอิง → copy generated file เข้า output/
-  ทั้งสองทาง: เก็บ prompt และ provenance ใน image-generation.md
+  ทั้งสองทาง: สร้างภาพ UGC แยกเต็มเฟรม 4 รูป (รูปแรกเป็น Hero) และเก็บ prompt/provenance ใน image-generation.md
     |
     v
 [Package — รอ review และโพสต์เอง]
@@ -29,14 +29,14 @@
     └── post.json        package สำเร็จ
     |
     v
-[ระบบตั้งเวลาโพสต์อัตโนมัติครบสามรอบ → STP ตรวจ scheduled posts ใน Facebook → บันทึกผล]
+[STP ตั้งเวลาโพสต์สามรอบ → STP ตรวจ scheduled posts ใน Facebook → Agent บันทึกผล]
 ```
 
 ## เป้าหมายรายวัน
 
 - เตรียม 3 สินค้าเป็น 3 post packages ต่อวัน สำหรับรอบ 07:30, 12:30 และ 18:30 (เวลาไทย)
 - หนึ่งรอบต่อหนึ่งสินค้า และระบุรอบเป้าหมายไว้ใน package
-- ระบบตั้งเวลาล่วงหน้าผ่าน Facebook ให้ครบทั้งสามรอบ แล้ว STP ตรวจโพสต์ที่ตั้งเวลาไว้ใน Facebook และแก้หรือยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
+- Agent เตรียม package ที่ผ่าน QA ให้ครบทั้งสามรอบ แล้ว STP ตั้งเวลาและตรวจโพสต์ใน Facebook; หากพบปัญหา STP แก้หรือยกเลิกก่อนเผยแพร่
 
 ## Requirements
 
@@ -44,7 +44,7 @@
 - Codex ที่เปิดใช้ `image_gen` (เมื่อใช้ Codex)
 - Chrome login Shopee affiliate dashboard
 
-สถานะเป้าหมาย: ระบบทำงานอัตโนมัติจนตั้งเวลา Facebook ครบ 3 รอบ แล้ว STP ตรวจ scheduled posts ใน Facebook เป็นขั้นตอนสุดท้าย; โค้ดใน repository ปัจจุบันยังไม่มีตัวเชื่อมตั้งเวลา Facebook จึงห้ามรายงานว่าตั้งเวลาแล้วจนกว่าจะมีการเพิ่มและตรวจ integration นี้จริง
+ขอบเขตปัจจุบัน: Agent เตรียม package; STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook ทั้งสองขั้นตอน ห้ามรายงานว่าตั้งเวลาแล้วหากยังไม่มีการยืนยันจาก Facebook หรือ STP
 - Chrome login ChatGPT (สำหรับ workflow ของ Claude เท่านั้น)
 
 ## Usage
@@ -67,9 +67,11 @@
 
 ชื่อโฟลเดอร์ package ที่กำหนดรอบแล้วใช้วันและเวลารอบโพสต์ตามเวลาไทย (`Asia/Bangkok`) รูปแบบ `YYYY-MM-dd_HHmm-<product>`; package ที่ทำเสร็จแต่ยังรอรอบอยู่ที่ `ready-to-post/pending-slot/<item-id>-<product>/`. `research/candidates` ต้องไม่ซ้ำกับสินค้าที่มี package แล้ว; เมื่อเลือกทำ package แล้วหรือใช้ต่อไม่ได้ ให้ archive พร้อมเหตุผล
 
+package ที่กำหนดรอบแล้วแต่ยังต้องตรวจภาพหรือ variant อยู่ใน `output/research/qa-pending/YYYY-MM-dd_HHmm-<product>/`; ย้ายไป `ready-to-post/` เฉพาะหลังผ่าน QA และพร้อมให้ STP ตั้งเวลาใน Facebook
+
 รายละเอียดขั้นตอน เครื่องมือ และรูปแบบบันทึก provenance อยู่ใน [`templates/image_generation.md`](templates/image_generation.md)
 
-ก่อนสร้างภาพ ให้ agent แนะนำว่าจะใช้ภาพเดียวหรืออัลบั้ม 3–4 ภาพ พร้อมเหตุผลจากข้อมูลและรูปอ้างอิงของสินค้านั้น บันทึกตัวเลือกไว้ใน `image-generation.md`; ผู้ใช้เปลี่ยนจำนวนก่อนทำ package ได้
+ทุกโพสต์ใช้อัลบั้ม UGC แยกเต็มเฟรม 4 รูปเสมอ โดยรูปที่ 1 เป็น Hero เห็นสินค้าชัด รูปที่ 2–4 เป็นมุมหรือรายละเอียดที่ยืนยันได้จากสินค้าเดียวกัน บันทึกหน้าที่ของแต่ละรูป prompt และแหล่งอ้างอิงใน `image-generation.md`; ถ้าสร้างภาพที่ตรงกับสินค้าได้ไม่ครบ ให้คงสถานะรอตรวจ ไม่เติมจำนวนด้วยภาพ listing หรือภาพที่ไม่ผ่าน QA
 
 ค่าเริ่มต้นให้เลือกของใช้ในบ้าน/ของใช้ทั่วไปก่อน ไม่เลือกอาหารเว้นแต่ STP ขอโดยตรง และต้องเทียบทั้ง item ID กับชนิดสินค้าใน `output/published/` เพื่อกันการทำสินค้าชนิดเดิมหรือใกล้เคียงซ้ำ
 
@@ -77,4 +79,4 @@
 
 การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยวันที่คือวันที่เริ่มค้นข้อมูลตามเวลาไทย ไม่ใช่วันโพสต์ เก็บภาพที่สร้างสำหรับสินค้านั้น, caption draft และ `image-generation.md` ไว้ใน candidate เดียวกัน; `output/research/image-tests/` ใช้เฉพาะงานทดลองที่ยังไม่ผูกกับ candidate ที่เลือกทำโพสต์ ตรวจ item ID ซ้ำข้ามโฟลเดอร์วันที่, DB, ready และ published ก่อนเพิ่ม เมื่อค้นต่อให้ใช้โฟลเดอร์เดิม เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; เมื่อกำหนดวัน/เวลาโพสต์และผ่าน QA แล้วจึงสร้าง `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
 
-ระบบตั้งเวลาโพสต์; STP ตรวจใน Facebook เป็นขั้นตอนสุดท้าย
+STP ตั้งเวลาและตรวจโพสต์ใน Facebook; Agent บันทึกผลหลัง STP แจ้ง

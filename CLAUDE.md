@@ -1,11 +1,11 @@
 # stp-aff-post — Claude Code Instructions
 
 ## Mission
-ทำงาน affiliate อัตโนมัติประมาณ 95% ตั้งแต่เลือกสินค้าและสร้างสื่อจนตั้งเวลาโพสต์ Facebook; STP ตรวจ scheduled posts ใน Facebook เป็นด่านสุดท้ายก่อนเผยแพร่
+Agent ทำงานตั้งแต่เลือกสินค้า ตรวจข้อมูล และสร้างสื่อจนส่ง package ที่ผ่าน QA; STP ทำทั้งการตั้งเวลาและตรวจ scheduled posts ใน Facebook ก่อนเผยแพร่
 
 ## Flow
 
-เป้าหมายคือให้ระบบตั้งเวลาโพสต์ Facebook ครบทั้งสามรอบก่อนให้ STP ตรวจใน Facebook; repository ปัจจุบันยังไม่มี Facebook scheduling integration จึงห้ามอ้างว่าตั้งเวลาแล้วจนกว่าจะเพิ่มและตรวจ integration จริง
+Agent เตรียม package ให้ครบสามรอบ; STP ตั้งเวลาและตรวจใน Facebook ห้ามอ้างว่าตั้งเวลาแล้วจนกว่าจะมีการยืนยันจาก Facebook หรือ STP
 
 ```
 1. SCRAPE   — Chrome MCP เข้า Shopee affiliate dashboard (login แล้ว) ดึงสินค้า+รูป+link
@@ -13,18 +13,18 @@
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Claude ใช้ ChatGPT web ผ่าน Chrome MCP; Codex ใช้ `image_gen` โดยตรง
 5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
-6. SCHEDULE — ตั้งเวลาโพสต์ที่ 07:30, 12:30, 18:30 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
-7. HUMAN REVIEW — หลังตั้งเวลาครบ ให้ STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
+6. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:30, 12:30, 18:30 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
+7. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 ```
 
 ## Daily posting cadence
 - เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:30, 12:30 และ 18:30 เวลาไทย (`Asia/Bangkok`)
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package/ข้อมูลโพสต์
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก และตรวจสถานะก่อนนำสินค้าที่เคยอยู่ในคิวกลับมาใช้
-- ระบบตั้งเวลาโพสต์ล่วงหน้าอัตโนมัติได้เมื่อผ่าน gates; STP ตรวจ scheduled posts ใน Facebook หลังระบบตั้งเวลาครบ
+- Agent ส่ง package ที่ผ่าน gates ให้ STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook
 
 ## Hard boundaries
-- ตั้งเวลาโพสต์ล่วงหน้าผ่าน Facebook ได้หลัง package ผ่าน QA; ห้ามเผยแพร่ทันทีโดยข้ามรอบตั้งเวลา
+- STP ตั้งเวลาโพสต์ล่วงหน้าผ่าน Facebook หลัง package ผ่าน QA; ห้ามเผยแพร่ทันทีโดยข้ามรอบตั้งเวลา
 - ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลาเผยแพร่
 - ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
 - ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
@@ -47,14 +47,16 @@
 - Use `scripts/select.py` scores only to rank candidates that passed category and duplicate checks. A high score does not replace verified offer, Affiliate link with Sub ID, actual listing reference image, or product-image fidelity; do not invent minimum commission or sales thresholds.
 - Compare the offer price, sales count, social-channel commission rate, and estimated commission per order (`price × rate`) together. Do not select by the highest rate or sales count alone. For variant-dependent prices, show a range only when the price and rate for each included variant are verified; otherwise mark the estimate unknown. An estimate is not actual earnings.
 - Move a package to `ready-to-post` only after its exact-item Affiliate link/Sub ID, archived listing image, and generated-image fidelity have been checked.
+- **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง** — เปิด short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึงหน้าสินค้า Shopee ที่มี item ID ตรงกัน แล้วบันทึกผลใน `product.json` (`affiliate_link_destination_check`); ห้ามปล่อยให้ STP ตรวจเอง
 
 ## Image generation rules
+- **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, warm tones, แสงธรรมชาติในบ้าน, จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
 - Claude Code: อัปโหลดรูปใน ChatGPT web ผ่าน Chrome MCP แล้วดาวน์โหลดภาพจากบทสนทนานั้น
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิง แล้ว copy ภาพจาก generated output เข้า `output/`
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`; ถ้า ChatGPT web มี conversation URL ให้บันทึกไว้ด้วย
-- ก่อนสร้าง ให้เลือกและบันทึกว่าจะใช้รูปเดียวหรืออัลบั้ม 3–4 รูป พร้อมเหตุผลตาม `templates/image_generation.md`
-- ถ้าทำชุด 4 ภาพ ให้สร้างเป็นภาพเดี่ยว 4 ไฟล์ของสินค้าเดียวกัน ไม่ใช่ภาพ collage
+- ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
+- ถ้าทำชุดภาพ ให้สร้างเป็นภาพเดี่ยวแยกไฟล์ ไม่ใช่ภาพ collage
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน
 
@@ -62,6 +64,7 @@
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
 - `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันที่จะโพสต์ (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
 - `output/research/archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
+- `output/research/qa-pending/YYYY-MM-dd_HHmm-<product>/` — package ที่มีรอบแล้วแต่ยังรอ QA ภาพหรือ variant; ยังไม่ส่งให้ STP ตั้งเวลา
 - `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
 - `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` — package ที่ผ่าน QA และมีรอบโพสต์ที่กำหนดแล้ว
 - `output/published/<date>-<product>/` — package ที่โพสต์แล้ว เก็บพร้อม log/สถิติ
