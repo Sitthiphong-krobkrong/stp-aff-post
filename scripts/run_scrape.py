@@ -60,7 +60,7 @@ SCRAPE_STEPS = """
    - สร้าง Product objects จากข้อมูลที่ extract ได้
    - บันทึกข้อมูลลง batch ใน SQLite และเก็บ JSON ไว้ใน output/research/
    - อย่าสร้างโฟลเดอร์รายสินค้าและยังไม่ดาวน์โหลดรูป
-   - เก็บข้อมูล/รูปอ้างอิงใน output/research/candidates/<item-id>-<product>/ ระหว่างคัดเลือก; เมื่อกำหนดวันและเวลาโพสต์แล้วจึงสร้าง output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
+   - เก็บข้อมูล/รูปอ้างอิงใน output/research/candidates/YYYY-MM-dd/<item-id>-<product>/ ตามวันที่ค้นข้อมูล (Asia/Bangkok) ระหว่างคัดเลือก; เมื่อกำหนดวันและเวลาโพสต์และผ่าน QA แล้วจึงสร้าง output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
 
 5. SUMMARY
    - แสดงจำนวนสินค้าที่ scrape ได้

@@ -6,7 +6,9 @@ IMAGE — gen รูปใหม่ผ่าน ChatGPT web (DALL-E)
 
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from scripts.scrape import Product
 
@@ -54,7 +56,7 @@ Steps:
    ---
 5. รอให้ ChatGPT gen รูปเสร็จ
 6. กด download รูปที่ gen ได้
-7. Save ไปที่ output/ready-to-post folder ของสินค้าที่เลือกทำโพสต์
+7. Save ไปที่ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/ ของ candidate นี้ โดยใช้วันที่เริ่มค้นข้อมูลตามเวลาไทย; ย้ายไป ready-to-post หลังผ่าน QA
 
 Note:
 - ตรวจว่ารูปที่ gen ตรงกับสินค้าจริง ไม่บิดเบือน
@@ -69,7 +71,7 @@ Note:
 # ---------------------------------------------------------------------------
 
 def get_output_dir(product: Product) -> Path:
-    """คืน candidate folder ที่ใช้ item ID เป็น key เพื่อไม่ให้ candidate ซ้ำ"""
+    """คืน candidate ใต้วันที่ค้นข้อมูล โดยใช้ item ID กันซ้ำข้ามวัน"""
     if not product.item_id:
         raise ValueError("ต้องมี item_id ก่อนเก็บรูปใน research/candidates เพื่อป้องกัน candidate ซ้ำ")
     slug = product.name[:40].replace(" ", "-").lower()
@@ -100,7 +102,14 @@ def get_output_dir(product: Product) -> Path:
         )
     if candidate_matches:
         return candidate_matches[0]
-    return candidates / f"{product.item_id}-{slug}"
+    if product.scraped_at:
+        observed = datetime.fromisoformat(product.scraped_at)
+        if observed.tzinfo is not None:
+            observed = observed.astimezone(ZoneInfo("Asia/Bangkok"))
+        research_date = observed.date()
+    else:
+        research_date = datetime.now(ZoneInfo("Asia/Bangkok")).date()
+    return candidates / research_date.isoformat() / f"{product.item_id}-{slug}"
 
 
 def save_generated_image(source_path: Path, product: Product, index: int = 0) -> Path:

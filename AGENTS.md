@@ -37,10 +37,11 @@
    - ระบุไฟล์ภาพอ้างอิงและที่มาไว้ใน `product.json`/`image-generation.md` เพื่อให้ตรวจเทียบภาพที่สร้างได้
    - ถ้ายังเก็บภาพอ้างอิงไม่ได้หรือยังตรวจความตรงของสินค้าไม่ได้ ให้คง package ไว้ใน `output/research/candidates/` และห้ามระบุสถานะ ready หรืออ้างว่าผ่านการตรวจ fidelity
 7. แยกไฟล์ตามสถานะงาน:
+   - เก็บ candidate ที่ผ่านเงื่อนไขภาพอ้างอิงแล้วใต้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยใช้วันที่เริ่มค้นข้อมูลของรายการนั้นตามเวลา `Asia/Bangkok` ไม่ใช้วันที่ตั้งใจโพสต์; ถ้าค้นต่อวันอื่นให้แก้ข้อมูลในโฟลเดอร์เดิม และตรวจ item ID ซ้ำข้ามทุกโฟลเดอร์วันที่ก่อนสร้างใหม่
    - `ready-to-post` ที่กำหนดรอบแล้วใช้ชื่อ `YYYY-MM-dd_HHmm-<product>` ตามเวลาโพสต์ (`Asia/Bangkok`); หาก package พร้อมแต่ยังรอรอบ ให้เก็บใน `ready-to-post/pending-slot/<item-id>-<product>/` แล้วค่อยย้ายเป็นชื่อแบบมีวัน/เวลาเมื่อจัดรอบสำเร็จ
    - `research/candidates` เก็บเฉพาะสินค้าที่ยังไม่เคยทำ package และไม่ซ้ำกับ item ID ใน candidate/ready/published; ก่อนเพิ่มต้องตรวจ DB และโฟลเดอร์เหล่านี้
    - เมื่อเลือก candidate ไปทำ package แล้ว ให้ย้ายบันทึก candidate ไป `research/archive/` พร้อมเหตุผล ไม่เก็บสำเนาซ้ำใน candidates; สินค้าที่ทำเสร็จแล้วหรือใช้ต่อไม่ได้ให้ archive พร้อมเหตุผลเช่นกัน
-   - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/candidates/`
+   - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/`
    - package ที่ผ่าน QA และพร้อมตั้งเวลา: `output/ready-to-post/`
    - package ที่โพสต์แล้ว: `output/published/`
    - งานทดลองภาพ: `output/research/image-tests/`

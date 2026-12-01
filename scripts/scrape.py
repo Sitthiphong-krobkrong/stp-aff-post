@@ -8,6 +8,7 @@ import urllib.request
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 
 @dataclass
@@ -23,7 +24,7 @@ class Product:
     category: str = ""
     item_id: str = ""
     price_range: str = ""  # เก็บเป็น string range เช่น "199-299" (ไม่โพสต์ ใช้ reference)
-    scraped_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    scraped_at: str = field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Bangkok")).isoformat())
 
     def to_dict(self) -> dict:
         return asdict(self)

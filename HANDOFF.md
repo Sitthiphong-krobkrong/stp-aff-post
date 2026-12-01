@@ -1,5 +1,43 @@
 # Handoff: STP Affiliate Post Generator
 
+## สถานะล่าสุด — 2026-12-01
+
+ให้ยึดหัวข้อนี้เป็นสถานะปัจจุบัน ส่วน snapshot วันที่ 27 พ.ย. ด้านล่างเป็นประวัติเดิม
+
+### โพสต์วันนี้
+- STP แจ้งว่าโพสต์ CIVAGO รอบ 12:30 วันที่ 1 ธ.ค. แล้ว; package อยู่ `output/published/2026-12-01-civago-coffee-mug/`, DB post #21 เป็น `posted` และไม่มี Facebook URL/ID หรือเวลาจริง
+- รอบ 07:30 Bean Bag อยู่ `output/published/2026-12-01-beanbag-lounger/`; STP แจ้งว่าโพสต์แล้ว แต่ยังไม่มี URL/ID
+- รอบ 18:30 Milin Clean Spray ยังอยู่ `output/ready-to-post/2026-12-01_1830-milin-clean-spray/`; อย่ารายงานว่าตั้งเวลา/โพสต์สำเร็จหากไม่มีการยืนยันจาก Facebook
+
+### เตรียมโพสต์ 2 ธ.ค. 2026
+- แผนและข้อมูล offer: `output/research/2026-12-02-preparation.md`
+- candidate ทั้งหมดเริ่มค้น 30 พ.ย. จึงอยู่ใต้ `output/research/candidates/2026-11-30/`:
+  - Aimi กล่องเก็บเสื้อผ้า `42254687451`, รอบเป้าหมาย 07:30; ราคาแสดง ฿126, 20,000+ ขาย, social 12%, ประมาณ ฿15.12/ออเดอร์
+  - Rele ที่คว่ำจาน `25379487292`, รอบเป้าหมาย 12:30; ฿679, 170 ขาย, social 11%, ประมาณ ฿74.69/ออเดอร์
+  - Tiny Decor ตะกร้ารับพัสดุ `24648232651`, รอบเป้าหมาย 18:30; ฿59, 509 ขาย, social 12%, ประมาณ ฿7.08/ออเดอร์
+- แต่ละ candidate มี `original/listing-reference.jpg`, `generated/hero.png`, `image-generation.md`, `caption-draft-2026-12-02.txt`, research note และ `product.json`
+- Sub ID ใช้ Advanced fields สองช่อง: `STPPicks` + ชื่อสินค้าและ `FB20261202`; รูปแบบรายงานและ short link:
+  - Aimi: `STPPicks-AimiClothesBoxFB20261202` — `https://s.shopee.co.th/5AuTjOjzku`
+  - Rele: `STPPicks-ReleDishRackFB20261202` — `https://s.shopee.co.th/3g5fwcXkph`
+  - Tiny Decor: `STPPicks-TinyParcelBasketFB20261202` — `https://s.shopee.co.th/7VIOVirpnU`
+- ลิงก์ถูกสร้างจาก offer ในโปรไฟล์ Chrome `Stp (Stp.picks.014)` สำหรับ item ID ตรงกัน แต่ยังไม่ได้เปิดตรวจปลายทาง; ต้องตรวจ short links, ตัวเลือกสินค้ากับราคา/ค่าคอม และ QA ภาพก่อนทำ package `ready-to-post`
+- ยังไม่มี Facebook scheduling ยืนยันสำหรับ 2 ธ.ค. และไม่มี package พร้อมโพสต์
+
+### โครงสร้าง candidate และการเปลี่ยนแปลงใน worktree
+- Candidate path ใหม่: `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/`, วันที่ค้นครั้งแรกตาม `Asia/Bangkok`; ค้นต่อใช้โฟลเดอร์เดิม และ item ID ต้องเช็กซ้ำข้ามวันที่
+- `scripts/image.py` สร้าง path ตาม `Product.scraped_at` และค้น item ID ซ้ำข้ามโฟลเดอร์วันที่; `scripts/scrape.py` ใช้เวลา Bangkok
+- `scripts/sub_id.py` สร้างรูปแบบอ่านง่ายสองช่อง; README, AGENTS, CLAUDE และ image template ปรับตามแล้ว
+- มีการรัน compile, path checks และ `git diff --check` ผ่าน; ไม่มีการ commit
+- Worktree ยังมีการแก้ไขที่ผู้ใช้ยังไม่ได้ commit: `AGENTS.md`, `CLAUDE.md`, `README.md`, `scripts/image.py`, `scripts/run_scrape.py`, `scripts/scrape.py`, `scripts/sub_id.py`, `templates/image_generation.md`; ห้าม revert
+
+### งานถัดไปที่แนะนำ
+1. เปิด offer ที่ล็อกอิน ตรวจปลายทาง short link ทั้งสามและยืนยันว่าแต่ละลิงก์ยังไป item ID ที่ถูกต้อง
+2. ตรวจตัวเลือก/ราคา/ค่าคอมที่ใช้จริงจาก listing และ QA ภาพ generated เทียบ original; ปรับภาพถ้าโครงสร้างสินค้าคลาดเคลื่อน
+3. เมื่อผ่าน ให้สร้าง package 3 รอบใน `ready-to-post` ตามชื่อ `2026-12-02_0730-...`, `1230`, `1830` พร้อม Sub ID, caption, provenance และ paths ที่อัปเดต
+4. ตรวจ Facebook scheduled post ทั้งสามก่อนรายงานว่าสำเร็จ; ห้ามกดเผยแพร่ทันที
+
+---
+
 ## Snapshot เดิม (2026-11-27)
 
 ตารางด้านล่างเป็นบันทึกจากวันที่ 27 พ.ย. 2026 ไม่ใช่สถานะล่าสุด; ให้ยึด `output/ready-to-post/`, `output/published/` และ DB ปัจจุบันเป็นหลัก

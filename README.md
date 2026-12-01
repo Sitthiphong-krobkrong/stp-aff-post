@@ -63,7 +63,7 @@
 5. เปิด ChatGPT ผ่าน Chrome MCP เพื่อสร้างและดาวน์โหลดรูป แล้วบันทึก prompt และ conversation URL ใน `image-generation.md`
 6. เตรียม package ใน `output/ready-to-post/`
 
-เมื่อใช้ Codex ให้ทำขั้นเลือกสินค้าและสร้าง affiliate link ตาม flow เดียวกัน แต่ใช้ `image_gen` สร้างภาพโดยตรง รูปจะไม่อยู่ใน ChatGPT web history; ให้เก็บภาพระหว่างค้นคว้าไว้ใน `output/research/candidates/<item-id>-<product>/generated/` หรือ `output/research/image-tests/` สำหรับงานทดลอง เมื่อกำหนดรอบโพสต์แล้วจึงทำ package ใน `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` พร้อมบันทึก prompt และแหล่งที่มาใน `image-generation.md`
+เมื่อใช้ Codex ให้ทำขั้นเลือกสินค้าและสร้าง affiliate link ตาม flow เดียวกัน แต่ใช้ `image_gen` สร้างภาพโดยตรง รูปจะไม่อยู่ใน ChatGPT web history; ให้เก็บภาพของ candidate ไว้ใน `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/` หรือ `output/research/image-tests/` สำหรับงานทดลองที่ยังไม่ผูก candidate เมื่อกำหนดรอบโพสต์และผ่าน QA แล้วจึงทำ package ใน `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` พร้อมบันทึก prompt และแหล่งที่มาใน `image-generation.md`
 
 ชื่อโฟลเดอร์ package ที่กำหนดรอบแล้วใช้วันและเวลารอบโพสต์ตามเวลาไทย (`Asia/Bangkok`) รูปแบบ `YYYY-MM-dd_HHmm-<product>`; package ที่ทำเสร็จแต่ยังรอรอบอยู่ที่ `ready-to-post/pending-slot/<item-id>-<product>/`. `research/candidates` ต้องไม่ซ้ำกับสินค้าที่มี package แล้ว; เมื่อเลือกทำ package แล้วหรือใช้ต่อไม่ได้ ให้ archive พร้อมเหตุผล
 
@@ -73,8 +73,8 @@
 
 ค่าเริ่มต้นให้เลือกของใช้ในบ้าน/ของใช้ทั่วไปก่อน ไม่เลือกอาหารเว้นแต่ STP ขอโดยตรง และต้องเทียบทั้ง item ID กับชนิดสินค้าใน `output/published/` เพื่อกันการทำสินค้าชนิดเดิมหรือใกล้เคียงซ้ำ
 
-ทุกโพสต์ใหม่ต้องใช้ Sub ID ใหม่ โดยใส่ ID ใน Shopee ตอนกด Get Link; การเติม ID ลงใน package ภายหลังไม่ทำให้ลิงก์เดิมเริ่มติดตามย้อนหลัง
+ทุกโพสต์ใหม่ต้องใช้ Sub ID ใหม่ โดยใส่ ID ใน Shopee ตอนกด Get Link; การเติม ID ลงใน package ภายหลังไม่ทำให้ลิงก์เดิมเริ่มติดตามย้อนหลัง ใช้ Advanced Sub_id สองช่อง: ช่อง 1 `STPPicks`, ช่อง 2 `<ชื่อสินค้าอังกฤษแบบติดกัน>FB<YYYYMMDD>` เช่น `STPPicks` + `CatBedFB20261129` ซึ่งรายงานคลิกจะแสดงเป็น `STPPicks-CatBedFB20261129` (และอาจมี `-` ต่อท้ายสำหรับช่องที่เว้นว่าง) แต่ละช่องใช้เฉพาะอักษรอังกฤษและตัวเลข ไม่พิมพ์ `-` ลงในช่อง ให้เก็บทั้ง `sub_id_fields` และ `sub_id` ที่รายงานแสดงใน package
 
-การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/<item-id>-<product>/` โดยใช้ item ID เป็นตัวกันซ้ำ; เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; เมื่อกำหนดวัน/เวลาโพสต์แล้วจึงสร้าง `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
+การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยวันที่คือวันที่เริ่มค้นข้อมูลตามเวลาไทย ไม่ใช่วันโพสต์ เก็บภาพที่สร้างสำหรับสินค้านั้น, caption draft และ `image-generation.md` ไว้ใน candidate เดียวกัน; `output/research/image-tests/` ใช้เฉพาะงานทดลองที่ยังไม่ผูกกับ candidate ที่เลือกทำโพสต์ ตรวจ item ID ซ้ำข้ามโฟลเดอร์วันที่, DB, ready และ published ก่อนเพิ่ม เมื่อค้นต่อให้ใช้โฟลเดอร์เดิม เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; เมื่อกำหนดวัน/เวลาโพสต์และผ่าน QA แล้วจึงสร้าง `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
 
 ระบบตั้งเวลาโพสต์; STP ตรวจใน Facebook เป็นขั้นตอนสุดท้าย
