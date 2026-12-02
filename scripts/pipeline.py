@@ -1,0 +1,455 @@
+"""
+pipeline — orchestrate ทุก step ของ daily posting workflow
+
+Usage:
+    # 1. Claude Code: เตรียม handoff (pick + caption + verify + download refs)
+    python scripts/pipeline.py prepare --date 2026-12-03 --count 3
+
+    # 2. Codex: gen images จาก handoff
+    python scripts/gen_images.py --handoff output/.handoff/handoff-20261203.json
+
+    # 3. Claude Code: assemble packages หลัง Codex gen เสร็จ
+    python scripts/pipeline.py assemble --handoff output/.handoff/handoff-20261203.json
+
+    # ดู status
+    python scripts/pipeline.py status
+"""
+
+import json
+import re
+import shutil
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.caption import generate_caption
+from scripts.scrape import Product, download_images
+from scripts.select import rank_products
+from scripts.sub_id import generate_sub_id_fields
+from scripts.verify_link import check_links_parallel
+
+HANDOFF_DIR = Path("output/.handoff")
+CANDIDATES_DIR = Path("output/research/candidates")
+READY_DIR = Path("output/ready-to-post")
+PUBLISHED_DIR = Path("output/published")
+ARCHIVE_DIR = Path("output/research/archive")
+POST_TIMES = ["07:30", "12:30", "18:30"]
+
+
+def _get_posted_item_ids() -> set[str]:
+    """รวม item_id จากทุก stage เพื่อ dedup"""
+    ids: set[str] = set()
+    for base in (READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR):
+        if not base.exists():
+            continue
+        for pj in base.rglob("product.json"):
+            try:
+                data = json.loads(pj.read_text(encoding="utf-8"))
+                iid = str(data.get("item_id", ""))
+                if iid:
+                    ids.add(iid)
+            except (OSError, json.JSONDecodeError):
+                continue
+    # DB
+    try:
+        from scripts.db.sqlite_repo import SQLiteProductRepository
+        repo = SQLiteProductRepository()
+        ids |= repo.get_posted_item_ids()
+        repo.close()
+    except Exception:
+        pass
+    return ids
+
+
+def _is_real_item_id(item_id: str) -> bool:
+    """ตรวจว่า item_id เป็น Shopee ID จริง (ตัวเลข) ไม่ใช่ placeholder"""
+    return bool(item_id and item_id.isdigit())
+
+
+# keyword สำหรับ normalize ชื่อสินค้าเพื่อ dedup ตามประเภท
+_STRIP_RE = re.compile(r"[^a-z0-9ก-๙]")
+
+
+def _name_tokens(name: str) -> set[str]:
+    """แปลงชื่อสินค้าเป็น token set สำหรับเทียบความคล้าย"""
+    normalized = _STRIP_RE.sub(" ", name.lower())
+    return {t for t in normalized.split() if len(t) > 1}
+
+
+# คำทั่วไปใน e-commerce ที่ไม่บ่งบอกประเภทสินค้า
+_STOP_TOKENS = {
+    "พร้อมส่ง", "สินค้า", "ราคาถูก", "คุณภาพดี", "ของแท้", "ส่งฟรี",
+    "ขายดี", "แนะนำ", "ยอดนิยม", "in", "the", "and", "for", "with",
+    "2in1", "3in1", "mini", "pro", "max", "new", "hot", "sale",
+}
+
+# keyword ประเภทสินค้าที่ใช้ตรวจ similarity ระดับ substring
+# ถ้าทั้ง 2 ชื่อมี keyword เดียวกัน = สินค้าประเภทเดียวกัน
+_PRODUCT_TYPE_KEYWORDS = [
+    "โซฟา", "เก้าอี้", "โต๊ะ", "ชั้นวาง", "ตู้", "หมอน", "ที่นอน", "เบาะ", "ผ้าห่ม",
+    "แก้ว", "ถ้วย", "จาน", "ชาม", "หม้อ", "กระทะ", "เครื่องปั่น", "เครื่องตี",
+    "พัดลม", "แอร์", "เครื่องฟอก", "เครื่องดูด", "ไดร์",
+    "หูฟัง", "ลำโพง", "คีย์บอร์ด", "เมาส์", "สายชาร์จ",
+    "กระเป๋า", "รองเท้า", "นาฬิกา", "แว่น", "ร่ม",
+    "ลับเล็บ", "น้ำพุ", "ชามอาหาร", "คอนโดแมว",
+    "กล่องเก็บ", "ตะกร้า", "ที่แขวน", "ราวแขวน",
+    "ขาตั้ง", "ไม้เซลฟี่", "เคสโทรศัพท์",
+    "ครีมกันแดด", "เซรั่ม", "แชมพู", "สบู่",
+    "sofa", "chair", "table", "shelf", "rack", "basket", "lamp", "fan",
+    "mug", "cup", "frother", "blender", "fountain",
+    "tripod", "selfie", "speaker", "keyboard", "mouse",
+    "umbrella", "scratcher", "cat bed", "pet bowl",
+]
+
+
+def _names_similar(name_a: str, name_b: str) -> bool:
+    """ตรวจว่าชื่อ 2 ตัวคล้ายกัน:
+    - มี meaningful token (>= 5 chars, ไม่ใช่ stop word) ร่วมกัน >= 1 ตัว
+    - หรือ Jaccard >= 0.25
+    """
+    tokens_a = _name_tokens(name_a)
+    tokens_b = _name_tokens(name_b)
+    if not tokens_a or not tokens_b:
+        return False
+    # meaningful tokens: ยาวพอ + ไม่ใช่ stop word (4 chars จับ Thai keywords เช่น โซฟา, หมอน)
+    meaningful_a = {t for t in tokens_a if len(t) >= 4 and t not in _STOP_TOKENS}
+    meaningful_b = {t for t in tokens_b if len(t) >= 4 and t not in _STOP_TOKENS}
+    # exact token match
+    if meaningful_a & meaningful_b:
+        return True
+    # substring match — จับกรณี token ติดกัน เช่น "แผ่นลับเล็บแมวพรมวงกลม" contains "แผ่นลับเล็บแมว"
+    for ta in meaningful_a:
+        for tb in meaningful_b:
+            if len(ta) >= 8 and len(tb) >= 8 and (ta in tb or tb in ta):
+                return True
+    # whole-string substring — จับกรณี token ฝังใน string ตรงข้าม
+    full_a = _STRIP_RE.sub("", name_a.lower())
+    full_b = _STRIP_RE.sub("", name_b.lower())
+    for ta in meaningful_a:
+        if len(ta) >= 4 and ta in full_b:
+            return True
+    for tb in meaningful_b:
+        if len(tb) >= 4 and tb in full_a:
+            return True
+    # product-type keyword — จับกรณี keyword สั้น (เช่น "โซฟา") ฝังใน token ใหญ่คนละตัว
+    lower_a = name_a.lower()
+    lower_b = name_b.lower()
+    for kw in _PRODUCT_TYPE_KEYWORDS:
+        if kw in lower_a and kw in lower_b:
+            return True
+    intersection = tokens_a & tokens_b
+    union = tokens_a | tokens_b
+    return len(intersection) / len(union) >= 0.25
+
+
+def _folder_name_to_product_name(folder_name: str) -> str:
+    """แปลงชื่อ folder (เช่น '2026-11-30-seagull-milk-frother') เป็นชื่อสินค้า"""
+    # ตัด date prefix (YYYY-MM-DD-)
+    parts = folder_name.split("-", 3)
+    if len(parts) >= 4 and parts[0].isdigit():
+        return parts[3].replace("-", " ")
+    return folder_name.replace("-", " ")
+
+
+def _get_posted_names() -> list[str]:
+    """รวมชื่อสินค้าจาก published + ready-to-post เพื่อ dedup ตามประเภท
+    ถ้า product.json ไม่มีชื่อ ใช้ folder name แทน"""
+    names: list[str] = []
+    for base in (READY_DIR, PUBLISHED_DIR):
+        if not base.exists():
+            continue
+        for pj in base.rglob("product.json"):
+            try:
+                data = json.loads(pj.read_text(encoding="utf-8"))
+                name = data.get("name", "")
+                if not name:
+                    name = _folder_name_to_product_name(pj.parent.name)
+                if name:
+                    names.append(name)
+            except (OSError, json.JSONDecodeError):
+                continue
+    return names
+
+
+def _load_pool() -> list[Product]:
+    """โหลดสินค้าจาก DB เฉพาะที่มี real Shopee item_id"""
+    from scripts.db.sqlite_repo import SQLiteProductRepository
+    repo = SQLiteProductRepository()
+    batches = repo.list_batches()
+    all_products: list[Product] = []
+    for b in batches:
+        for p in repo.get_batch(b["id"]):
+            if _is_real_item_id(p.item_id):
+                all_products.append(p)
+    repo.close()
+    # dedup โดยเก็บ record ล่าสุดต่อ item_id
+    seen: dict[str, Product] = {}
+    for p in all_products:
+        seen[p.item_id] = p
+    return list(seen.values())
+
+
+def prepare(target_date: str, count: int = 3):
+    """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON"""
+    target = date.fromisoformat(target_date)
+    print(f"Preparing {count} packages for {target_date}")
+
+    # 1. Load pool + dedup
+    pool = _load_pool()
+    posted_ids = _get_posted_item_ids()
+    print(f"Pool: {len(pool)} products, {len(posted_ids)} already used")
+
+    # filter หมวดอาหารออก (default rule) + item_id dedup
+    food_keywords = ["อาหาร", "ขนม", "เครื่องดื่ม", "food", "snack", "drink"]
+    filtered = [
+        p for p in pool
+        if p.item_id and p.item_id not in posted_ids
+        and not any(kw in (p.category or "").lower() or kw in p.name.lower() for kw in food_keywords)
+    ]
+
+    # name similarity dedup — ตัดสินค้าที่ชื่อคล้ายกับที่โพสต์/ready แล้ว
+    posted_names = _get_posted_names()
+    name_filtered = []
+    for p in filtered:
+        if any(_names_similar(p.name, pn) for pn in posted_names):
+            print(f"  SKIP (similar to posted): {p.item_id} {p.name[:50]}")
+            continue
+        name_filtered.append(p)
+    filtered = name_filtered
+    print(f"After dedup + filter: {len(filtered)} candidates")
+
+    if len(filtered) < count:
+        print(f"WARNING: only {len(filtered)} candidates available, need {count}")
+        count = min(count, len(filtered))
+
+    # 2. Score + rank
+    ranked = rank_products(filtered, posted_ids, top_n=count * 2)
+    # diversity filter — ไม่ให้เลือกสินค้าประเภทเดียวกันซ้ำในวันเดียว
+    selected: list[Product] = []
+    for s in ranked:
+        if len(selected) >= count:
+            break
+        if any(_names_similar(s.product.name, sel.name) for sel in selected):
+            print(f"  SKIP (similar in batch): {s.product.item_id} {s.product.name[:50]}")
+            continue
+        selected.append(s.product)
+    print(f"Selected {len(selected)} products:")
+    for i, p in enumerate(selected, 1):
+        print(f"  {i}. [{p.item_id}] {p.name[:50]} (comm={p.commission_rate}%)")
+
+    # 3. Generate captions + sub IDs
+    products_data = []
+    for i, product in enumerate(selected):
+        slot_time = POST_TIMES[i] if i < len(POST_TIMES) else POST_TIMES[-1]
+        caption = generate_caption(product)
+        sub_id_1, sub_id_2 = generate_sub_id_fields(
+            product.item_id or product.name[:10], post_date=target,
+        )
+
+        products_data.append({
+            "item_id": product.item_id,
+            "name": product.name,
+            "shop_name": product.shop_name,
+            "affiliate_link": product.affiliate_link,
+            "image_urls": product.image_urls,
+            "commission_rate": product.commission_rate,
+            "sales_count": product.sales_count,
+            "category": product.category,
+            "price_range": product.price_range,
+            "target_post_date": target_date,
+            "target_post_time": slot_time,
+            "caption": caption,
+            "sub_id_1": sub_id_1,
+            "sub_id_2": sub_id_2,
+            "sub_id": f"{sub_id_1}-{sub_id_2}",
+            "reference_images": [],  # จะ populate หลัง download
+            "output_dir": "",        # จะ populate หลัง download
+        })
+
+    # 4. Download reference images (parallel-friendly via threading)
+    for pd in products_data:
+        product = Product(
+            name=pd["name"],
+            shop_name=pd["shop_name"],
+            affiliate_link=pd["affiliate_link"],
+            image_urls=pd["image_urls"],
+            category=pd["category"],
+            item_id=pd["item_id"],
+            price_range=pd["price_range"],
+        )
+        slug = product.name[:40].replace(" ", "-").lower()
+        candidate_dir = CANDIDATES_DIR / target_date / f"{product.item_id}-{slug}"
+        candidate_dir.mkdir(parents=True, exist_ok=True)
+
+        # save product.json ใน candidate
+        (candidate_dir / "product.json").write_text(
+            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+        # download reference images
+        saved = download_images(product, candidate_dir)
+        pd["reference_images"] = [str(p) for p in saved]
+        pd["output_dir"] = str(candidate_dir)
+        print(f"  Downloaded {len(saved)} reference images for {product.item_id}")
+
+    # 5. Verify affiliate links (parallel)
+    links_to_check = [(pd["affiliate_link"], pd["item_id"]) for pd in products_data]
+    verify_results = check_links_parallel(links_to_check)
+    for pd, result in zip(products_data, verify_results):
+        pd["affiliate_link_destination_check"] = result.to_dict()
+        status = "PASS" if result.matched else "FAIL"
+        print(f"  Link verify [{status}] item_id={pd['item_id']}")
+
+    # 6. Write handoff JSON
+    HANDOFF_DIR.mkdir(parents=True, exist_ok=True)
+    handoff = {
+        "created_at": datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(),
+        "target_date": target_date,
+        "product_count": len(products_data),
+        "post_times": POST_TIMES[:count],
+        "products": products_data,
+        "status": "ready_for_image_gen",
+    }
+    handoff_path = HANDOFF_DIR / f"handoff-{target_date}.json"
+    handoff_path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nHandoff saved: {handoff_path}")
+    print(f"Next: Codex gen images → python scripts/gen_images.py --handoff {handoff_path}")
+    return handoff_path
+
+
+def assemble(handoff_path: str):
+    """STEP 3 (Claude Code): assemble packages หลัง image gen เสร็จ"""
+    path = Path(handoff_path)
+    handoff = json.loads(path.read_text(encoding="utf-8"))
+    print(f"Assembling {handoff['product_count']} packages for {handoff['target_date']}")
+
+    from scripts.package import create_package
+
+    for pd in handoff["products"]:
+        output_dir = Path(pd["output_dir"])
+        gen_dir = output_dir / "generated"
+
+        # หารูปที่ gen แล้ว
+        gen_images = sorted(gen_dir.glob("gen-*")) if gen_dir.exists() else []
+        if len(gen_images) < ALBUM_SIZE:
+            print(f"  SKIP {pd['item_id']}: only {len(gen_images)}/{ALBUM_SIZE} images")
+            continue
+
+        # สร้าง ready-to-post package
+        try:
+            pkg_dir = create_package(
+                product_name=pd["name"],
+                product_data=pd,
+                caption=pd["caption"],
+                affiliate_link=pd["affiliate_link"],
+                sub_id=pd["sub_id"],
+                generated_images=gen_images[:ALBUM_SIZE],
+            )
+            print(f"  Package ready: {pkg_dir}")
+        except Exception as e:
+            print(f"  ERROR {pd['item_id']}: {e}")
+
+    # update handoff status
+    handoff["status"] = "packages_assembled"
+    handoff["assembled_at"] = datetime.now(ZoneInfo("Asia/Bangkok")).isoformat()
+    path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nDone! Packages in {READY_DIR}/")
+
+
+def status():
+    """แสดง status ปัจจุบัน"""
+    today = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
+
+    # Handoff files
+    print("=== Handoff Files ===")
+    if HANDOFF_DIR.exists():
+        for f in sorted(HANDOFF_DIR.glob("handoff-*.json")):
+            data = json.loads(f.read_text(encoding="utf-8"))
+            print(f"  {f.name}: {data['product_count']} products, status={data.get('status', '?')}")
+    else:
+        print("  (none)")
+
+    # Candidates
+    print(f"\n=== Candidates ===")
+    if CANDIDATES_DIR.exists():
+        for day_dir in sorted(CANDIDATES_DIR.iterdir()):
+            if day_dir.is_dir() and not day_dir.name.startswith("."):
+                items = [d.name for d in day_dir.iterdir() if d.is_dir()]
+                print(f"  {day_dir.name}: {len(items)} candidates")
+    else:
+        print("  (none)")
+
+    # Ready to post
+    print(f"\n=== Ready to Post ===")
+    if READY_DIR.exists():
+        for pkg in sorted(READY_DIR.iterdir()):
+            if pkg.is_dir() and not pkg.name.startswith("."):
+                has_images = (pkg / "generated").exists() and any((pkg / "generated").iterdir())
+                has_caption = (pkg / "caption.txt").exists()
+                status_icon = "ready" if (has_images and has_caption) else "incomplete"
+                print(f"  {pkg.name}: {status_icon}")
+    else:
+        print("  (none)")
+
+    # Published today
+    print(f"\n=== Published (recent) ===")
+    if PUBLISHED_DIR.exists():
+        for pkg in sorted(PUBLISHED_DIR.iterdir())[-6:]:
+            if pkg.is_dir():
+                print(f"  {pkg.name}")
+    else:
+        print("  (none)")
+
+    # Pool stats
+    posted_ids = _get_posted_item_ids()
+    try:
+        pool = _load_pool()
+        available = [p for p in pool if p.item_id and p.item_id not in posted_ids]
+        print(f"\n=== Pool ===")
+        print(f"  Total in DB: {len(pool)}")
+        print(f"  Already used: {len(posted_ids)}")
+        print(f"  Available: {len(available)}")
+    except Exception:
+        print(f"\n=== Pool ===")
+        print(f"  DB not available")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Daily posting pipeline")
+    sub = parser.add_subparsers(dest="command")
+
+    # prepare
+    prep = sub.add_parser("prepare", help="Pick + caption + verify + handoff")
+    prep.add_argument("--date", required=True, help="Target post date (YYYY-MM-DD)")
+    prep.add_argument("--count", type=int, default=3, help="Number of packages (default: 3)")
+
+    # assemble
+    asm = sub.add_parser("assemble", help="Assemble packages after image gen")
+    asm.add_argument("--handoff", required=True, help="Path to handoff JSON")
+
+    # status
+    sub.add_parser("status", help="Show current pipeline status")
+
+    args = parser.parse_args()
+
+    if args.command == "prepare":
+        prepare(args.date, args.count)
+    elif args.command == "assemble":
+        assemble(args.handoff)
+    elif args.command == "status":
+        status()
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()
