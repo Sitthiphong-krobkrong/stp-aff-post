@@ -17,4 +17,5 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
+.wakatime-project
 stp_aff_post.egg-info/
