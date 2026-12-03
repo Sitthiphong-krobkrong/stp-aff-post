@@ -1,13 +1,39 @@
 # Handoff: STP Affiliate Post Generator
 
-## พักงานวันที่ 4 ธ.ค. 2026 — อัปเดต 3 ธ.ค.
+## สถานะล่าสุด — 3 ธ.ค. 2026 (session popยาวช่วงบ่าย)
 
-STP ขอพักงานเตรียมโพสต์ไว้ที่ handoff ก่อน วันโพสต์เป้าหมายคือ **2026-12-04** ตามเวลา `Asia/Bangkok` ต้องมี 3 รอบ (07:30, 12:30, 18:30) แต่ **ยังไม่มี package ที่ผ่าน QA สำหรับวันนั้น** อย่าส่งให้ตั้งเวลา Facebook และอย่าอ้างว่าโพสต์ครบ
+### โพสต์ 3 ธ.ค. 2026 (วันนี้)
+- **07:00** digital-scale-cartoon — โพสต์แล้ว `output/published/2026-12-03-digital-scale-cartoon/`
+- **12:00** camping-lamp-k22 — โพสต์แล้ว `output/published/2026-12-03-camping-lamp-k22/`
+- **18:00** wheeled-trash-bin — `output/ready-to-post/2026-12-03_1830-wheeled-trash-bin/` รอ STP ตั้งเวลา
+
+### โพสต์ 4 ธ.ค. 2026 (พรุ่งนี้) — **ยังขาดครบ 3 รอบ**
+- **07:00** โซฟา Boucle item `20123908637` อยู่ที่ `output/research/candidates/2026-12-04/20123908637-boucle-sofa/`
+  - มีภาพ UGC draft 4 ใบ + combined preview แล้ว
+  - **blocked**: ยังไม่มี affiliate link, ยังไม่ verify offer/commission จากต้นทาง → ห้ามย้ายเข้า ready-to-post
+- **12:00, 18:00** ยังไม่มีสินค้า — ต้องหาใหม่
+
+### การเปลี่ยนแปลง session นี้
+- เวลาโพสต์เปลี่ยนเป็น **07:00, 12:00, 18:00** (จากเดิม 07:00, 12:00, 18:00)
+- เพิ่ม `MEMORY.md` ใน repo — shared memory ระหว่าง Claude + Codex; ทั้งสอง agent อ่านทุก session
+- `combined_preview.py` ตัดให้เหลือแค่ plain grid; **combined-preview-with-callouts ให้ Codex `image_gen` สร้าง**
+- rule: เมื่อแก้ไข rule ใดๆ ต้องอัปเดต AGENTS.md + CLAUDE.md + MEMORY.md พร้อมกันเสมอ
+
+### งานถัดไป
+1. Unblock โซฟา: เข้า Shopee affiliate verify offer → generate link + Sub ID → ตรวจ redirect
+2. หาสินค้าใหม่ 2 ชิ้นสำหรับ Dec 4 รอบ 12:00 และ 18:00
+3. ตั้งเวลา wheeled-trash-bin รอบ 18:00 วันนี้ใน Facebook (STP)
+
+---
+
+## พักงานวันที่ 4 ธ.ค. 2026 — อัปเดต 3 ธ.ค. (เดิม)
+
+STP ขอพักงานเตรียมโพสต์ไว้ที่ handoff ก่อน วันโพสต์เป้าหมายคือ **2026-12-04** ตามเวลา `Asia/Bangkok` ต้องมี 3 รอบ (07:00, 12:00, 18:00) แต่ **ยังไม่มี package ที่ผ่าน QA สำหรับวันนั้น** อย่าส่งให้ตั้งเวลา Facebook และอย่าอ้างว่าโพสต์ครบ
 
 ### สิ่งที่ทำแล้ว
 
 - รัน `python3 scripts/pipeline.py status`: handoff วันที่ 4 มีสินค้า 1 รายการ; DB มี pool ที่ยังไม่ใช้ 6 รายการ แต่รายการเหล่านี้ไม่มีลิงก์ Affiliate และตัวกรองชื่อมองว่าซ้ำ/ใกล้กับสินค้าที่ใช้แล้ว จึงยังเติมอีก 2 รอบจากข้อมูลในเครื่องไม่ได้
-- โซฟา item `20123908637` วางไว้ที่ `output/research/candidates/2026-12-04/20123908637-boucle-sofa/` สำหรับรอบ 07:30; วันที่ในโฟลเดอร์นี้คือ **วันที่ตั้งใจโพสต์** ตามคำแก้ล่าสุดของ STP เพื่อจัดงานเตรียมล่วงหน้า วันที่เริ่มทำ handoff จริงคือ 2 ธ.ค. 23:11 ICT และวันที่ snapshot ใน DB คือ 28 พ.ย. สองวันที่หลังไม่ใช่ชื่อโฟลเดอร์ของงานชุดนี้
+- โซฟา item `20123908637` วางไว้ที่ `output/research/candidates/2026-12-04/20123908637-boucle-sofa/` สำหรับรอบ 07:00; วันที่ในโฟลเดอร์นี้คือ **วันที่ตั้งใจโพสต์** ตามคำแก้ล่าสุดของ STP เพื่อจัดงานเตรียมล่วงหน้า วันที่เริ่มทำ handoff จริงคือ 2 ธ.ค. 23:11 ICT และวันที่ snapshot ใน DB คือ 28 พ.ย. สองวันที่หลังไม่ใช่ชื่อโฟลเดอร์ของงานชุดนี้
 - เก็บภาพอ้างอิง `original/img-0.webp`, ทำ UGC ภาพเดี่ยว 4 ไฟล์ใน `generated/01-hero.png` ถึง `04-room-view.png` และทำภาพเสริมรวม 4 ช่อง `generated/combined-preview-with-callouts.png` ตามตัวอย่าง `output/แนวทาง.png`; ภาพรวมเป็น preview เท่านั้น ไม่ใช่ภาพที่ 5 ในอัลบั้ม
 - แก้ร่างแคปชันที่เคยเรียกโซฟาว่า “หมอน”; รายละเอียดภาพและที่มาบันทึกใน `image-generation.md` และ `research-note.md`
 - `output/.handoff/handoff-2026-12-04.json` เปลี่ยนสถานะเป็น `blocked_missing_verified_offer_and_link` แทน `ready_for_image_gen`; `python3 scripts/verify_link.py --handoff ...` ให้ `FAIL: empty link` ตามจริง
@@ -18,7 +44,7 @@ STP ขอพักงานเตรียมโพสต์ไว้ที่ 
 1. โซฟาไม่มี Affiliate short link; Sub ID ที่บันทึกเป็นเพียงรหัสที่เตรียมไว้ ยังไม่ได้ฝังในลิงก์และยังตรวจ redirect ไป item ID ไม่ได้
 2. ยังไม่ได้ยืนยันว่า offer กับ listing เป็น item ID เดียวกัน, ขนาด/variant, ราคา, ยอดขาย และค่าคอมช่องทางโซเชียลมีเดียจากต้นทาง; ตัวเลขใน DB เป็น snapshot เก่า ห้ามใช้เป็นตัวเลขปัจจุบันหรือคำนวณรายได้ต่อออเดอร์
 3. ต้องตัดสินว่าประเภทโซฟานี้ใกล้กับ beanbag ที่โพสต์แล้วเกินไปหรือไม่ แล้วตรวจภาพที่สร้างกับ listing/variant จริงก่อนผ่าน QA
-4. ยังขาดสินค้าอีก 2 รายการที่ไม่ซ้ำ พร้อม offer, ภาพอ้างอิง, Affiliate link/Sub ID, อัลบั้ม 4 รูปและ QA สำหรับรอบ 12:30 และ 18:30
+4. ยังขาดสินค้าอีก 2 รายการที่ไม่ซ้ำ พร้อม offer, ภาพอ้างอิง, Affiliate link/Sub ID, อัลบั้ม 4 รูปและ QA สำหรับรอบ 12:00 และ 18:00
 
 `scripts/pipeline.py prepare` อ่าน DB และตรวจลิงก์ด้วย CLI โดยไม่เปิด Chrome แต่ไม่ได้ดึง offer ใหม่เอง และโค้ดปัจจุบันยังสร้าง handoff `ready_for_image_gen` แม้ตรวจลิงก์ไม่ผ่าน ห้ามใช้ status นั้นแทน QA กติกา `AGENTS.md` ปัจจุบันยังเขียนให้ตั้งชื่อ candidate ตามวันเริ่มค้น ขัดกับคำแก้ล่าสุดของ STP ที่ให้จัดงานเตรียมล่วงหน้าตามวันโพสต์; ต้องปรับเอกสาร/ตัวช่วยให้ตรงกันเมื่อกลับมาทำต่อ
 
@@ -31,18 +57,18 @@ STP ขอพักงานเตรียมโพสต์ไว้ที่ 
 ให้ยึดหัวข้อนี้เป็นสถานะปัจจุบัน ส่วน snapshot วันที่ 27 พ.ย. ด้านล่างเป็นประวัติเดิม
 
 ### โพสต์ 1 ธ.ค. 2026 (วันนี้)
-- 07:30 Bean Bag — โพสต์แล้ว `output/published/2026-12-01-beanbag-lounger/`
-- 12:30 CIVAGO แก้วกาแฟ — โพสต์แล้ว `output/published/2026-12-01-civago-coffee-mug/`
-- 18:30 Milin Clean Spray — ยังอยู่ `output/ready-to-post/2026-12-01_1830-milin-clean-spray/`; ยังไม่ได้ยืนยันว่าโพสต์
+- 07:00 Bean Bag — โพสต์แล้ว `output/published/2026-12-01-beanbag-lounger/`
+- 12:00 CIVAGO แก้วกาแฟ — โพสต์แล้ว `output/published/2026-12-01-civago-coffee-mug/`
+- 18:00 Milin Clean Spray — ยังอยู่ `output/ready-to-post/2026-12-01_1830-milin-clean-spray/`; ยังไม่ได้ยืนยันว่าโพสต์
 
 ### โพสต์ 2 ธ.ค. 2026 (พรุ่งนี้) — มี package แต่ QA ยังไม่ครบ
 3 packages อยู่ใน `output/research/qa-pending/` พร้อมภาพ UGC 4 รูปต่อชุด โดยรูปแรกเป็น Hero; ยังไม่ส่งให้ STP ตั้งเวลาจนกว่าการตรวจ variant และภาพจะครบ:
 
 | รอบ | สินค้า | Item ID | Affiliate Link | Sub ID | ค่าคอม |
 |-----|--------|---------|----------------|--------|--------|
-| 07:30 | Aimi กล่องเก็บเสื้อผ้า | `42254687451` | `https://s.shopee.co.th/5AuTjOjzku` | `STPPicks-AimiClothesBoxFB20261202` | 12% (~15.12) |
-| 12:30 | Rele ที่คว่ำจาน | `25379487292` | `https://s.shopee.co.th/3g5fwcXkph` | `STPPicks-ReleDishRackFB20261202` | 11% (~74.69) |
-| 18:30 | Tiny Decor ตะกร้าลวด | `24648232651` | `https://s.shopee.co.th/7VIOVirpnU` | `STPPicks-TinyParcelBasketFB20261202` | 12% (~7.08) |
+| 07:00 | Aimi กล่องเก็บเสื้อผ้า | `42254687451` | `https://s.shopee.co.th/5AuTjOjzku` | `STPPicks-AimiClothesBoxFB20261202` | 12% (~15.12) |
+| 12:00 | Rele ที่คว่ำจาน | `25379487292` | `https://s.shopee.co.th/3g5fwcXkph` | `STPPicks-ReleDishRackFB20261202` | 11% (~74.69) |
+| 18:00 | Tiny Decor ตะกร้าลวด | `24648232651` | `https://s.shopee.co.th/7VIOVirpnU` | `STPPicks-TinyParcelBasketFB20261202` | 12% (~7.08) |
 
 แต่ละ package มี:
 - `caption.txt` — caption ภาษาไทย casual พร้อมลิงก์

@@ -1,5 +1,7 @@
 # stp-aff-post — Claude Code Instructions
 
+> **อ่าน `MEMORY.md` ทุกครั้งที่เริ่ม session** — เป็น shared memory ระหว่าง Claude และ Codex; อัปเดตเมื่อเรียนรู้สิ่งใหม่ที่ควร share ข้าม session หรือข้าม agent
+
 ## Mission
 Agent ทำงานตั้งแต่เลือกสินค้า ตรวจข้อมูล และสร้างสื่อจนส่ง package ที่ผ่าน QA; STP ทำทั้งการตั้งเวลาและตรวจ scheduled posts ใน Facebook ก่อนเผยแพร่
 
@@ -13,12 +15,12 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Claude ใช้ ChatGPT web ผ่าน Chrome MCP; Codex ใช้ `image_gen` โดยตรง
 5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
-6. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:30, 12:30, 18:30 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
+6. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
 7. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 ```
 
 ## Daily posting cadence
-- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:30, 12:30 และ 18:30 เวลาไทย (`Asia/Bangkok`)
+- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:00, 12:00 และ 18:00 เวลาไทย (`Asia/Bangkok`)
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package/ข้อมูลโพสต์
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก และตรวจสถานะก่อนนำสินค้าที่เคยอยู่ในคิวกลับมาใช้
 - Agent ส่ง package ที่ผ่าน gates ให้ STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook
@@ -50,13 +52,18 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง** — เปิด short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึงหน้าสินค้า Shopee ที่มี item ID ตรงกัน แล้วบันทึกผลใน `product.json` (`affiliate_link_destination_check`); ห้ามปล่อยให้ STP ตรวจเอง
 
 ## Image generation rules
-- **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, warm tones, แสงธรรมชาติในบ้าน, จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
+- **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, แสงและบรรยากาศตามโจทย์ของ STP (รวมถึงฉากกลางคืน), จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
-- Claude Code: อัปโหลดรูปใน ChatGPT web ผ่าน Chrome MCP แล้วดาวน์โหลดภาพจากบทสนทนานั้น
+- ใช้ reference เพื่อรักษารูปร่าง สี วัสดุ และรายละเอียดของสินค้าเท่านั้น; ห้ามคัดลอกฉาก พื้นหลัง มุมกล้อง หรือองค์ประกอบจากรูป reference แม้เป็นรูปจริงจากผู้ใช้ ให้สร้างฉากใหม่ตามโจทย์และใช้ฉากนั้นต่อเนื่องทั้งอัลบั้ม
+- **ใช้ Codex `image_gen` สำหรับการสร้างภาพทั้งหมด** — ทั้ง 4 UGC และ combined-preview-with-callouts; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เป็นทางเลือก แต่ Codex image_gen ให้ผลดีกว่า
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิง แล้ว copy ภาพจาก generated output เข้า `output/`
-- บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`; ถ้า ChatGPT web มี conversation URL ให้บันทึกไว้ด้วย
+- บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
-- ถ้าทำชุดภาพ ให้สร้างเป็นภาพเดี่ยวแยกไฟล์ ไม่ใช่ภาพ collage
+- สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม
+- หลังได้ภาพหลัก ให้สร้างภาพรวมเสริม 2 ไฟล์:
+  - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py`
+  - `combined-preview-with-callouts.png` — ตาราง 2×2 พร้อมคำกำกับสไตล์ตาม `output/แนวทาง.png` สร้างด้วย Codex `image_gen` (ส่ง combined-preview.png เป็น input + ระบุ labels จากข้อมูลจริง); คำกำกับต้องมีหลักฐานจากสินค้า/ภาพจริง
+- ภาพรวมทั้ง 2 ใช้สำหรับ preview แยกจากอัลบั้ม Facebook ตรวจว่าตรงกับภาพหลักและไม่ใส่ในลำดับภาพ `post.json`; บันทึก prompt และไฟล์ใน `image-generation.md`
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน
 
