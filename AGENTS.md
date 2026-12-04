@@ -35,7 +35,9 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ก่อนย้ายไป `ready-to-post` ต้องสร้างและตรวจ Affiliate link พร้อม Sub ID ของ item ID ที่เลือก รวมถึงเก็บภาพ listing จริงไว้ใน `original/` และตรวจภาพที่สร้างใหม่กับภาพอ้างอิง
 4. สร้างรูป UGC style (ถ่ายมือถือ casual, ไม่ดู AI) อัลบั้ม 4 รูปต่อโพสต์เสมอ โดยรูปที่ 1 เป็น Hero ที่เห็นสินค้าชัดและตรงกับภาพอ้างอิง
    - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
-   - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิง → copy ไฟล์ผลลัพธ์เข้า `output/`
+   - **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
+   - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
+   - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิงที่ resize แล้ว → copy ไฟล์ผลลัพธ์เข้า `output/`
    - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ

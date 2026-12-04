@@ -61,13 +61,15 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
 - ใช้ reference เพื่อรักษารูปร่าง สี วัสดุ และรายละเอียดของสินค้าเท่านั้น; ห้ามคัดลอกฉาก พื้นหลัง มุมกล้อง หรือองค์ประกอบจากรูป reference แม้เป็นรูปจริงจากผู้ใช้ ให้สร้างฉากใหม่ตามโจทย์และใช้ฉากนั้นต่อเนื่องทั้งอัลบั้ม
 - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
-- Codex: เรียก `image_gen` โดยแนบรูปอ้างอิง แล้ว copy ภาพจาก generated output เข้า `output/`
+- **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
+- **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
+- Codex: เรียก `image_gen` โดยแนบรูปอ้างอิงที่ resize แล้ว แล้ว copy ภาพจาก generated output เข้า `output/`
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
 - สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม
 - หลังได้ภาพหลัก ให้สร้างภาพรวม QA 1 ไฟล์:
   - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)
-- ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; ไม่ต้องสร้าง `combined-preview-with-callouts.png`
+- ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น และเลิกใช้แล้ว
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน
 
