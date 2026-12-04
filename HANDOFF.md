@@ -2,22 +2,13 @@
 
 ## งานค้าง
 
-### rename research subfolders
-เพิ่ม prefix ให้ subfolder ใน `output/research/` เพื่อแสดงลำดับ flow:
-- `archive/`    → `00-archive/`
-- `scrapes/`    → `01-scrapes/`
-- `candidates/` → `02-candidates/`
-- `qa-pending/` → `03-qa-pending/`
-- `imports/`    → ลบทิ้ง (ว่างเปล่า ไม่มี script ใช้)
+### ~~rename research subfolders~~ ✓ เสร็จแล้ว (2026-12-04)
+folders renamed + path แก้ครบใน pipeline.py, scrape.py, image.py, run_scrape.py, CLAUDE.md, AGENTS.md
 
-ไฟล์ที่ต้องแก้ path: `scripts/pipeline.py`, `scripts/scrape.py`, `scripts/image.py`, `scripts/run_scrape.py`, `CLAUDE.md`, `AGENTS.md`
-
-### text overlay บนรูปโพสต์
-ตัดสินใจแล้ว: gen 4 UGC clean → copy → `scripts/overlay.py` วาด callout → 4 รูปที่มี text สำหรับโพสต์ Facebook; callout text เขียนลง `post.json` โดย Agent ตอนเตรียม package
-
-งานที่ยังต้องทำ:
-- ตรวจ font ใน `overlay.py` ให้ตรงสไตล์ `output/แนวทาง.png` — ควรเป็น Mali-Italic หรือ Sriracha (`assets/fonts/`) ไม่ใช่ Kanit
-- เพิ่ม rule overlay ใน AGENTS.md / CLAUDE.md / MEMORY.md (flow, callout fields ใน post.json, font)
+### ~~text overlay บนรูปโพสต์~~ ✓ เสร็จแล้ว (2026-12-04)
+- font แก้เป็น Mali-Italic (assets/fonts/) → ตรงสไตล์ แนวทาง.png แล้ว
+- --package mode อ่าน callouts จาก post.json["image_callouts"] อัตโนมัติ
+- rule เพิ่มครบใน AGENTS.md, CLAUDE.md, MEMORY.md
 
 ---
 

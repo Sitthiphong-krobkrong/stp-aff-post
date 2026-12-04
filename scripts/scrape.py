@@ -71,12 +71,12 @@ class PostStats:
 # Save / Load
 # ---------------------------------------------------------------------------
 
-SCRAPE_DIR = Path("output/research/scrapes")
+SCRAPE_DIR = Path("output/research/01-scrapes")
 LEGACY_SCRAPE_DIR = Path("output/.scrape")
 
 
 def save_products(products: list[Product], batch_name: str = "") -> Path:
-    """บันทึกข้อมูลสินค้าที่ค้นพบ — เก็บใน output/research/scrapes/"""
+    """บันทึกข้อมูลสินค้าที่ค้นพบ — เก็บใน output/research/01-scrapes/"""
     SCRAPE_DIR.mkdir(parents=True, exist_ok=True)
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

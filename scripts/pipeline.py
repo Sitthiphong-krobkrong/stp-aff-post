@@ -32,12 +32,12 @@ from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 
 HANDOFF_DIR = Path("output/.handoff")
-CANDIDATES_DIR = Path("output/research/candidates")
-QA_PENDING_DIR = Path("output/research/qa-pending")
-SCRAPES_DIR = Path("output/research/scrapes")
+CANDIDATES_DIR = Path("output/research/02-candidates")
+QA_PENDING_DIR = Path("output/research/03-qa-pending")
+SCRAPES_DIR = Path("output/research/01-scrapes")
 READY_DIR = Path("output/ready-to-post")
 PUBLISHED_DIR = Path("output/published")
-ARCHIVE_DIR = Path("output/research/archive")
+ARCHIVE_DIR = Path("output/research/00-archive")
 POST_TIMES = ["07:00", "12:00", "18:00"]
 ALBUM_SIZE = 4
 

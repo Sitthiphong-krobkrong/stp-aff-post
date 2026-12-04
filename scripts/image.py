@@ -59,7 +59,7 @@ Steps:
    ---
 5. รอให้ ChatGPT gen รูปเสร็จ
 6. กด download รูปที่ gen ได้
-7. Save ไปที่ candidate folder เดิมใต้ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/ โดย YYYY-MM-dd คือวันโพสต์เป้าหมายตามเวลาไทย; ย้ายไป ready-to-post หลังผ่าน QA
+7. Save ไปที่ candidate folder เดิมใต้ output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/generated/ โดย YYYY-MM-dd คือวันโพสต์เป้าหมายตามเวลาไทย; ย้ายไป ready-to-post หลังผ่าน QA
 
 Note:
 - ตรวจว่ารูปที่ gen ตรงกับสินค้าจริง ไม่บิดเบือน
@@ -76,12 +76,12 @@ Note:
 def get_output_dir(product: Product) -> Path:
     """คืน candidate ใต้วันที่ค้นข้อมูล โดยใช้ item ID กันซ้ำข้ามวัน"""
     if not product.item_id:
-        raise ValueError("ต้องมี item_id ก่อนเก็บรูปใน research/candidates เพื่อป้องกัน candidate ซ้ำ")
+        raise ValueError("ต้องมี item_id ก่อนเก็บรูปใน research/02-candidates เพื่อป้องกัน candidate ซ้ำ")
     slug = product.name[:40].replace(" ", "-").lower()
     output = Path("output")
-    candidates = output / "research" / "candidates"
+    candidates = output / "research" / "02-candidates"
     candidate_matches = []
-    for bucket in (candidates, output / "ready-to-post", output / "published", output / "research" / "archive"):
+    for bucket in (candidates, output / "ready-to-post", output / "published", output / "research" / "00-archive"):
         if not bucket.exists():
             continue
         for metadata in bucket.rglob("product.json"):

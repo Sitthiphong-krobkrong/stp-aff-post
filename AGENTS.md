@@ -21,8 +21,8 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ถ้า session ที่เข้าถึงได้เป็นคนละโปรไฟล์ ให้ตรวจว่ามีโปรไฟล์ Affiliate ที่เข้าถึงแบบเบื้องหลังได้หรือไม่ โดยไม่สลับหน้าต่างของ STP; ห้ามสรุปว่าเข้า Affiliate ไม่ได้จากการเห็นเพียงโปรไฟล์แรก
    - ถ้ายังควบคุมโปรไฟล์ Affiliate ที่ผู้ใช้เปิดอยู่ไม่ได้ ให้บอกความต่างที่ตรวจพบ (โปรไฟล์/หน้าต่างที่ควบคุมได้ เทียบกับหน้าที่ผู้ใช้แสดง) และใช้ข้อมูลใน DB/`output/research/` พร้อมระบุวันที่ข้อมูล ห้ามอ้างว่าเป็นข้อมูลสดหรือสร้างลิงก์ Affiliate แทนโดยเดา
 2. ดึงข้อมูลสินค้า: ชื่อ, รูป, link, commission, ยอดขาย
-   - ก่อนสร้างโฟลเดอร์ใน `output/research/candidates/` ต้องดาวน์โหลดไฟล์ภาพจาก listing เดียวกับ item ID ที่บันทึกไว้เข้า `original/` อย่างน้อย 1 ไฟล์ เปิดตรวจว่าเป็นสินค้าชนิดเดียวกัน และบันทึก path กับ URL ต้นทางใน `product.json`/research note; URL ภาพหรือผลค้นหาอย่างเดียวไม่พอ
-   - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/scrapes/` หรือย้ายรายการที่ค้างไป `research/archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
+   - ก่อนสร้างโฟลเดอร์ใน `output/research/02-candidates/` ต้องดาวน์โหลดไฟล์ภาพจาก listing เดียวกับ item ID ที่บันทึกไว้เข้า `original/` อย่างน้อย 1 ไฟล์ เปิดตรวจว่าเป็นสินค้าชนิดเดียวกัน และบันทึก path กับ URL ต้นทางใน `product.json`/research note; URL ภาพหรือผลค้นหาอย่างเดียวไม่พอ
+   - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/01-scrapes/` หรือย้ายรายการที่ค้างไป `research/00-archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
 3. เลือกสินค้าที่เหมาะ → เขียน caption
    - ค่าเริ่มต้นให้เน้นของใช้ในบ้าน/ของใช้ทั่วไป; ข้ามอาหาร เว้นแต่ STP ขอหมวดอาหารโดยตรง
    - ตรวจประวัติ `output/published/` และ DB ทั้ง item ID และชนิดสินค้า; ถ้าสินค้าชนิดเดียวกันหรือใกล้เคียงโพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล ไม่เสนอเป็นสินค้าขาด
@@ -41,18 +41,23 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
+   - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4:
+     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น 3-6 คำ ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น
+     2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
+     3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
+   - font ที่ใช้: Mali-Italic (`assets/fonts/`); style: pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
 6. บันทึกจำนวนภาพที่เลือก เหตุผล prompt เครื่องมือ รูปต้นทาง และไฟล์ผลลัพธ์ใน `image-generation.md`
    - ก่อนย้าย package เข้า `output/ready-to-post/` ต้องมีไฟล์ภาพอ้างอิงจริงจาก listing อยู่ใน `original/` อย่างน้อย 1 ไฟล์ และตรวจให้ตรงกับ item ID/listing เดียวกัน; URL หรือ `source.md` อย่างเดียวใช้แทนไฟล์ภาพไม่ได้
    - **ก่อนย้าย package เข้า `ready-to-post/` agent ต้องเปิด affiliate short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึง item ID ที่ถูกต้อง** แล้วบันทึกผลใน `product.json`; ห้ามปล่อยให้ STP ตรวจเอง
    - ระบุไฟล์ภาพอ้างอิงและที่มาไว้ใน `product.json`/`image-generation.md` เพื่อให้ตรวจเทียบภาพที่สร้างได้
-   - ถ้ายังเก็บภาพอ้างอิงไม่ได้หรือยังตรวจความตรงของสินค้าไม่ได้ ให้คง package ไว้ใน `output/research/candidates/` และห้ามระบุสถานะ ready หรืออ้างว่าผ่านการตรวจ fidelity
+   - ถ้ายังเก็บภาพอ้างอิงไม่ได้หรือยังตรวจความตรงของสินค้าไม่ได้ ให้คง package ไว้ใน `output/research/02-candidates/` และห้ามระบุสถานะ ready หรืออ้างว่าผ่านการตรวจ fidelity
 7. แยกไฟล์ตามสถานะงาน:
-   - เก็บ candidate ที่ผ่านเงื่อนไขภาพอ้างอิงแล้วใต้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยใช้ **วันโพสต์เป้าหมาย** ตามเวลา `Asia/Bangkok` ไม่ใช้วันที่เริ่มค้นข้อมูล; ถ้าข้อมูลในโฟลเดอร์เดิมมีการอัปเดตให้แก้ในโฟลเดอร์เดิม และตรวจ item ID ซ้ำข้ามทุกโฟลเดอร์วันที่ก่อนสร้างใหม่
+   - เก็บ candidate ที่ผ่านเงื่อนไขภาพอ้างอิงแล้วใต้ `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/` โดยใช้ **วันโพสต์เป้าหมาย** ตามเวลา `Asia/Bangkok` ไม่ใช้วันที่เริ่มค้นข้อมูล; ถ้าข้อมูลในโฟลเดอร์เดิมมีการอัปเดตให้แก้ในโฟลเดอร์เดิม และตรวจ item ID ซ้ำข้ามทุกโฟลเดอร์วันที่ก่อนสร้างใหม่
    - `ready-to-post` ที่กำหนดรอบแล้วใช้ชื่อ `YYYY-MM-dd_HHmm-<product>` ตามเวลาโพสต์ (`Asia/Bangkok`); หาก package พร้อมแต่ยังรอรอบ ให้เก็บใน `ready-to-post/pending-slot/<item-id>-<product>/` แล้วค่อยย้ายเป็นชื่อแบบมีวัน/เวลาเมื่อจัดรอบสำเร็จ
-   - `research/candidates` เก็บเฉพาะสินค้าที่ยังไม่เคยทำ package และไม่ซ้ำกับ item ID ใน candidate/ready/published; ก่อนเพิ่มต้องตรวจ DB และโฟลเดอร์เหล่านี้
-   - เมื่อเลือก candidate ไปทำ package แล้ว ให้ย้ายบันทึก candidate ไป `research/archive/` พร้อมเหตุผล ไม่เก็บสำเนาซ้ำใน candidates; สินค้าที่ทำเสร็จแล้วหรือใช้ต่อไม่ได้ให้ archive พร้อมเหตุผลเช่นกัน
-   - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/`
-   - package ที่ทำแล้วแต่รอ QA ของภาพหรือ variant: `output/research/qa-pending/YYYY-MM-dd_HHmm-<product>/`; ห้ามส่งให้ STP ตั้งเวลา และย้ายไป `ready-to-post` เฉพาะเมื่อผ่านทุกข้อ
+   - `research/02-candidates` เก็บเฉพาะสินค้าที่ยังไม่เคยทำ package และไม่ซ้ำกับ item ID ใน candidate/ready/published; ก่อนเพิ่มต้องตรวจ DB และโฟลเดอร์เหล่านี้
+   - เมื่อเลือก candidate ไปทำ package แล้ว ให้ย้ายบันทึก candidate ไป `research/00-archive/` พร้อมเหตุผล ไม่เก็บสำเนาซ้ำใน candidates; สินค้าที่ทำเสร็จแล้วหรือใช้ต่อไม่ได้ให้ archive พร้อมเหตุผลเช่นกัน
+   - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/`
+   - package ที่ทำแล้วแต่รอ QA ของภาพหรือ variant: `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/`; ห้ามส่งให้ STP ตั้งเวลา และย้ายไป `ready-to-post` เฉพาะเมื่อผ่านทุกข้อ
    - package ที่ผ่าน QA และพร้อมตั้งเวลา: `output/ready-to-post/`
    - package ที่โพสต์แล้ว: `output/published/`
    - งานทดลองภาพ: `output/research/image-tests/`

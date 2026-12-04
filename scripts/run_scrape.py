@@ -57,9 +57,9 @@ SCRAPE_STEPS = """
 4. SAVE AS RESEARCH
    - สร้าง Product objects จากข้อมูลที่ extract ได้
    - บันทึกข้อมูลลง batch ใน SQLite และเก็บ JSON ไว้ใน output/research/
-   - เก็บ raw lead ใน output/research/scrapes/ ก่อน; สร้าง candidate เฉพาะเมื่อมีรูป exact-item listing ใน original/ และข้อมูลที่ต้องใช้ครบ
-   - candidate ใช้ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/ ตามวันโพสต์เป้าหมาย (Asia/Bangkok)
-   - package ที่ยังมี QA gate อยู่ใช้ output/research/qa-pending/; ผ่านครบแล้วจึงย้าย ready-to-post/
+   - เก็บ raw lead ใน output/research/01-scrapes/ ก่อน; สร้าง candidate เฉพาะเมื่อมีรูป exact-item listing ใน original/ และข้อมูลที่ต้องใช้ครบ
+   - candidate ใช้ output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/ ตามวันโพสต์เป้าหมาย (Asia/Bangkok)
+   - package ที่ยังมี QA gate อยู่ใช้ output/research/03-qa-pending/; ผ่านครบแล้วจึงย้าย ready-to-post/
 
 5. SUMMARY
    - แสดงจำนวนสินค้าที่ scrape ได้

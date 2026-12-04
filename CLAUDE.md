@@ -46,9 +46,9 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 
 ## Product selection rules
 - Default to household and everyday utility products; skip food unless STP explicitly asks for food.
-- Before creating a `research/candidates/` folder, download at least one actual image from the same item-ID listing into `original/`, visually check the product type, and record the file path and source URL in `product.json` and the research note. An image URL or search result alone is insufficient. Keep leads without a verifiable exact-listing image in `research/scrapes/` or archive them with a reason; never substitute a similar product image.
+- Before creating a `research/02-candidates/` folder, download at least one actual image from the same item-ID listing into `original/`, visually check the product type, and record the file path and source URL in `product.json` and the research note. An image URL or search result alone is insufficient. Keep leads without a verifiable exact-listing image in `research/01-scrapes/` or archive them with a reason; never substitute a similar product image.
 - Before selection, compare listing item ID and product type with DB and `output/published/`. Treat an already posted same or near-identical product type as used; archive the candidate with the reason instead of counting it as a missing post.
-- Confirm that the Affiliate offer and listing have the same item ID, and verify the product facts used in the caption, sales, and social-channel commission before selecting a product for a package. Keep incomplete evidence in `research/candidates/` with the missing checks recorded.
+- Confirm that the Affiliate offer and listing have the same item ID, and verify the product facts used in the caption, sales, and social-channel commission before selecting a product for a package. Keep incomplete evidence in `research/02-candidates/` with the missing checks recorded.
 - Use `scripts/select.py` scores only to rank candidates that passed category and duplicate checks. A high score does not replace verified offer, Affiliate link with Sub ID, actual listing reference image, or product-image fidelity.
 - Compare the offer price, sales count, social-channel commission rate, and estimated commission per order (`price × rate`) together. Do not select by the highest rate or sales count alone. For variant-dependent prices, show a range only when the price and rate for each included variant are verified; otherwise mark the estimate unknown. An estimate is not actual earnings.
 - **Minimum commission gate: estimated commission per order (`price × social-channel rate`) must be ≥ ฿20.** Archive candidates that do not meet this threshold with reason `commission_below_threshold`. STP may override manually for exceptional cases.
@@ -70,20 +70,26 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - หลังได้ภาพหลัก ให้สร้างภาพรวม QA 1 ไฟล์:
   - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)
 - ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น และเลิกใช้แล้ว
+- หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4 ด้วย `scripts/overlay.py --package <dir>`:
+  - เขียน `image_callouts` ลง `post.json` ก่อนรัน overlay — format: `{"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น 3-6 คำ ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น
+  - overlay.py อ่าน `image_callouts` จาก `post.json` อัตโนมัติ → ผลลัพธ์ใน `annotated/`
+  - font: Mali-Italic (assets/fonts/); style: pill (พื้นขาวกึ่งโปร่งใส มุมมน); อ้างอิงสไตล์จาก `output/แนวทาง.png`
+  - หลัง overlay เสร็จ ให้อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` — รูปเหล่านี้คือสิ่งที่ STP upload ขึ้น Facebook
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน
 
 ## File structure
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
-- `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันโพสต์เป้าหมาย (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
-- `output/research/archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
-- `output/research/qa-pending/YYYY-MM-dd_HHmm-<product>/` — package ที่มีรอบแล้วแต่ยังรอ QA ภาพหรือ variant; ยังไม่ส่งให้ STP ตั้งเวลา
+- `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันโพสต์เป้าหมาย (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
+- `output/research/00-archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
+- `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/` — package ที่มีรอบแล้วแต่ยังรอ QA ภาพหรือ variant; ยังไม่ส่งให้ STP ตั้งเวลา
 - `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
 - `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` — package ที่ผ่าน QA และมีรอบโพสต์ที่กำหนดแล้ว
 - `output/published/<date>-<product>/` — package ที่โพสต์แล้ว เก็บพร้อม log/สถิติ
   - `product.json` — ข้อมูลสินค้าที่ดึงมา
   - `original/` — รูปจาก listing (reference เท่านั้น ห้ามโพสต์)
-  - `generated/` — รูปที่ ChatGPT web หรือ Codex `image_gen` สร้างใหม่
+  - `generated/` — รูปที่ ChatGPT web หรือ Codex `image_gen` สร้างใหม่ (clean ไม่มี text)
+  - `annotated/` — รูปที่ผ่าน overlay.py แล้ว (มี text callout); ใช้โพสต์ Facebook จริง
   - `image-generation.md` — provenance และ prompt ของภาพ
   - `caption.txt` — caption สำหรับ FB post
-  - `post.json` — package สำเร็จ (caption + image paths + link)
+  - `post.json` — package สำเร็จ (caption + image_paths → annotated/ + image_callouts + link)

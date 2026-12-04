@@ -1,6 +1,6 @@
 """
 overlay — วาง text callout บนรูป UGC สไตล์รีวิว
-ใช้ font Kanit-Bold สำหรับ Thai text
+ใช้ font Mali-Italic หรือ Sriracha (assets/fonts/) สำหรับ Thai text
 
 Usage:
     # วาง callout เดียว
@@ -31,7 +31,11 @@ from PIL import Image, ImageDraw, ImageFont
 # Font
 # ---------------------------------------------------------------------------
 
+_ASSETS_FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+
 _FONT_SEARCH_PATHS = [
+    _ASSETS_FONTS / "Mali-Italic.ttf",
+    _ASSETS_FONTS / "Sriracha-Regular.ttf",
     Path.home() / "Library/Fonts/Mitr-SemiBold.ttf",
     Path.home() / "Library/Fonts/Kanit-SemiBold.ttf",
     Path.home() / "Library/Fonts/NotoSansThai-Bold.ttf",
@@ -249,19 +253,30 @@ def main():
     args = parser.parse_args()
 
     if args.package:
-        # Package mode — ต้องมี callouts JSON ใน package
+        # Package mode — อ่าน callouts จาก post.json["image_callouts"] หรือ callouts.json
         pkg = Path(args.package)
+        post_json = pkg / "post.json"
         callouts_file = pkg / "callouts.json"
-        if not callouts_file.exists():
-            print(f"No callouts.json in {pkg}")
-            print("Create one with format:")
+
+        callouts_map: dict = {}
+        if post_json.exists():
+            data = json.loads(post_json.read_text(encoding="utf-8"))
+            callouts_map = data.get("image_callouts", {})
+
+        if not callouts_map and callouts_file.exists():
+            callouts_map = json.loads(callouts_file.read_text(encoding="utf-8"))
+
+        if not callouts_map:
+            print(f"No callouts found in post.json[image_callouts] or callouts.json in {pkg}")
+            print("Add image_callouts to post.json:")
             print(json.dumps({
-                "01-hero-front-view.png": [
-                    {"text": "ตัวอย่าง callout", "x": 0.5, "y": 0.3}
-                ]
+                "image_callouts": {
+                    "01-hero.png": [{"text": "จุดเด่น 1", "x": 0.3, "y": 0.2}],
+                    "02-detail.png": [{"text": "จุดเด่น 2", "x": 0.7, "y": 0.5}],
+                }
             }, ensure_ascii=False, indent=2))
             sys.exit(1)
-        callouts_map = json.loads(callouts_file.read_text(encoding="utf-8"))
+
         overlay_package(pkg, callouts_map, style=args.style)
         return
 
