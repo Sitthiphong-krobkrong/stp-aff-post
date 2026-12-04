@@ -5,8 +5,8 @@
 ## Flow
 
 ```text
-[Claude + Chrome MCP หรือ Codex + browser ที่เชื่อมต่อ]
-  เข้า Shopee dashboard → เก็บข้อมูลสินค้าที่สนใจไว้ใน DB และ output/research/
+[Codex/Claude: CLI และ browser แบบ headless/background เท่านั้น]
+  pipeline status + DB/output/research → ตรวจ Shopee Affiliate แบบเบื้องหลังเมื่อจำเป็น
     |
     v
 [คัดเลือกมาทำโพสต์]
@@ -14,19 +14,20 @@
     |
     v
 [สร้างภาพตาม agent]
-  Claude: Chrome MCP → ChatGPT web → upload รูปอ้างอิง → generate/download
+  Claude: Chrome MCP → ChatGPT web ได้เฉพาะเมื่อไม่เปิดหรือสลับหน้าเว็บบนจอ
   Codex: image_gen → แนบรูปอ้างอิง → copy generated file เข้า output/
   ทั้งสองทาง: สร้างภาพ UGC แยกเต็มเฟรม 4 รูป (รูปแรกเป็น Hero) และเก็บ prompt/provenance ใน image-generation.md
     |
     v
-[Package — รอ review และโพสต์เอง]
+[QA pending → ready-to-post เมื่อผ่านทุก gate]
+  output/research/qa-pending/<YYYY-MM-dd_HHmm>-<product>/  (ยังไม่ส่งให้ STP)
   output/ready-to-post/<YYYY-MM-dd_HHmm>-<product>/
     ├── product.json     ข้อมูลสินค้า
     ├── original/        รูปจาก listing (reference)
     ├── generated/       รูปที่ ChatGPT web หรือ Codex image_gen สร้างใหม่
     ├── image-generation.md  prompt และที่มาของรูป
     ├── caption.txt      caption FB
-    └── post.json        package สำเร็จ
+    └── post.json        ลำดับภาพและสถานะ package
     |
     v
 [STP ตั้งเวลาโพสต์สามรอบ → STP ตรวจ scheduled posts ใน Facebook → Agent บันทึกผล]
@@ -43,9 +44,11 @@
 - Claude Code CLI + Chrome MCP extension (เมื่อใช้ Claude)
 - Codex ที่เปิดใช้ `image_gen` (เมื่อใช้ Codex)
 - Chrome login Shopee affiliate dashboard
+- Chrome login ChatGPT (สำหรับ workflow ของ Claude เท่านั้น)
+
+**กติกาหน้าจอสำหรับ Codex และ Claude:** ห้ามเปิดหน้าเว็บให้เห็น เด้งหน้าต่าง/แท็บ หรือสลับ Chrome ของ STP เอง ใช้ CLI, API ที่ได้รับอนุญาต หรือ browser แบบ headless/background เท่านั้น ถ้า session ที่ล็อกอินเข้าถึงเบื้องหลังไม่ได้ ให้เก็บงานใน `candidates/` หรือ `qa-pending/` พร้อมระบุสิ่งที่ขาด ห้ามเปิด browser แบบมีหน้าต่างเป็นทางสำรอง เว้นแต่ STP สั่งให้เปิดจอครั้งนั้นชัดเจน
 
 ขอบเขตปัจจุบัน: Agent เตรียม package; STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook ทั้งสองขั้นตอน ห้ามรายงานว่าตั้งเวลาแล้วหากยังไม่มีการยืนยันจาก Facebook หรือ STP
-- Chrome login ChatGPT (สำหรับ workflow ของ Claude เท่านั้น)
 
 ## Usage
 
@@ -56,12 +59,12 @@
 ```
 
 เมื่อใช้ Claude จะ:
-1. เปิด Chrome เข้า Shopee ดึงสินค้า
+1. อ่าน `python3 scripts/pipeline.py status` และ DB/`output/research/` ก่อน; ตรวจ Shopee ผ่าน session เบื้องหลังเฉพาะเมื่อจำเป็น
 2. เก็บสินค้าที่สนใจไว้ในฐานข้อมูลและ `output/research/` เพื่อคัดเลือกภายหลัง โดยยังไม่สร้างโฟลเดอร์โพสต์
 3. เมื่อเลือกสินค้าทำโพสต์ ค่อยสร้าง Sub ID และ Affiliate link ใน Shopee > ลิงก์ที่กำหนดเอง
 4. เขียน caption โดยใช้ลิงก์ที่สร้างพร้อม Sub ID
-5. เปิด ChatGPT ผ่าน Chrome MCP เพื่อสร้างและดาวน์โหลดรูป แล้วบันทึก prompt และ conversation URL ใน `image-generation.md`
-6. เตรียม package ใน `output/ready-to-post/`
+5. ใช้ ChatGPT ผ่าน Chrome MCP เฉพาะเมื่อทำได้เบื้องหลังโดยไม่เปิดหรือสลับจอ แล้วบันทึก prompt และ conversation URL ใน `image-generation.md`; หากทำไม่ได้ให้บันทึก blocked
+6. เก็บ package ที่ยังไม่ผ่าน gate ใน `output/research/qa-pending/`; ย้ายไป `output/ready-to-post/` หลังตรวจครบเท่านั้น
 
 เมื่อใช้ Codex ให้ทำขั้นเลือกสินค้าและสร้าง affiliate link ตาม flow เดียวกัน แต่ใช้ `image_gen` สร้างภาพโดยตรง รูปจะไม่อยู่ใน ChatGPT web history; ให้เก็บภาพของ candidate ไว้ใน `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/` หรือ `output/research/image-tests/` สำหรับงานทดลองที่ยังไม่ผูก candidate เมื่อกำหนดรอบโพสต์และผ่าน QA แล้วจึงทำ package ใน `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/generated/` พร้อมบันทึก prompt และแหล่งที่มาใน `image-generation.md`
 
@@ -73,12 +76,12 @@ package ที่กำหนดรอบแล้วแต่ยังต้อ
 
 ทุกโพสต์ใช้อัลบั้ม UGC แยกเต็มเฟรม 4 รูปเสมอ โดยรูปที่ 1 เป็น Hero เห็นสินค้าชัด รูปที่ 2–4 เป็นมุมหรือรายละเอียดที่ยืนยันได้จากสินค้าเดียวกัน บันทึกหน้าที่ของแต่ละรูป prompt และแหล่งอ้างอิงใน `image-generation.md`; ถ้าสร้างภาพที่ตรงกับสินค้าได้ไม่ครบ ให้คงสถานะรอตรวจ ไม่เติมจำนวนด้วยภาพ listing หรือภาพที่ไม่ผ่าน QA
 
-หลังสร้างภาพหลัก 4 รูป ให้ทำภาพรวมเสริมอีก 2 ไฟล์จากภาพชุดเดียวกันตามลำดับอัลบั้ม: `combined-preview.png` (ตาราง 2×2 ไม่มีข้อความ) และ `combined-preview-with-callouts.png` (ตาราง 2×2 พร้อมคำกำกับสั้นตาม `output/แนวทาง.png`) ทั้งสองไฟล์เป็นภาพ preview สำหรับตรวจงาน ไม่อยู่ในลำดับอัปโหลด Facebook และต้องตรวจความตรงกับภาพหลักก่อนส่งงาน
+หลังสร้างภาพหลัก 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่มีข้อความสำหรับ QA เท่านั้น ไม่อยู่ในลำดับอัปโหลด Facebook; ไม่ต้องสร้าง `combined-preview-with-callouts.png`
 
 ค่าเริ่มต้นให้เลือกของใช้ในบ้าน/ของใช้ทั่วไปก่อน ไม่เลือกอาหารเว้นแต่ STP ขอโดยตรง และต้องเทียบทั้ง item ID กับชนิดสินค้าใน `output/published/` เพื่อกันการทำสินค้าชนิดเดิมหรือใกล้เคียงซ้ำ
 
 ทุกโพสต์ใหม่ต้องใช้ Sub ID ใหม่ โดยใส่ ID ใน Shopee ตอนกด Get Link; การเติม ID ลงใน package ภายหลังไม่ทำให้ลิงก์เดิมเริ่มติดตามย้อนหลัง ใช้ Advanced Sub_id สองช่อง: ช่อง 1 `STPPicks`, ช่อง 2 `<ชื่อสินค้าอังกฤษแบบติดกัน>FB<YYYYMMDD>` เช่น `STPPicks` + `CatBedFB20261129` ซึ่งรายงานคลิกจะแสดงเป็น `STPPicks-CatBedFB20261129` (และอาจมี `-` ต่อท้ายสำหรับช่องที่เว้นว่าง) แต่ละช่องใช้เฉพาะอักษรอังกฤษและตัวเลข ไม่พิมพ์ `-` ลงในช่อง ให้เก็บทั้ง `sub_id_fields` และ `sub_id` ที่รายงานแสดงใน package
 
-การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยวันที่คือวันที่เริ่มค้นข้อมูลตามเวลาไทย ไม่ใช่วันโพสต์ เก็บภาพที่สร้างสำหรับสินค้านั้น, caption draft และ `image-generation.md` ไว้ใน candidate เดียวกัน; `output/research/image-tests/` ใช้เฉพาะงานทดลองที่ยังไม่ผูกกับ candidate ที่เลือกทำโพสต์ ตรวจ item ID ซ้ำข้ามโฟลเดอร์วันที่, DB, ready และ published ก่อนเพิ่ม เมื่อค้นต่อให้ใช้โฟลเดอร์เดิม เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; เมื่อกำหนดวัน/เวลาโพสต์และผ่าน QA แล้วจึงสร้าง `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/`; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
+การค้นหาเก็บข้อมูลและรูปอ้างอิงไว้ใน `output/research/`; สินค้าที่กำลังพิจารณาใช้ `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` โดยวันที่คือ **วันโพสต์เป้าหมาย** ตามเวลาไทย และเก็บวันเริ่มค้นไว้ใน metadata เก็บภาพที่สร้างสำหรับสินค้านั้น, caption draft และ `image-generation.md` ไว้ใน candidate เดียวกัน; `output/research/image-tests/` ใช้เฉพาะงานทดลองที่ยังไม่ผูกกับ candidate ที่เลือกทำโพสต์ ตรวจ item ID ซ้ำข้ามโฟลเดอร์วันที่, DB, qa-pending, ready และ published ก่อนเพิ่ม เมื่อค้นต่อให้ใช้โฟลเดอร์เดิม เมื่อเลือกสินค้าไปทำ package, พบ item ซ้ำ หรือใช้ต่อไม่ได้ ให้ย้ายบันทึกไป `output/research/archive/` พร้อมเหตุผล; package ที่ยังต้องตรวจอยู่ใน `output/research/qa-pending/` และย้ายไป `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` หลังผ่านทุก gate; หลังโพสต์ให้ย้ายทั้ง package ไป `output/published/` พร้อมอัปเดต DB และ posting log
 
 STP ตั้งเวลาและตรวจโพสต์ใน Facebook; Agent บันทึกผลหลัง STP แจ้ง

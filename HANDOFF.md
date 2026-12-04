@@ -1,5 +1,80 @@
 # Handoff: STP Affiliate Post Generator
 
+## Ideas to explore
+
+- **Text overlay บนแต่ละรูปที่โพสต์** — แปะ feature callout ภาษาไทย casual สั้น 2–5 คำ + ลูกศรชี้จุด style เดียวกับ `output/แนวทาง.png` บนรูป UGC **ทั้ง 4 ใบ** (Facebook เห็น 4 รูปเต็มอยู่แล้วเมื่อเปิดดู); ทำด้วย Pillow post-process หลัง gen ภาพ ไม่เสีย token; callout มาจากคุณสมบัติที่ verify แล้ว Agent เขียนลง `image-prompts.md` ตอนเตรียม package STP ตรวจพร้อม caption; ราคาแปะไม่ได้ตาม rule — **ต้องสร้าง `scripts/overlay.py` + อัปเดต rule CLAUDE.md / AGENTS.md / MEMORY.md**
+
+---
+
+## อัปเดต QA วันที่ 5 ธ.ค. — 4 ธ.ค. 2026
+
+- ย้ายกระจก ZAMOTO รอบ 07:00 และแก้ว TYESO รอบ 18:00 ไป `output/research/qa-pending/` พร้อม `post.json` และภาพอัลบั้ม 4 ใบ; **ยังห้ามส่งตั้งเวลา** เพราะยังไม่ได้เปิด short link ตรวจในเบราว์เซอร์รอบสุดท้ายและยังต้องยืนยันราคาของ variant ที่เลือกกับอัตราค่าคอม
+- ภาพแก้ว Hero และมุมกว้างรุ่นแก้ไขมีโลโก้ TYESO ตาม reference; แคปชันตัดข้อความเรื่องระยะเวลาเก็บเย็น/น้ำไม่เกาะที่ยังไม่มีหลักฐาน
+- ขาตั้งรอบ 12:00 ยังอยู่ candidate: แก้แบรนด์เป็น **MODOFO** ตามภาพ listing และ scrape แล้ว แต่ค่าคอมปัจจุบันยังไม่ยืนยัน; scrape วันที่ 28 พ.ย. แสดง 10% ที่ราคา ฿179 = ฿17.90 ซึ่งต่ำกว่าเกณฑ์ ฿20 หากยังเป็นอัตราปัจจุบัน
+- หน้า Affiliate ที่ตรวจจากโปรไฟล์ `Stp (Stp.picks.014)` แสดงกระจก `฿559 / ขายได้ 4พัน+ / ค่าคอม 11%` และแก้ว `฿424 / ขายได้ 9พัน+ / ค่าคอม 12%`; ตัวเลข `81% ลด` และ `46% ลด` คือส่วนลด ไม่ใช่ค่าคอม. ค่าคอมประมาณที่ราคา offer คือ ฿61.49 และ ฿50.88 ตามลำดับ ไม่ใช่รายได้จริงหรือราคาของ variant ที่เลือก
+- ลบ estimate ค่าคอมที่คำนวณผิดจาก candidate วันที่ 5–7 ทั้ง 9 รายการ; วันที่ 6–7 จึงต้องยืนยันค่าคอมใหม่ก่อนเลือกสินค้า
+- CLI redirect recheck ผ่านทั้งสาม item ID หลังเพิ่มการรองรับ URL Shopee แบบ `/opaanlp/<shop>/<item>` ใน `scripts/verify_link.py`; **CLI ไม่แทน browser gate** ก่อน ready-to-post
+- `pipeline.py status` แสดง `QA Pending` แล้ว และ dedup รวม item ID/ชนิดสินค้าจาก `qa-pending` เพื่อไม่ให้คิวสร้างสินค้าซ้ำหลังย้ายจาก candidates
+- Browser inventory connector ใช้งานไม่ได้ แต่ Chrome UI พบหน้าต่าง Affiliate ในโปรไฟล์ STP Picks และหน้าต่างงาน `Sitthiphong (famecwk12)` แยกกัน; การสลับหน้าต่างระหว่างตรวจทำให้การค้นค่า MODOFO ไม่สำเร็จ จึงหยุดไม่เปลี่ยนสถานะเป็น ready
+
+---
+
+## พักงานหลังสร้างภาพ candidates วันที่ 5 ธ.ค. — 3 ธ.ค. 2026
+
+- STP ขอให้ทำเฉพาะวันที่ 5 แล้วพัก; candidates วันที่ 6–7 ยังไม่ได้เริ่มสร้างภาพในรอบนี้
+- วันที่ 5 มีภาพ UGC แยก 4 ใบ + `combined-preview.png` + `combined-preview-with-callouts.png` ครบ 3 สินค้าในโฟลเดอร์ candidate เดิม:
+  - 07:00 `22642838494-zamoto-led-mirror`
+  - 12:00 `57100805536-modafo-selfie-stick`
+  - 18:00 `20385393992-tyeso-thermal-cup`
+- แต่ละโฟลเดอร์มี `image-generation.md` ระบุ source, provider, prompt และลำดับภาพ; ตรวจว่าไฟล์ทั้ง 6 เปิดได้และความละเอียดอย่างน้อย 1080 พิกเซล
+- ยังเป็น **candidate รอ final image/variant QA**; ยังไม่ประกอบหรือย้ายไป `ready-to-post/` ของวันที่ 5
+- ภาพแก้วไม่มีหลอด เพราะ reference แสดงฝายกสำหรับดื่ม ไม่ได้แสดงหลอด; ใช้แก้วสีดำฉากโต๊ะเดียวกันทั้งอัลบั้ม
+- ขาตั้งมือถือคัดภาพรีโมทที่มีปุ่มเกินและภาพมุมหน้าซ้ำออก เก็บไว้ใน `generated/superseded/`; ก่อนทำ package ตรวจชื่อแบรนด์ MODAFO/MODOFO จากต้นทางอีกครั้ง
+- งานต่อเมื่อ STP ให้เริ่ม: ตรวจ fidelity/variant/แคปชันทั้ง 3 ชุด แล้วประกอบ package รอบ 07:00, 12:00, 18:00 หากผ่าน QA
+
+---
+
+## อัปเดต 3 ธ.ค. 2026 (session ต่อ)
+
+### สถานะปัจจุบัน
+
+**Dec 4 — READY ✅** (3 packages ใน `output/ready-to-post/`)
+- 07:00 → `2026-12-04_0700-boucle-sofa` (โซฟา Boucle ขนแกะ)
+- 12:00 → `2026-12-04_1200-lint-remover` (KENTO LITE เครื่องตัดขุยผ้า)
+- 18:00 → `2026-12-04_1800-makeup-organizer` (กล่องจัดระเบียบลายจุด)
+- ทุก package: ภาพ UGC 4 ใบ + caption + affiliate link + verified redirect ✅
+- **รอ STP ตั้งเวลาใน Facebook** ที่ 07:00, 12:00, 18:00
+
+**Dec 5-7 — Candidates พร้อมส่ง Codex** (`output/research/candidates/2026-12-0{5,6,7}/`)
+- Dec 5: ZAMOTO LED Mirror (07:00), MODAFO Selfie Stick (12:00), TYESO Thermal Cup (18:00)
+- Dec 6: Kades Soft Kettlebell (07:00), MOTOTEC Phone Mount (12:00), Botare Tissue 20pk (18:00)
+- Dec 7: RAMAX PowerBank 30000mAh (07:00), MOTOTEC Balaclava (12:00), Wall Tissue Box (18:00)
+- ทุก candidate: image-prompts.md + caption.txt + affiliate link verified ✅
+- **Codex ต้องสร้างภาพ UGC 4 ใบต่อ item** (อ่าน image-prompts.md ใน candidate folder)
+- หลัง Codex gen ภาพ: move to `output/ready-to-post/YYYY-MM-DD_HHmm-<product>/`
+
+---
+
+## อัปเดต 3 ธ.ค. 2026 เวลา 18:33 ICT
+
+- STP แจ้งว่าถังขยะมีล้อ item `41728392854` โพสต์แล้ว; ย้าย package ไป `output/published/2026-12-03-wheeled-trash-bin/`, อัปเดต `post.json`/`product.json`/`posting-log.md` และ DB (`products.id=80`, `posts.id=26`, `status=published`)
+- เวลาเผยแพร่จริง, Facebook URL และ post ID ยังไม่ทราบ; `posts.posted_at` เป็น `NULL` และ `fb_post_id` ว่าง การแจ้งของ STP ไม่ใช่การตรวจ Facebook โดยตรง
+- งานวันที่ 4 ธ.ค. ยังค้างตามหัวข้อถัดไป และ Shopee Affiliate ในโปรไฟล์ STP Picks ยังต้องเข้าสู่ระบบก่อนตรวจ offer และสร้างลิงก์
+- หลัง STP ทักเรื่องเปิดหน้าจอ ปรับ shared workflow ให้เริ่มจาก `pipeline.py status` และข้อมูลในเครื่องก่อน; browser ใช้เมื่อถึงขั้นตรวจ offer สด/สร้างลิงก์/ตรวจ redirect เท่านั้น
+
+---
+
+## รับช่วง 3 ธ.ค. 2026 เวลา 18:11 ICT
+
+- โปรไฟล์ Chrome ที่ควบคุมได้คือ `Stp (Stp.picks.014)` แต่ `affiliate.shopee.co.th/` แสดงหน้าเข้าร่วม และเมื่อกดต่อพาไป `shopee.co.th/buyer/login`; ยังไม่มี session Affiliate ที่ใช้ตรวจ offer หรือสร้างลิงก์ได้
+- รอบ 18:00 ของวันนี้ผ่านแล้ว ถังขยะยังอยู่ `output/ready-to-post/2026-12-03_1830-wheeled-trash-bin/` และ metadata ระบุ 18:30; ไม่มีหลักฐานจาก Facebook หรือ STP ว่าตั้งเวลาหรือโพสต์แล้ว ห้ามย้ายไป published โดยเดา
+- โซฟา item `20123908637` ย้ายไป `output/research/candidates/2026-12-02/20123908637-boucle-sofa/` ตามวันที่เริ่มค้นในกติกา `AGENTS.md` ปัจจุบัน; วันโพสต์เป้าหมายยังเป็น 4 ธ.ค. รอบ 07:00 โซฟายัง blocked เพราะไม่มี offer และ Affiliate link ที่ยืนยันแล้ว
+- วันที่ 4 ธ.ค. ยังไม่มี package ผ่าน QA ทั้ง 3 รอบ และยังขาดสินค้าสำหรับ 12:00 กับ 18:00; DB pool ที่ยังไม่ใช้ 6 รายการไม่มีลิงก์ Affiliate และส่วนใหญ่ซ้ำหรือใกล้ประเภทที่โพสต์แล้ว
+- ปรับ `pipeline.py prepare` ให้เก็บข้อมูลอัตโนมัติใต้ `research/scrapes/` และระบุสถานะรอตรวจด้วยคน; `assemble` ปฏิเสธ handoff ที่ยังไม่ผ่าน gate; ปรับเวลาเป็น 07:00/12:00/18:00 และแก้ผลตรวจลิงก์ขนานให้คงลำดับ input
+- งานถัดไปเมื่อ Shopee login ได้: ตรวจ exact offer ของโซฟาและตัดสินความซ้ำกับ beanbag; สร้าง Affiliate link/Sub ID และเปิดตรวจปลายทาง; หาอีก 2 สินค้าคนละประเภทพร้อมภาพ listing จริง แล้วทำภาพ/QA ก่อนส่ง STP
+
+---
+
 ## สถานะล่าสุด — 3 ธ.ค. 2026 (session popยาวช่วงบ่าย)
 
 ### โพสต์ 3 ธ.ค. 2026 (วันนี้)
@@ -8,7 +83,7 @@
 - **18:00** wheeled-trash-bin — `output/ready-to-post/2026-12-03_1830-wheeled-trash-bin/` รอ STP ตั้งเวลา
 
 ### โพสต์ 4 ธ.ค. 2026 (พรุ่งนี้) — **ยังขาดครบ 3 รอบ**
-- **07:00** โซฟา Boucle item `20123908637` อยู่ที่ `output/research/candidates/2026-12-04/20123908637-boucle-sofa/`
+- **07:00** โซฟา Boucle item `20123908637` อยู่ที่ `output/research/candidates/2026-12-02/20123908637-boucle-sofa/`
   - มีภาพ UGC draft 4 ใบ + combined preview แล้ว
   - **blocked**: ยังไม่มี affiliate link, ยังไม่ verify offer/commission จากต้นทาง → ห้ามย้ายเข้า ready-to-post
 - **12:00, 18:00** ยังไม่มีสินค้า — ต้องหาใหม่

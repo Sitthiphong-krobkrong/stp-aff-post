@@ -9,13 +9,13 @@
 
 - โพสต์วันละ 3 รอบ: 07:00, 12:00, 18:00 (`Asia/Bangkok`) — 1 สินค้าต่อรอบ
 - ทุกวันต้องมี package ครบ 3 รอบพร้อมก่อนถึงวันโพสต์; ถ้าไม่ครบให้ flag STP ทันที
+- โฟลเดอร์ `research/candidates/YYYY-MM-dd/` ใช้ **วันโพสต์เป้าหมาย** ตามเวลาไทย; วันที่เริ่มค้นเก็บใน metadata (`research_started_at`)
 
 ## Image generation
 
-- ใช้ **Codex `image_gen`** สำหรับภาพทั้งหมด — 4 UGC + combined-preview-with-callouts
-- Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เป็นทางเลือก แต่ Codex ให้ผลดีกว่า
-- `combined-preview.png` (grid เปล่า) ใช้ `scripts/combined_preview.py`
-- `combined-preview-with-callouts.png` ใช้ Codex `image_gen` (ส่ง combined-preview.png + labels)
+- ใช้ **Codex `image_gen`** สำหรับภาพหลัก 4 UGC เท่านั้น — ไม่ต้องสร้าง `combined-preview-with-callouts.png` อีกต่อไป (เปลือง token, ไม่ได้โพสต์)
+- Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ; Codex `image_gen` ไม่ต้องเปิดหน้าเว็บ
+- `combined-preview.png` (grid เปล่า สำหรับ QA อย่างเดียว) ใช้ `scripts/combined_preview.py` — ไม่โพสต์ Facebook
 - ถ้าดาวน์โหลดรูปจาก ChatGPT web: ใช้ **canvas trick** ตรงๆ อย่าลองวิธีอื่นก่อน (เปลือง token)
 - ภาพต้องเป็น UGC style เสมอ — casual smartphone photo, ไม่ดู AI, ไม่ใช้ studio/lifestyle
 
@@ -23,11 +23,15 @@
 
 - Agent ต้องตรวจ affiliate link destination เองก่อน ready-to-post ทุกครั้ง — ห้ามปล่อยให้ STP ตรวจ
 - บันทึกผลตรวจลง `product.json` (`affiliate_link_destination_check`)
+- **Minimum commission gate:** ค่าคอมโดยประมาณต่อออเดอร์ (`ราคา × อัตราค่าคอมช่องทางโซเชียล`) ต้อง ≥ **฿20** — archive candidate ที่ไม่ผ่านพร้อมระบุ `commission_below_threshold`; STP override ได้ในกรณีพิเศษ
+- หน้า Shopee Affiliate แสดง `% ลด` ก่อนชื่อสินค้าและ `อัตราค่าคอมมิชชัน` แยกกัน; ห้ามนำส่วนลดมาคำนวณค่าคอม. ตรวจพบข้อมูล candidate วันที่ 5–7 ธ.ค. 2026 ที่เคยบันทึกส่วนลดเป็นค่าคอม จึงลบ estimate เดิมและให้ยืนยันค่าคอมจริงก่อนใช้
+- `qa-pending` ต้องนับเป็นสินค้าใช้งานแล้วใน `pipeline.py` dedup ทั้ง item ID และชนิดสินค้า; status CLI ต้องแสดง package ที่รอ QA เพื่อไม่เข้าใจผิดว่าเป็น candidate ใหม่
 
 ## Token efficiency
 
-- เน้น CLI/background ก่อนเสมอ เปิด browser UI เฉพาะเมื่อจำเป็น
-- ลด screenshot ให้น้อยที่สุด
+- **STP ไม่ต้องการให้หน้าเว็บเปิดหรือเด้งบนจอ:** ทั้ง Codex และ Claude ใช้ CLI, API ที่ได้รับอนุญาต หรือ browser แบบ headless/background เท่านั้น; ห้ามสลับหน้าต่าง/แท็บ Chrome ของ STP เอง หาก session Affiliate ใช้เบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending และสิ่งที่ขาด ห้าม fallback เป็น browser ที่มองเห็น เว้นแต่ STP สั่งเปิดจอครั้งนั้นชัดเจน
+- เริ่ม `python3 scripts/pipeline.py status` และ DB/`output/research/` ก่อนเสมอ; ใช้ browser เบื้องหลังเฉพาะเมื่อต้องตรวจ offer/listing สด สร้าง Affiliate link/Sub ID หรือตรวจ redirect และตรวจโปรไฟล์พร้อมแท็บ/URL โดยไม่เปลี่ยนหน้าจอก่อนใช้
+- หลีกเลี่ยง screenshot ที่ไม่จำเป็น
 
 ## Agent coordination
 

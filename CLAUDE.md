@@ -8,12 +8,15 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 ## Flow
 
 Agent เตรียม package ให้ครบสามรอบ; STP ตั้งเวลาและตรวจใน Facebook ห้ามอ้างว่าตั้งเวลาแล้วจนกว่าจะมีการยืนยันจาก Facebook หรือ STP
+เริ่มจาก `python3 scripts/pipeline.py status` และ DB/`output/research/` ก่อนใช้ browser; CLI ใช้ตรวจคิวและข้อมูล snapshot ส่วน offer สด การสร้างลิงก์/Sub ID และการตรวจ redirect ให้ใช้ browser โปรไฟล์ Affiliate ที่ถูกต้องแบบ headless/background โดยไม่เปลี่ยนหน้าจอ STP
+
+**กติกาหน้าจอสำหรับทั้ง Claude และ Codex:** ห้ามเปิดหน้าเว็บให้เห็นบนจอ ทำให้หน้าต่าง/แท็บเว็บเด้งขึ้นมา หรือสลับหน้าต่าง/แท็บ Chrome ของ STP เอง ใช้ CLI, API ที่ได้รับอนุญาต หรือ browser แบบ headless/background เท่านั้น หาก session Affiliate ที่ล็อกอินอยู่ใช้เบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending และสิ่งที่ยังขาด; ห้ามเปิดเว็บแบบมีหน้าต่างเป็น fallback เว้นแต่ STP สั่งให้เปิดจอครั้งนั้นโดยชัดเจน ตรวจชื่อ profile, แท็บ และ URL ก่อนใช้ session Chrome โดยไม่รบกวนหน้าจอ STP
 
 ```
-1. SCRAPE   — Chrome MCP เข้า Shopee affiliate dashboard (login แล้ว) ดึงสินค้า+รูป+link
+1. SCRAPE   — ใช้ Shopee Affiliate session แบบเบื้องหลัง (ถ้าเข้าถึงได้) ดึงสินค้า+รูป+link
 2. SELECT   — ตรวจหมวด ความซ้ำ และ offer/listing ให้ตรงกัน แล้วเทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
-4. IMAGE    — Claude ใช้ ChatGPT web ผ่าน Chrome MCP; Codex ใช้ `image_gen` โดยตรง
+4. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
 5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
 6. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
 7. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
@@ -31,7 +34,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
 - ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
 - ห้ามใส่ secret / password ในโค้ดหรือ commit
-- ใน Claude Code ให้ใช้ ChatGPT web ผ่าน Chrome MCP; อย่าเรียก OpenAI API
+- ใน Claude Code ให้ใช้ ChatGPT web ผ่าน Chrome MCP เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ; อย่าเรียก OpenAI API
 - Codex ใช้ `image_gen` ได้โดยตรง ภาพที่ได้จะไม่ปรากฏในประวัติ ChatGPT web
 
 ## Caption rules
@@ -46,8 +49,10 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - Before creating a `research/candidates/` folder, download at least one actual image from the same item-ID listing into `original/`, visually check the product type, and record the file path and source URL in `product.json` and the research note. An image URL or search result alone is insufficient. Keep leads without a verifiable exact-listing image in `research/scrapes/` or archive them with a reason; never substitute a similar product image.
 - Before selection, compare listing item ID and product type with DB and `output/published/`. Treat an already posted same or near-identical product type as used; archive the candidate with the reason instead of counting it as a missing post.
 - Confirm that the Affiliate offer and listing have the same item ID, and verify the product facts used in the caption, sales, and social-channel commission before selecting a product for a package. Keep incomplete evidence in `research/candidates/` with the missing checks recorded.
-- Use `scripts/select.py` scores only to rank candidates that passed category and duplicate checks. A high score does not replace verified offer, Affiliate link with Sub ID, actual listing reference image, or product-image fidelity; do not invent minimum commission or sales thresholds.
+- Use `scripts/select.py` scores only to rank candidates that passed category and duplicate checks. A high score does not replace verified offer, Affiliate link with Sub ID, actual listing reference image, or product-image fidelity.
 - Compare the offer price, sales count, social-channel commission rate, and estimated commission per order (`price × rate`) together. Do not select by the highest rate or sales count alone. For variant-dependent prices, show a range only when the price and rate for each included variant are verified; otherwise mark the estimate unknown. An estimate is not actual earnings.
+- **Minimum commission gate: estimated commission per order (`price × social-channel rate`) must be ≥ ฿20.** Archive candidates that do not meet this threshold with reason `commission_below_threshold`. STP may override manually for exceptional cases.
+- On Shopee Affiliate, `% ลด` is the product discount, not commission. Use the percentage labeled `อัตราค่าคอมมิชชัน` for the same offer and store discount and commission in separate fields.
 - Move a package to `ready-to-post` only after its exact-item Affiliate link/Sub ID, archived listing image, and generated-image fidelity have been checked.
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง** — เปิด short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึงหน้าสินค้า Shopee ที่มี item ID ตรงกัน แล้วบันทึกผลใน `product.json` (`affiliate_link_destination_check`); ห้ามปล่อยให้ STP ตรวจเอง
 
@@ -55,21 +60,20 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, แสงและบรรยากาศตามโจทย์ของ STP (รวมถึงฉากกลางคืน), จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
 - ใช้ reference เพื่อรักษารูปร่าง สี วัสดุ และรายละเอียดของสินค้าเท่านั้น; ห้ามคัดลอกฉาก พื้นหลัง มุมกล้อง หรือองค์ประกอบจากรูป reference แม้เป็นรูปจริงจากผู้ใช้ ให้สร้างฉากใหม่ตามโจทย์และใช้ฉากนั้นต่อเนื่องทั้งอัลบั้ม
-- **ใช้ Codex `image_gen` สำหรับการสร้างภาพทั้งหมด** — ทั้ง 4 UGC และ combined-preview-with-callouts; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เป็นทางเลือก แต่ Codex image_gen ให้ผลดีกว่า
+- **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิง แล้ว copy ภาพจาก generated output เข้า `output/`
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
 - สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม
-- หลังได้ภาพหลัก ให้สร้างภาพรวมเสริม 2 ไฟล์:
-  - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py`
-  - `combined-preview-with-callouts.png` — ตาราง 2×2 พร้อมคำกำกับสไตล์ตาม `output/แนวทาง.png` สร้างด้วย Codex `image_gen` (ส่ง combined-preview.png เป็น input + ระบุ labels จากข้อมูลจริง); คำกำกับต้องมีหลักฐานจากสินค้า/ภาพจริง
-- ภาพรวมทั้ง 2 ใช้สำหรับ preview แยกจากอัลบั้ม Facebook ตรวจว่าตรงกับภาพหลักและไม่ใส่ในลำดับภาพ `post.json`; บันทึก prompt และไฟล์ใน `image-generation.md`
+- หลังได้ภาพหลัก ให้สร้างภาพรวม QA 1 ไฟล์:
+  - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)
+- ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; ไม่ต้องสร้าง `combined-preview-with-callouts.png`
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน
 
 ## File structure
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
-- `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันที่จะโพสต์ (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
+- `output/research/candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันโพสต์เป้าหมาย (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
 - `output/research/archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
 - `output/research/qa-pending/YYYY-MM-dd_HHmm-<product>/` — package ที่มีรอบแล้วแต่ยังรอ QA ภาพหรือ variant; ยังไม่ส่งให้ STP ตั้งเวลา
 - `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
