@@ -37,6 +37,7 @@ ITEM_ID_PATTERNS = [
     re.compile(r"i\.(\d+)\.(\d+)"),          # /i.shopid.itemid
     re.compile(r"[?&]itemid=(\d+)", re.I),    # ?itemid=xxx
     re.compile(r"/product/(\d+)/(\d+)"),       # /product/shopid/itemid
+    re.compile(r"/opaanlp/(\d+)/(\d+)(?:[/?#]|$)"),  # affiliate landing path
 ]
 
 
@@ -96,15 +97,15 @@ def check_links_parallel(
     links: list[tuple[str, str]], max_workers: int = 5
 ) -> list[LinkCheckResult]:
     """ตรวจหลาย link พร้อมกัน — input: [(affiliate_link, expected_item_id), ...]"""
-    results: list[LinkCheckResult] = []
+    results: list[LinkCheckResult | None] = [None] * len(links)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = {
-            pool.submit(check_link, link, item_id): (link, item_id)
-            for link, item_id in links
+            pool.submit(check_link, link, item_id): index
+            for index, (link, item_id) in enumerate(links)
         }
         for future in as_completed(futures):
-            results.append(future.result())
-    return results
+            results[futures[future]] = future.result()
+    return [result for result in results if result is not None]
 
 
 def check_package_dir(package_dir: Path) -> LinkCheckResult:

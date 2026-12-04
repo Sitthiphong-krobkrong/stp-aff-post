@@ -39,7 +39,7 @@ def build_gen_prompt(product: Product, image_index: int = 1) -> str:
 
 
 def build_chatgpt_instructions(product: Product, original_image_path: str) -> str:
-    """สร้าง step-by-step instructions สำหรับ Chrome MCP → ChatGPT flow"""
+    """สร้างขั้นตอน ChatGPT ที่ไม่เปิดหรือสลับหน้าต่างเว็บบนจอ STP"""
     prompt = build_gen_prompt(product)
 
     instructions = f"""
@@ -49,8 +49,8 @@ Product: {product.name}
 Original image: {original_image_path}
 
 Steps:
-1. เปิด ChatGPT web (https://chatgpt.com)
-2. เริ่ม chat ใหม่ หรือใช้ chat ที่เปิดอยู่
+1. ใช้ Chrome MCP/ChatGPT web เฉพาะเมื่อเข้าถึงแบบเบื้องหลังได้โดยไม่เปิดหรือสลับหน้าต่าง/แท็บบนจอ STP; หากทำไม่ได้ให้บันทึก blocked และหยุด
+2. เริ่ม chat ใหม่ใน session เบื้องหลัง หรือใช้ chat ที่เข้าถึงได้โดยไม่รบกวนหน้าจอ
 3. กดปุ่ม attachment (clip icon) แล้ว upload รูป:
    {original_image_path}
 4. พิมพ์ prompt:
@@ -59,7 +59,7 @@ Steps:
    ---
 5. รอให้ ChatGPT gen รูปเสร็จ
 6. กด download รูปที่ gen ได้
-7. Save ไปที่ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/ ของ candidate นี้ โดยใช้วันที่เริ่มค้นข้อมูลตามเวลาไทย; ย้ายไป ready-to-post หลังผ่าน QA
+7. Save ไปที่ candidate folder เดิมใต้ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/generated/ โดย YYYY-MM-dd คือวันโพสต์เป้าหมายตามเวลาไทย; ย้ายไป ready-to-post หลังผ่าน QA
 
 Note:
 - ตรวจว่ารูปที่ gen ตรงกับสินค้าจริง ไม่บิดเบือน

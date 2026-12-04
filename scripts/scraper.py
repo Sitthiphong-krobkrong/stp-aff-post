@@ -1,7 +1,7 @@
 """
-Experimental Shopee affiliate dashboard scraper — Playwright + stealth mode.
-Shopee SSO has not worked reliably with this browser profile. Use the
-logged-in Chrome workflow in scripts/bookmarklet.js for actual imports.
+Experimental headless Shopee affiliate dashboard scraper — Playwright + stealth mode.
+Shopee SSO has not worked reliably with this isolated browser profile. If its
+session is not already authenticated, report the block without opening a window.
 
 Usage:
     from scripts.scraper import scrape_shopee_products
@@ -42,12 +42,12 @@ STEALTH = Stealth(
 
 
 async def scrape_shopee_products(
-    headless: bool = False,
+    headless: bool = True,
     max_products: int = 20,
 ) -> list[Product]:
-    """เปิด Chromium + stealth mode ด้วย persistent profile
-    ครั้งแรก: ต้อง login ใน browser — session จำไว้ครั้งต่อไปไม่ต้อง login ซ้ำ
-    """
+    """Use the isolated persistent profile without showing a browser window."""
+    if not headless:
+        raise RuntimeError("Visible browser disabled by project workflow; STP must explicitly request it for this run")
     async with async_playwright() as pw:
         print(f"[SCRAPE] เปิด browser + stealth (profile: {PROFILE_DIR})...")
         context = await pw.chromium.launch_persistent_context(
@@ -74,67 +74,9 @@ async def scrape_shopee_products(
         # ตรวจว่า login แล้ว
         logged_in = await _check_logged_in(page)
         if not logged_in:
-            # ไปหน้า login ให้ user login ได้
-            print("[SCRAPE] ยังไม่ได้ login — เปิดหน้า login...")
-            login_btn = await page.query_selector(
-                "a[href*='login'], a:has-text('Login'), "
-                "button:has-text('Login'), a:has-text('Sign In'), "
-                "a:has-text('Log In')"
-            )
-            if login_btn:
-                print("[SCRAPE] พบปุ่ม login — กดเลย...")
-                await login_btn.click()
-                await page.wait_for_timeout(2000)
-
-            print("")
-            print("=" * 60)
-            print("[!] กรุณา login ใน browser ที่เปิดขึ้นมา")
-            print("    scan QR code / กรอก username+password")
-            print("    login เสร็จ script จะไปต่อเอง")
-            print("    รอได้ 5 นาที ไม่ต้องรีบ...")
-            print("=" * 60)
-            print("")
-
-            # รอจน login — เช็คทุก 8 วินาที, รอ 5 นาที
-            for attempt in range(38):
-                try:
-                    await page.wait_for_timeout(8000)
-                except Exception:
-                    print("[SCRAPE] browser ถูกปิด")
-                    return []
-
-                try:
-                    current = page.url
-                    # ยังอยู่หน้า login → รอต่อ
-                    if any(x in current for x in ["/login", "/buyer/login", "/signup", "passport"]):
-                        if attempt % 4 == 0:
-                            mins = (attempt * 8) // 60
-                            secs = (attempt * 8) % 60
-                            print(f"[SCRAPE] รอ login... ({mins}m{secs}s)")
-                        continue
-
-                    # ออกจากหน้า login แล้ว → ไป affiliate dashboard
-                    if "affiliate.shopee.co.th" not in current:
-                        print("[SCRAPE] login Shopee สำเร็จ — ไป affiliate...")
-                        await page.goto(DASHBOARD_URL, wait_until="networkidle", timeout=20000)
-
-                    # affiliate ยังเป็น landing page → กดปุ่ม login/SSO
-                    if not await _check_logged_in(page):
-                        await _click_affiliate_login(page)
-                        await page.wait_for_timeout(3000)
-                except Exception:
-                    continue
-
-                if await _check_logged_in(page):
-                    print("[SCRAPE] เข้า affiliate dashboard สำเร็จ!")
-                    break
-            else:
-                print("[SCRAPE] หมดเวลารอ login (5 นาที)")
-                try:
-                    await context.close()
-                except Exception:
-                    pass
-                return []
+            print("[SCRAPE] โปรไฟล์ headless ยังไม่ได้ login Affiliate; เก็บงานเป็น blocked โดยไม่เปิดหน้าต่าง")
+            await context.close()
+            return []
 
         products = await _scrape_product_pages(page, max_products)
         print(f"[SCRAPE] ดึงได้ {len(products)} สินค้า")
@@ -383,12 +325,12 @@ async def _extract_from_page_text(page: Page, max_products: int) -> list[Product
 # CLI
 # ---------------------------------------------------------------------------
 
-def run_scrape(headless: bool = False, max_products: int = 20) -> list[Product]:
+def run_scrape(headless: bool = True, max_products: int = 20) -> list[Product]:
     """Sync wrapper สำหรับเรียกจาก CLI"""
     return asyncio.run(scrape_shopee_products(headless=headless, max_products=max_products))
 
 
 if __name__ == "__main__":
-    products = run_scrape(headless=False)
+    products = run_scrape()
     for i, p in enumerate(products, 1):
         print(f"{i}. {p.name[:50]} | comm={p.commission_rate} | link={p.affiliate_link[:40]}")

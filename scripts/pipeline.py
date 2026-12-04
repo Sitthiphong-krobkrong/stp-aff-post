@@ -33,16 +33,19 @@ from scripts.verify_link import check_links_parallel
 
 HANDOFF_DIR = Path("output/.handoff")
 CANDIDATES_DIR = Path("output/research/candidates")
+QA_PENDING_DIR = Path("output/research/qa-pending")
+SCRAPES_DIR = Path("output/research/scrapes")
 READY_DIR = Path("output/ready-to-post")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/archive")
-POST_TIMES = ["07:30", "12:30", "18:30"]
+POST_TIMES = ["07:00", "12:00", "18:00"]
+ALBUM_SIZE = 4
 
 
 def _get_posted_item_ids() -> set[str]:
     """รวม item_id จากทุก stage เพื่อ dedup"""
     ids: set[str] = set()
-    for base in (READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR):
+    for base in (READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR):
         if not base.exists():
             continue
         for pj in base.rglob("product.json"):
@@ -155,16 +158,16 @@ def _folder_name_to_product_name(folder_name: str) -> str:
 
 
 def _get_posted_names() -> list[str]:
-    """รวมชื่อสินค้าจาก published + ready-to-post เพื่อ dedup ตามประเภท
+    """รวมชื่อสินค้าจาก published, ready-to-post และ qa-pending เพื่อ dedup ตามประเภท
     ถ้า product.json ไม่มีชื่อ ใช้ folder name แทน"""
     names: list[str] = []
-    for base in (READY_DIR, PUBLISHED_DIR):
+    for base in (READY_DIR, PUBLISHED_DIR, QA_PENDING_DIR):
         if not base.exists():
             continue
         for pj in base.rglob("product.json"):
             try:
                 data = json.loads(pj.read_text(encoding="utf-8"))
-                name = data.get("name", "")
+                name = data.get("name") or data.get("product_name", "")
                 if not name:
                     name = _folder_name_to_product_name(pj.parent.name)
                 if name:
@@ -281,18 +284,18 @@ def prepare(target_date: str, count: int = 3):
             price_range=pd["price_range"],
         )
         slug = product.name[:40].replace(" ", "-").lower()
-        candidate_dir = CANDIDATES_DIR / target_date / f"{product.item_id}-{slug}"
+        # DB image URLs are leads, not proof of the current exact-item listing.
+        # Keep automated downloads outside candidates until a person checks them.
+        candidate_dir = SCRAPES_DIR / f"prepare-{target_date}" / f"{product.item_id}-{slug}"
         candidate_dir.mkdir(parents=True, exist_ok=True)
-
-        # save product.json ใน candidate
-        (candidate_dir / "product.json").write_text(
-            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
 
         # download reference images
         saved = download_images(product, candidate_dir)
         pd["reference_images"] = [str(p) for p in saved]
         pd["output_dir"] = str(candidate_dir)
+        (candidate_dir / "product.json").write_text(
+            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         print(f"  Downloaded {len(saved)} reference images for {product.item_id}")
 
     # 5. Verify affiliate links (parallel)
@@ -300,6 +303,9 @@ def prepare(target_date: str, count: int = 3):
     verify_results = check_links_parallel(links_to_check)
     for pd, result in zip(products_data, verify_results):
         pd["affiliate_link_destination_check"] = result.to_dict()
+        (Path(pd["output_dir"]) / "product.json").write_text(
+            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         status = "PASS" if result.matched else "FAIL"
         print(f"  Link verify [{status}] item_id={pd['item_id']}")
 
@@ -311,12 +317,12 @@ def prepare(target_date: str, count: int = 3):
         "product_count": len(products_data),
         "post_times": POST_TIMES[:count],
         "products": products_data,
-        "status": "ready_for_image_gen",
+        "status": "research_pending_manual_verification",
     }
     handoff_path = HANDOFF_DIR / f"handoff-{target_date}.json"
     handoff_path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nHandoff saved: {handoff_path}")
-    print(f"Next: Codex gen images → python scripts/gen_images.py --handoff {handoff_path}")
+    print("Next: verify exact listing image, offer, social commission, Sub ID and link in the browser before creating candidates or images")
     return handoff_path
 
 
@@ -324,6 +330,8 @@ def assemble(handoff_path: str):
     """STEP 3 (Claude Code): assemble packages หลัง image gen เสร็จ"""
     path = Path(handoff_path)
     handoff = json.loads(path.read_text(encoding="utf-8"))
+    if handoff.get("status") != "approved_for_assemble":
+        raise ValueError("handoff ยังไม่ผ่านการตรวจ offer, ลิงก์ในเบราว์เซอร์ และภาพ UGC; ห้ามสร้าง ready-to-post")
     print(f"Assembling {handoff['product_count']} packages for {handoff['target_date']}")
 
     from scripts.package import create_package
@@ -379,6 +387,17 @@ def status():
             if day_dir.is_dir() and not day_dir.name.startswith("."):
                 items = [d.name for d in day_dir.iterdir() if d.is_dir()]
                 print(f"  {day_dir.name}: {len(items)} candidates")
+    else:
+        print("  (none)")
+
+    # Packages with remaining QA gates
+    print("\n=== QA Pending ===")
+    packages = sorted(p for p in QA_PENDING_DIR.iterdir() if p.is_dir()) if QA_PENDING_DIR.exists() else []
+    if packages:
+        for package in packages:
+            post_path = package / "post.json"
+            checks = json.loads(post_path.read_text(encoding="utf-8")).get("qa_pending_checks", []) if post_path.exists() else []
+            print(f"  {package.name}: {len(checks)} checks pending")
     else:
         print("  (none)")
 

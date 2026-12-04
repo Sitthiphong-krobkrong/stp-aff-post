@@ -8,9 +8,9 @@ Usage:
     python scripts/run_scrape.py --stats               # top posts performance
 
 Scrape flow:
-    1. เปิด Chrome → ไป affiliate.shopee.co.th/offer/product-link
-    2. เปิด DevTools console (F12) → paste bookmarklet.js → Enter
-    3. JSON file จะ download → import ด้วย --import
+    1. เริ่มจาก pipeline status, DB และ research files
+    2. ถ้าต้องตรวจสด ใช้ authenticated Affiliate session แบบ headless/background เท่านั้น
+    3. ถ้าเข้าถึง session ไม่ได้ ให้บันทึก blocked; --import ใช้กับ JSON ที่มีอยู่แล้ว
 """
 
 import argparse
@@ -25,32 +25,30 @@ from scripts.db.sqlite_repo import SQLiteProductRepository
 from scripts.scrape import Product
 
 # ---------------------------------------------------------------------------
-# Chrome MCP navigation steps
-# Claude Code จะเรียก Chrome MCP ตาม steps เหล่านี้
+# Background-only research steps for Claude and Codex
 # ---------------------------------------------------------------------------
 
 DASHBOARD_URL = "https://affiliate.shopee.co.th"
 
 SCRAPE_STEPS = """
-=== Shopee Affiliate Scrape Steps (Chrome MCP) ===
+=== Shopee Affiliate Research Steps (background only) ===
 
-1. NAVIGATE
-   - เปิด Chrome ไปที่ {url}
-   - รอ page load เสร็จ ตรวจว่า login แล้ว
-   - ถ้ายังไม่ login → แจ้ง user ให้ login ก่อน แล้วลองใหม่
+1. CHECK LOCAL STATE
+   - รัน python3 scripts/pipeline.py status แล้วอ่าน DB/output/research/
+   - ใช้ข้อมูลเดิมโดยระบุวันที่ หากยังไม่ได้ตรวจสด
 
-2. GO TO PRODUCT LIST
-   - ไปที่หน้า product/offer list
-   - URL ปกติ: /offer/product-link หรือ /offer/shop-link
-   - รอ table/list load เสร็จ
+2. ACCESS AFFILIATE IN BACKGROUND
+   - ใช้เฉพาะ browser headless/background ที่ยืนยันโปรไฟล์ Affiliate แล้ว
+   - ห้ามเปิดหรือสลับหน้าต่าง/แท็บเว็บบนจอ STP
+   - ถ้า session ใช้เบื้องหลังไม่ได้ ให้บันทึก blocked และหยุดขั้นตรวจสด
 
 3. EXTRACT PRODUCTS
    สำหรับแต่ละสินค้าใน list ดึง:
    - name: ชื่อสินค้า
    - shop_name: ชื่อร้าน
    - affiliate_link: link ที่มีไว้เปิดดูสินค้า/อ้างอิงระหว่างคัดเลือก; ตอนทำโพสต์ต้องสร้าง affiliate link ใหม่พร้อม Sub ID
-   - image_urls: URL รูปสินค้า (เก็บเป็นข้อมูลอ้างอิง ยังไม่ดาวน์โหลด)
-   - commission_rate: อัตราค่าคอม (%)
+   - image_urls: URL รูปสินค้า; ดาวน์โหลดไฟล์จาก exact-item listing ก่อนสร้าง candidate
+   - commission_rate: อัตราค่าคอมที่มีป้าย `อัตราค่าคอมมิชชัน` (ห้ามใช้ `% ลด`)
    - sales_count: ยอดขาย/ยอด order
    - category: หมวดหมู่
    - item_id: product ID
@@ -59,8 +57,9 @@ SCRAPE_STEPS = """
 4. SAVE AS RESEARCH
    - สร้าง Product objects จากข้อมูลที่ extract ได้
    - บันทึกข้อมูลลง batch ใน SQLite และเก็บ JSON ไว้ใน output/research/
-   - อย่าสร้างโฟลเดอร์รายสินค้าและยังไม่ดาวน์โหลดรูป
-   - เก็บข้อมูล/รูปอ้างอิงใน output/research/candidates/YYYY-MM-dd/<item-id>-<product>/ ตามวันที่ค้นข้อมูล (Asia/Bangkok) ระหว่างคัดเลือก; เมื่อกำหนดวันและเวลาโพสต์และผ่าน QA แล้วจึงสร้าง output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
+   - เก็บ raw lead ใน output/research/scrapes/ ก่อน; สร้าง candidate เฉพาะเมื่อมีรูป exact-item listing ใน original/ และข้อมูลที่ต้องใช้ครบ
+   - candidate ใช้ output/research/candidates/YYYY-MM-dd/<item-id>-<product>/ ตามวันโพสต์เป้าหมาย (Asia/Bangkok)
+   - package ที่ยังมี QA gate อยู่ใช้ output/research/qa-pending/; ผ่านครบแล้วจึงย้าย ready-to-post/
 
 5. SUMMARY
    - แสดงจำนวนสินค้าที่ scrape ได้
@@ -236,10 +235,9 @@ def main():
         print_steps()
     else:
         print("Usage:")
-        print("  1. เปิด Chrome → affiliate.shopee.co.th/offer/product-link")
-        print("  2. F12 → Console → paste scripts/bookmarklet.js → Enter")
-        print("  3. JSON download แล้ว → import:")
-        print("     python scripts/run_scrape.py --import ~/Downloads/shopee-scrape-*.json")
+        print("  1. python3 scripts/pipeline.py status")
+        print("  2. ใช้ข้อมูลใน DB/output/research/ หรือ Affiliate session แบบ headless/background เท่านั้น")
+        print("  3. ถ้ามี JSON ที่เก็บไว้แล้ว ใช้ --import FILE; หากตรวจสดไม่ได้ให้บันทึก blocked")
         print("")
         print("Commands:")
         print("  --import FILE   Import JSON จาก bookmarklet")
