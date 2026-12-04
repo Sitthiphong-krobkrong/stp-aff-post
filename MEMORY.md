@@ -26,6 +26,7 @@
 - **Minimum commission gate:** ค่าคอมโดยประมาณต่อออเดอร์ (`ราคา × อัตราค่าคอมช่องทางโซเชียล`) ต้อง ≥ **฿20** — archive candidate ที่ไม่ผ่านพร้อมระบุ `commission_below_threshold`; STP override ได้ในกรณีพิเศษ
 - หน้า Shopee Affiliate แสดง `% ลด` ก่อนชื่อสินค้าและ `อัตราค่าคอมมิชชัน` แยกกัน; ห้ามนำส่วนลดมาคำนวณค่าคอม. ตรวจพบข้อมูล candidate วันที่ 5–7 ธ.ค. 2026 ที่เคยบันทึกส่วนลดเป็นค่าคอม จึงลบ estimate เดิมและให้ยืนยันค่าคอมจริงก่อนใช้
 - `qa-pending` ต้องนับเป็นสินค้าใช้งานแล้วใน `pipeline.py` dedup ทั้ง item ID และชนิดสินค้า; status CLI ต้องแสดง package ที่รอ QA เพื่อไม่เข้าใจผิดว่าเป็น candidate ใหม่
+- Handoff วันที่ 7 ธ.ค. 2026: RAMAX, Carlino และ CIVAGO สร้างภาพ UGC ครบแล้วแต่ยังอยู่ `03-qa-pending` เพราะราคา/ค่าคอมของตัวเลือกและยอดขายยังยืนยันไม่ครบใน background Affiliate session; ดู `output/.handoff/handoff-2026-12-07.json` สำหรับ checks รายสินค้า. ค่าคอมจากราคา offer ที่บันทึกไว้เมื่อคิดเฉพาะอัตราโซเชียลคือ ฿43.68, ฿31.80, ฿66.40 ตามลำดับ; Sub ID ของ RAMAX และ CIVAGO ใน candidate เดิมสะกดไม่ตรงกับ redirect และแก้ใน package แล้ว. การลองซ้ำพบว่า browser access host ใช้ไม่ได้, Chrome ที่เปิดไม่มี remote debugging และ isolated profile `Your Chromium` ถูก Shopee ส่งไป `verify/traffic/error`; DB ไม่มีแถวของ 3 item ID นี้
 
 ## Token efficiency
 
