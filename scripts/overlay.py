@@ -34,8 +34,8 @@ from PIL import Image, ImageDraw, ImageFont
 _ASSETS_FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
 _FONT_SEARCH_PATHS = [
-    _ASSETS_FONTS / "Mali-Italic.ttf",
     _ASSETS_FONTS / "Sriracha-Regular.ttf",
+    _ASSETS_FONTS / "Mali-Italic.ttf",
     Path.home() / "Library/Fonts/Mitr-SemiBold.ttf",
     Path.home() / "Library/Fonts/Kanit-SemiBold.ttf",
     Path.home() / "Library/Fonts/NotoSansThai-Bold.ttf",
@@ -128,15 +128,28 @@ def draw_pointer_line(
     from_y: int,
     to_x: int,
     to_y: int,
-    color: tuple = (255, 255, 255, 200),
-    width: int = 2,
+    color: tuple = (255, 255, 255, 230),
+    width: int = 4,
 ):
-    """วาดเส้นชี้จาก callout ไปยังจุดที่ต้องการ"""
+    """วาดเส้นชี้ + arrowhead สามเหลี่ยมที่ปลาย สไตล์ clean เหมือน ref"""
+    angle = math.atan2(to_y - from_y, to_x - from_x)
+    # soft shadow (ไม่ harsh)
+    shadow = (0, 0, 0, 70)
+    draw.line([(from_x + 1, from_y + 1), (to_x + 1, to_y + 1)], fill=shadow, width=width)
+    # เส้นหลักขาว
     draw.line([(from_x, from_y), (to_x, to_y)], fill=color, width=width)
-    # วาดจุดที่ปลาย
-    r = width + 2
-    draw.ellipse(
-        [to_x - r, to_y - r, to_x + r, to_y + r],
+    # arrowhead สามเหลี่ยม
+    arrow_size = width * 5
+    left = (
+        to_x - arrow_size * math.cos(angle - math.pi / 5),
+        to_y - arrow_size * math.sin(angle - math.pi / 5),
+    )
+    right = (
+        to_x - arrow_size * math.cos(angle + math.pi / 5),
+        to_y - arrow_size * math.sin(angle + math.pi / 5),
+    )
+    draw.polygon(
+        [(to_x, to_y), (int(left[0]), int(left[1])), (int(right[0]), int(right[1]))],
         fill=color,
     )
 
@@ -187,7 +200,22 @@ def overlay_callouts(
         if "target_x" in c and "target_y" in c:
             tx = int(c["target_x"] * w)
             ty = int(c["target_y"] * h)
-            draw_pointer_line(draw, cx, cy, tx, ty)
+            # คำนวณขนาด pill แล้วหาจุดขอบที่เส้นออก
+            _bbox = font.getbbox(c["text"])
+            _tw = _bbox[2] - _bbox[0]
+            _th = _bbox[3] - _bbox[1]
+            _half_w = (_tw + int(_th * 0.6) * 2) / 2
+            _half_h = (_th + int(_th * 0.35) * 2) / 2
+            _dx, _dy = tx - cx, ty - cy
+            _dist = math.hypot(_dx, _dy)
+            if _dist > 0:
+                _ux, _uy = _dx / _dist, _dy / _dist
+                _t = min(_half_w / max(abs(_ux), 1e-9), _half_h / max(abs(_uy), 1e-9))
+                edge_x = int(cx + _ux * _t)
+                edge_y = int(cy + _uy * _t)
+            else:
+                edge_x, edge_y = cx, cy
+            draw_pointer_line(draw, edge_x, edge_y, tx, ty)
 
         draw_callout(draw, c["text"], cx, cy, font, anchor=anchor, style=style)
 

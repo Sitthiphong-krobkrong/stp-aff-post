@@ -23,7 +23,12 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
 2. ดึงข้อมูลสินค้า: ชื่อ, รูป, link, commission, ยอดขาย
    - ก่อนสร้างโฟลเดอร์ใน `output/research/02-candidates/` ต้องดาวน์โหลดไฟล์ภาพจาก listing เดียวกับ item ID ที่บันทึกไว้เข้า `original/` อย่างน้อย 1 ไฟล์ เปิดตรวจว่าเป็นสินค้าชนิดเดียวกัน และบันทึก path กับ URL ต้นทางใน `product.json`/research note; URL ภาพหรือผลค้นหาอย่างเดียวไม่พอ
    - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/01-scrapes/` หรือย้ายรายการที่ค้างไป `research/00-archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
-3. เลือกสินค้าที่เหมาะ → เขียน caption
+3. เลือกสินค้าที่เหมาะ → เขียน caption ตาม framework:
+   - **Hook:** pain ที่ specific + sensory — คนอ่านแล้วนึกออกทันที (ห้าม pain กว้างๆ)
+   - **Body:** product + feature ที่แก้ pain จาก hook โดยตรงเท่านั้น ห้าม list spec ที่ไม่เกี่ยว
+   - **Close:** 1 บรรทัด echo/resolve hook
+   - **CTA:** ลิงก์สั่งซื้อ
+   - ห้ามมี style label (`[Style A:]` ฯลฯ) ใน caption.txt หรือ post.json — save final clean text เท่านั้น
    - ค่าเริ่มต้นให้เน้นของใช้ในบ้าน/ของใช้ทั่วไป; ข้ามอาหาร เว้นแต่ STP ขอหมวดอาหารโดยตรง
    - ตรวจประวัติ `output/published/` และ DB ทั้ง item ID และชนิดสินค้า; ถ้าสินค้าชนิดเดียวกันหรือใกล้เคียงโพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล ไม่เสนอเป็นสินค้าขาด
    - ก่อนเลือกไปทำ package ต้องยืนยันว่า Affiliate offer กับ listing เป็น item ID เดียวกัน และตรวจชื่อ รายละเอียดที่ใช้เขียน caption ยอดขาย และค่าคอมช่องทางโซเชียลมีเดียจากต้นทาง; หากยังยืนยันไม่ได้ ให้คงไว้เป็น candidate พร้อมระบุสิ่งที่ขาด
@@ -45,7 +50,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
      1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น 3-6 คำ ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น
      2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
      3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
-   - font ที่ใช้: Mali-Italic (`assets/fonts/`); style: pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
+   - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill; pointer line: white arrowhead + soft shadow ออกจากขอบ pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
 6. บันทึกจำนวนภาพที่เลือก เหตุผล prompt เครื่องมือ รูปต้นทาง และไฟล์ผลลัพธ์ใน `image-generation.md`
    - ก่อนย้าย package เข้า `output/ready-to-post/` ต้องมีไฟล์ภาพอ้างอิงจริงจาก listing อยู่ใน `original/` อย่างน้อย 1 ไฟล์ และตรวจให้ตรงกับ item ID/listing เดียวกัน; URL หรือ `source.md` อย่างเดียวใช้แทนไฟล์ภาพไม่ได้
    - **ก่อนย้าย package เข้า `ready-to-post/` agent ต้องเปิด affiliate short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึง item ID ที่ถูกต้อง** แล้วบันทึกผลใน `product.json`; ห้ามปล่อยให้ STP ตรวจเอง

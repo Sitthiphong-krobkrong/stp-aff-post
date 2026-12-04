@@ -6,19 +6,22 @@
 folders renamed + path แก้ครบใน pipeline.py, scrape.py, image.py, run_scrape.py, CLAUDE.md, AGENTS.md
 
 ### ~~text overlay บนรูปโพสต์~~ ✓ เสร็จแล้ว (2026-12-04)
-- font แก้เป็น Mali-Italic (assets/fonts/) → ตรงสไตล์ แนวทาง.png แล้ว
+- font: Sriracha-Regular (assets/fonts/) → ตรงสไตล์ แนวทาง.png (เปลี่ยนจาก Mali-Italic 2026-12-04)
 - --package mode อ่าน callouts จาก post.json["image_callouts"] อัตโนมัติ
+- pointer line: white arrowhead triangle + soft shadow, ออกจากขอบ pill ชี้ไปที่ feature
 - rule เพิ่มครบใน AGENTS.md, CLAUDE.md, MEMORY.md
 
 ---
 
-## QA Pending — 5 ธ.ค.
+## ~~QA Pending — 5 ธ.ค.~~ ✓ พร้อมโพสต์แล้ว (2026-12-04)
 
-| รอบ | สินค้า | ค้างอะไร |
-|-----|--------|---------|
-| 07:00 | ZAMOTO LED Mirror | affiliate link destination check + variant/commission verify |
-| 12:00 | — | ยังไม่มี package |
-| 18:00 | TYESO Thermal Cup | affiliate link destination check + variant/commission verify |
+| รอบ | สินค้า | สถานะ |
+|-----|--------|-------|
+| 07:00 | ZAMOTO LED Mirror | ready-to-post ✓ |
+| 12:00 | Seagull Food Chopper | ready-to-post ✓ |
+| 18:00 | TYESO Thermal Cup | ready-to-post ✓ |
+
+ทุก package มี annotated/ (Sriracha font, pill callout + pointer) พร้อมให้ STP ตั้งเวลาใน Facebook
 
 ---
 

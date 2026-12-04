@@ -43,6 +43,11 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - ห้ามอ้าง claim ที่ไม่มีหลักฐาน (ดีที่สุด, อันดับ 1, ขายดีที่สุด ฯลฯ)
 - Hook จากคุณสมบัติจริงของสินค้า ไม่ใช่สำนวนสำเร็จรูป
 - ใส่ affiliate link ท้ายโพสต์
+- **โครงสร้าง pain-solution:** เปิดด้วย pain point → สินค้า + feature ที่แก้ pain นั้นโดยตรง → ปิด 1 บรรทัดที่ echo/resolve hook → link
+- **Hook ต้องเป็น pain ที่ specific และ sensory** — คนอ่านแล้วนึกออกทันที; ห้ามใช้ pain กว้างๆ เช่น "ทำกับข้าวยาก"; ตัวอย่าง pain ที่ดี: "สับกระเทียมเสร็จ ล้างมือกี่รอบก็ยังเหม็น"
+- **Body ใส่เฉพาะ feature ที่แก้ pain จาก hook** — ห้าม list spec ที่ไม่เกี่ยวข้อง
+- **Close echo hook** — 1 บรรทัด resolve สิ่งที่ตั้งไว้ใน hook; เช่น hook เรื่องกลิ่น → close "มือสะอาด กลิ่นไม่ติด"
+- **ห้ามมี style label ในไฟล์ที่บันทึก** — ห้ามเขียน `[Style A:]`, `[Style C:]` หรือ label draft อื่นๆ ลงใน `caption.txt` หรือ `post.json`; caption ที่ save ต้องเป็น final clean text เท่านั้น
 
 ## Product selection rules
 - Default to household and everyday utility products; skip food unless STP explicitly asks for food.
