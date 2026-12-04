@@ -27,7 +27,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **Hook:** pain ที่ specific + sensory — คนอ่านแล้วนึกออกทันที (ห้าม pain กว้างๆ)
    - **Body:** product + feature ที่แก้ pain จาก hook โดยตรงเท่านั้น ห้าม list spec ที่ไม่เกี่ยว
    - **Close:** 1 บรรทัด echo/resolve hook
-   - **CTA:** ลิงก์สั่งซื้อ
+   - **CTA:** `พิกัด: <link>`
    - ห้ามมี style label (`[Style A:]` ฯลฯ) ใน caption.txt หรือ post.json — save final clean text เท่านั้น
    - ค่าเริ่มต้นให้เน้นของใช้ในบ้าน/ของใช้ทั่วไป; ข้ามอาหาร เว้นแต่ STP ขอหมวดอาหารโดยตรง
    - ตรวจประวัติ `output/published/` และ DB ทั้ง item ID และชนิดสินค้า; ถ้าสินค้าชนิดเดียวกันหรือใกล้เคียงโพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล ไม่เสนอเป็นสินค้าขาด
