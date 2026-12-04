@@ -7,7 +7,13 @@
   2. **เช็คว่า image อยู่ใน context ไหม** — ให้ Codex รัน session ใหม่แบบ sequential 1 package ดู context meter ว่าพุ่งหลัง gen รูปแรกหรือสะสมไปเรื่อยๆ
   3. **เช็ค fix ที่รู้แน่** — ลบ `combined-preview-with-callouts.png` ออก (5→4 calls/package = -20% ทันที); Codex ยังสร้างอยู่ทั้งที่ rule บอกเลิกแล้ว — ต้องเน้นใน AGENTS.md
 
-- **Text overlay บนแต่ละรูปที่โพสต์** — แปะ feature callout ภาษาไทย casual สั้น 2–5 คำ + ลูกศรชี้จุด style เดียวกับ `output/แนวทาง.png` บนรูป UGC **ทั้ง 4 ใบ** (Facebook เห็น 4 รูปเต็มอยู่แล้วเมื่อเปิดดู); ทำด้วย Pillow post-process หลัง gen ภาพ ไม่เสีย token; callout มาจากคุณสมบัติที่ verify แล้ว Agent เขียนลง `image-prompts.md` ตอนเตรียม package STP ตรวจพร้อม caption; ราคาแปะไม่ได้ตาม rule — **ต้องสร้าง `scripts/overlay.py` + อัปเดต rule CLAUDE.md / AGENTS.md / MEMORY.md**
+- **Text overlay บนแต่ละรูปที่โพสต์** ✅ ตัดสินใจแล้ว รอ implement:
+  - Codex gen 4 UGC clean → Pillow overlay text callout ทั้ง 4 → โพสต์ Facebook 4 รูป (มี text)
+  - ไม่เพิ่ม image_gen call เลย (Pillow ฟรี)
+  - style: callout ภาษาไทย casual สั้น 2–5 คำ + ลูกศรชี้จุด เหมือน `output/แนวทาง.png`
+  - callout text: Agent เขียนจากคุณสมบัติที่ verify แล้ว บันทึกลง `image-prompts.md` ตอนเตรียม package
+  - ราคาแปะไม่ได้ตาม rule
+  - **งานที่ต้องทำ:** สร้าง/ปรับ `scripts/overlay.py` ให้รองรับ 4 callouts per image + อัปเดต rule CLAUDE.md / AGENTS.md / MEMORY.md + เพิ่ม callout fields ใน image-prompts.md template
 
 ---
 
