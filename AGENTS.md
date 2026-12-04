@@ -37,7 +37,8 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
    - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิง → copy ไฟล์ผลลัพธ์เข้า `output/`
    - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
-   - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น ไม่ต้องสร้าง `combined-preview-with-callouts.png`
+   - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
+   - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
 6. บันทึกจำนวนภาพที่เลือก เหตุผล prompt เครื่องมือ รูปต้นทาง และไฟล์ผลลัพธ์ใน `image-generation.md`
    - ก่อนย้าย package เข้า `output/ready-to-post/` ต้องมีไฟล์ภาพอ้างอิงจริงจาก listing อยู่ใน `original/` อย่างน้อย 1 ไฟล์ และตรวจให้ตรงกับ item ID/listing เดียวกัน; URL หรือ `source.md` อย่างเดียวใช้แทนไฟล์ภาพไม่ได้
    - **ก่อนย้าย package เข้า `ready-to-post/` agent ต้องเปิด affiliate short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึง item ID ที่ถูกต้อง** แล้วบันทึกผลใน `product.json`; ห้ามปล่อยให้ STP ตรวจเอง
