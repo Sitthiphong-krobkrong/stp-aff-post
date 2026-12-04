@@ -2,6 +2,11 @@
 
 ## Ideas to explore
 
+- **Token drain investigation** — ยังไม่รู้ว่า sequential package ช่วยได้แค่ไหน ต้องพิสูจน์ก่อน:
+  1. **เช็ค parallel** — ดู timestamp ใน `image-generation.md` แต่ละ package; ถ้าช่วงเวลาซ้อนกัน = parallel (เจอแล้ว: ZAMOTO 20:25–20:35 กับ MODOFO 20:27–20:35 รันพร้อมกัน)
+  2. **เช็คว่า image อยู่ใน context ไหม** — ให้ Codex รัน session ใหม่แบบ sequential 1 package ดู context meter ว่าพุ่งหลัง gen รูปแรกหรือสะสมไปเรื่อยๆ
+  3. **เช็ค fix ที่รู้แน่** — ลบ `combined-preview-with-callouts.png` ออก (5→4 calls/package = -20% ทันที); Codex ยังสร้างอยู่ทั้งที่ rule บอกเลิกแล้ว — ต้องเน้นใน AGENTS.md
+
 - **Text overlay บนแต่ละรูปที่โพสต์** — แปะ feature callout ภาษาไทย casual สั้น 2–5 คำ + ลูกศรชี้จุด style เดียวกับ `output/แนวทาง.png` บนรูป UGC **ทั้ง 4 ใบ** (Facebook เห็น 4 รูปเต็มอยู่แล้วเมื่อเปิดดู); ทำด้วย Pillow post-process หลัง gen ภาพ ไม่เสีย token; callout มาจากคุณสมบัติที่ verify แล้ว Agent เขียนลง `image-prompts.md` ตอนเตรียม package STP ตรวจพร้อม caption; ราคาแปะไม่ได้ตาม rule — **ต้องสร้าง `scripts/overlay.py` + อัปเดต rule CLAUDE.md / AGENTS.md / MEMORY.md**
 
 ---
