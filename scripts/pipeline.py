@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
-from scripts.select import commission_gate_pass, rank_products
+from scripts.product_select import commission_gate_pass, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 

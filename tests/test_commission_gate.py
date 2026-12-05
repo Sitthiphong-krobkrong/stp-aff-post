@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.scrape import Product
-from scripts.select import MIN_COMMISSION_THB, _parse_min_price, commission_gate_pass
+from scripts.product_select import MIN_COMMISSION_THB, _parse_min_price, commission_gate_pass
 
 
 def _product(price_range: str, commission_rate: float | None) -> Product:
