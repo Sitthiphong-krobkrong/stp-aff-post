@@ -65,6 +65,23 @@ Image generation (Codex/ChatGPT)        Prompt builder (gen_images.py)
 [STP ตั้งเวลาโพสต์สามรอบ → STP ตรวจ scheduled posts ใน Facebook → Agent บันทึกผล]
 ```
 
+## Package Schema
+
+ทุก package ที่สร้างใหม่ต้องมี `post.json` ที่มี fields เหล่านี้:
+
+| Field | ค่า | หมายเหตุ |
+|-------|-----|----------|
+| `package_type` | `"production_qa_pending"` | สำหรับ package สินค้าจริงระหว่าง QA |
+| `publish_allowed` | `false` | บังคับทุก package; STP เผยแพร่ผ่าน Facebook |
+| `caption` | ข้อความเดียวกับ `caption.txt` | เขียนพร้อมกันจากแหล่งเดียว |
+| `product_name` | ต้องตรงกับ `product.json` | copy ตรงๆ ไม่ตัดหรือเพิ่ม |
+| `image_paths` | `["annotated/01-hero.png", ...]` | canonical names เสมอ |
+| `image_callouts` | keys: `01-hero.png`, ... | ตรงกับ image_paths |
+
+**Canonical image names:** `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png`
+
+Structural QA (`pipeline.py qa --check-only`) บังคับ canonical names, caption rules, metadata consistency และ `publish_allowed=false` ก่อนผ่าน visual QA; ใช้ `--output` สำหรับ assembly ได้เฉพาะ `offline_test_only` packages เท่านั้น
+
 ## เป้าหมายรายวัน
 
 - เตรียม 3 สินค้าเป็น 3 post packages ต่อวัน สำหรับรอบ 07:00, 12:00 และ 18:00 (เวลาไทย)

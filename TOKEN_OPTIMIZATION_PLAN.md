@@ -8,8 +8,9 @@
 | Task | Status |
 |------|--------|
 | T09 implementation and merge | **Completed** — merged to `main` (d0753a8) |
-| T09 production pilot | **Pending** — not yet executed on a live product package |
-| T09 production integration | **Not validated** — pending first real-product run after pilot |
+| T09 production pilot | **Completed** — BLOCKED; integration gaps found (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`) |
+| T09-G production alignment | **Implemented — pending review** (branch `refactor/t09-production-alignment`) |
+| T09 production integration | **Not validated** — pending T09-G merge and first real-product run |
 | T01-B online baseline | **Blocked** — requires background Affiliate browser session |
 | T02–T08 optimizations | **Pending** — not started |
 
@@ -84,6 +85,27 @@ Status: **Completed** (see `reports/T09_E_BENCHMARK_REPORT.md`)
 - [x] 40 regression tests pass.
 
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
+
+#### T09-P — Production Pilot
+Status: **Completed — BLOCKED** (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`)
+- [x] Pilot A (T01-A fixture): structural PASS (0.128 s, 0 tokens) + visual PASS. T09 workflow validated on offline fixture.
+- [x] Pilot B (civago-cup real package): 10 structural errors from 5 root causes — non-canonical image names, missing safety fields (`package_type`, `publish_allowed`), `caption` not in `post.json`, missing hashtags in `post.json`, `product_name` mismatch.
+- [x] Root cause: pre-T09 packages created before naming and schema requirements were defined. T09 structural QA correctly detected all gaps.
+- [x] Integration gap documented; addressed in T09-G.
+
+#### T09-G — Production Workflow Alignment
+Status: **Implemented — pending review** (branch `refactor/t09-production-alignment`)
+Goal: align package schema and image naming so structural QA passes on new real-product packages.
+- [x] Canonical image names (`01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png`) enforced by `IMAGE_NAMES` tuple; `IMAGE_SET_INVALID` on mismatch.
+- [x] `production_qa_pending` added as valid `package_type` in `VALID_PACKAGE_TYPES`; `UNSAFE_SOURCE` gate requires either `offline_test_only` or `production_qa_pending` with `publish_allowed=false`.
+- [x] Assembly (`--output`) blocked for `production_qa_pending`; returns `PRODUCTION_ASSEMBLY_NOT_ALLOWED`; check-only remains available.
+- [x] 7 new tests added (ProductionQAPendingTests ×5, QAAssembleTests ×2); 47/47 pass.
+- [x] AGENTS.md, CLAUDE.md: canonical names and package schema fields documented for all new packages.
+- [x] WORKFLOW.md: Package Lifecycle section and Feature Status updated.
+- [x] README.md: Package Schema section added.
+- [x] `reports/T09_G_PRODUCTION_ALIGNMENT_REPORT.md` created.
+
+Acceptance: new packages using `production_qa_pending` + canonical names pass structural QA check-only; negative cases (unknown type, missing fields, non-canonical names) fail correctly; existing `offline_test_only` test fixture unaffected; no production data modified; no image generation.
 
 ## Checklist
 

@@ -48,6 +48,35 @@ sequenceDiagram
 6. HM ทำทั้ง **การตั้งเวลาโพสต์** และ **การตรวจ scheduled post ใน Facebook** ก่อนเผยแพร่
 7. หลังโพสต์ HM แจ้งผลให้ AG; AG บันทึกข้อมูลใน DB และย้ายแพ็กเกจไป `output/published/`
 
+## Package Lifecycle
+
+```
+research/02-candidates/     ← กำลังตรวจ/เลือก (ยังไม่มี package)
+         03-qa-pending/     ← package มีรอบแล้ว รอ QA ภาพ/variant
+                 ↓ ผ่าน structural QA + visual QA + all gates
+ready-to-post/              ← package ผ่าน QA ครบ รอ STP ตั้งเวลา
+                 ↓ STP ตั้งเวลาผ่าน Facebook
+published/                  ← โพสต์แล้ว บันทึก DB + log
+                 ↓ ไม่ผ่าน / ใช้ไม่ได้
+research/00-archive/        ← จบแล้ว พร้อมเหตุผล
+```
+
+**Package types (post.json `package_type`):**
+
+| ค่า | ใช้ตอนไหน | check-only | assembly |
+|-----|-----------|-----------|----------|
+| `production_qa_pending` | package สินค้าจริงใน 03-qa-pending/ | ✅ | ❌ |
+| `offline_test_only` | test fixture ใน image-tests/ | ✅ | ✅ |
+
+**Required fields ใน post.json สำหรับทุก package ใหม่:**
+- `package_type`: `"production_qa_pending"` (สินค้าจริง) หรือ `"offline_test_only"` (test)
+- `publish_allowed`: `false` — บังคับทุก package; STP เปิดการเผยแพร่ผ่าน Facebook เท่านั้น
+- `caption`: ข้อความเดียวกับ `caption.txt` — เขียนพร้อมกันจากแหล่งเดียว
+- `product_name`: ต้องตรงกับ `product.json` ทุกตัวอักษร
+
+**Canonical image names (บังคับสำหรับทุก package ใหม่):**
+`01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png`
+
 ## โครงสร้าง research folders
 
 ```
@@ -121,6 +150,8 @@ flowchart TD
 | dHash near-duplicate detection | **Implemented** |
 | `pipeline.py qa` subcommand | **Implemented** |
 | Deterministic package assembly | **Implemented** |
+| `production_qa_pending` package type | **Implemented (T09-G)** |
+| Canonical image name enforcement | **Implemented (T09-G)** |
 | AI visual + semantic QA | Existing (not changed) |
 | Live offer verification | Existing gate (T01-B pending) |
 | T02–T08 optimizations | Proposed — not started |

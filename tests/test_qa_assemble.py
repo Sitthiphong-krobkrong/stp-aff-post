@@ -147,6 +147,94 @@ class QAAssembleTests(unittest.TestCase):
         self.assertIn("OUTPUT_NOT_ISOLATED", {error["code"] for error in result["failed_checks"]})
         self.assertFalse((self.root / "ready-to-post/package").exists())
 
+    def test_product_name_mismatch_fails(self):
+        """product_name ใน product.json ≠ post.json ต้อง fail PRODUCT_NAME_MISMATCH"""
+        path = self.source / "product.json"
+        product = json.loads(path.read_text())
+        product["product_name"] = product["product_name"] + " Extra"
+        path.write_text(json.dumps(product))
+        self.assertIn("PRODUCT_NAME_MISMATCH", self._codes())
+
+    def test_noncanonical_image_names_fail(self):
+        """ชื่อภาพที่ไม่ใช่ canonical names ต้อง fail IMAGE_SET_INVALID"""
+        (self.source / "generated/02-close-up.png").rename(self.source / "generated/02-use.png")
+        codes = self._codes()
+        self.assertIn("IMAGE_SET_INVALID", codes)
+
+
+class ProductionQAPendingTests(unittest.TestCase):
+    """ตรวจ production_qa_pending package type — check-only allowed, assembly rejected"""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.source = self.root / "source"
+        (self.source / "generated").mkdir(parents=True)
+        (self.source / "original").mkdir()
+        for name in ("product.json", "caption.txt"):
+            (self.source / name).write_bytes((SNAPSHOT / name).read_bytes())
+        post = json.loads((SNAPSHOT / "post.json").read_bytes())
+        post["package_type"] = qa_assemble.PRODUCTION_QA_PENDING
+        (self.source / "post.json").write_text(json.dumps(post))
+        for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+            Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(self.source / "generated" / name)
+        for name in ("listing-reference.webp", "ref-512.webp"):
+            Image.new("RGB", (32, 32), (100, 50, 30)).save(self.source / "original" / name)
+        self.output_root = self.root / "image-tests"
+        self.output = self.output_root / "package"
+        patcher = patch.object(qa_assemble, "OFFLINE_TEST_ROOT", self.output_root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_production_qa_pending_check_only_passes(self):
+        """production_qa_pending package ต้องผ่าน check-only"""
+        result, code = qa_assemble.run(self.source, None, check_only=True, require_live=False)
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["failed_checks"], [])
+
+    def test_production_qa_pending_assembly_rejected(self):
+        """production_qa_pending package ต้อง fail เมื่อพยายาม assembly (--output)"""
+        result, code = qa_assemble.run(self.source, self.output, check_only=False, require_live=False)
+        self.assertEqual(code, 1)
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("PRODUCTION_ASSEMBLY_NOT_ALLOWED", codes)
+        self.assertFalse(self.output.exists())
+
+    def test_production_qa_pending_requires_publish_allowed_false(self):
+        """production_qa_pending + publish_allowed=true ต้อง fail UNSAFE_SOURCE"""
+        path = self.source / "post.json"
+        post = json.loads(path.read_text())
+        post["publish_allowed"] = True
+        path.write_text(json.dumps(post))
+        result, code = qa_assemble.run(self.source, None, check_only=True, require_live=False)
+        self.assertEqual(code, 1)
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("UNSAFE_SOURCE", codes)
+
+    def test_missing_package_type_fails_unsafe_source(self):
+        """ไม่มี package_type ใน post.json ต้อง fail UNSAFE_SOURCE"""
+        path = self.source / "post.json"
+        post = json.loads(path.read_text())
+        del post["package_type"]
+        path.write_text(json.dumps(post))
+        result, code = qa_assemble.run(self.source, None, check_only=True, require_live=False)
+        self.assertEqual(code, 1)
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("UNSAFE_SOURCE", codes)
+
+    def test_unknown_package_type_fails_unsafe_source(self):
+        """package_type ที่ไม่รู้จัก (เช่น ready_to_post) ต้อง fail UNSAFE_SOURCE"""
+        path = self.source / "post.json"
+        post = json.loads(path.read_text())
+        post["package_type"] = "ready_to_post"
+        path.write_text(json.dumps(post))
+        result, code = qa_assemble.run(self.source, None, check_only=True, require_live=False)
+        self.assertEqual(code, 1)
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("UNSAFE_SOURCE", codes)
+
 
 class DHashTests(unittest.TestCase):
     """Unit tests for dHash and near-duplicate detection."""

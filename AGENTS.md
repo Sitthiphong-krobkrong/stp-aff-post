@@ -40,6 +40,11 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ถ้าราคาเป็นช่วงหรือขึ้นกับตัวเลือกสินค้า ให้คำนวณเป็นช่วงเฉพาะเมื่อราคากับอัตราค่าคอมตรงกันทุกตัวเลือกที่ใช้; ถ้ายืนยันไม่ได้ให้ระบุว่าไม่ทราบ ห้ามใช้ราคาเดียวแทนทุกตัวเลือกหรืออ้างว่าค่าคอมที่คำนวณได้เป็นรายได้จริง
    - ก่อนย้ายไป `ready-to-post` ต้องสร้างและตรวจ Affiliate link พร้อม Sub ID ของ item ID ที่เลือก รวมถึงเก็บภาพ listing จริงไว้ใน `original/` และตรวจภาพที่สร้างใหม่กับภาพอ้างอิง
 4. สร้างรูป UGC style (ถ่ายมือถือ casual, ไม่ดู AI) อัลบั้ม 4 รูปต่อโพสต์เสมอ โดยรูปที่ 1 เป็น Hero ที่เห็นสินค้าชัดและตรงกับภาพอ้างอิง
+   - **ชื่อไฟล์ canonical (บังคับสำหรับทุก package ใหม่):** `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` — ใช้ชื่อนี้ใน `generated/`, `annotated/`, `image_paths` และ `image_callouts` เสมอ
+   - **Package schema ที่ต้องมีตั้งแต่สร้าง post.json:**
+     - `package_type`: `"production_qa_pending"` สำหรับ package สินค้าจริง
+     - `publish_allowed`: `false` (ระบุ false เสมอ; STP ควบคุมการเผยแพร่ผ่าน Facebook)
+     - `caption`: ข้อความเดียวกับ `caption.txt` — เขียนพร้อมกันจากแหล่งเดียว
    - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
    - **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
    - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
