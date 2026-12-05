@@ -3,6 +3,24 @@
 ## Goal
 ลด text token ต่อโพสต์ที่ผ่าน QA โดยไม่ลดคุณภาพภาพและเนื้อหา ลดงานซ้ำและการเรียก AI ที่ไม่จำเป็น โดยคง Hero + 3 parallel images และไม่แก้ main โดยตรง
 
+## Next execution priority (2026-12-05)
+
+T01-A reviewed: QA/package assembly accounts for 76.2% of cumulative input and 17/23 model usage records; 99.2% of total input was cached. This is not a quota or cost attribution. T01-B remains blocked by browser access. Owner approved prioritizing T09 below before T02–T08. Preserve existing task IDs.
+
+### T09 — Deterministic QA and package assembly
+Status: **Ready for implementation**
+Goal: move rule-based checks and package assembly from agent loops to existing Python tooling, preserving visual QA and production gates.
+- [ ] Inspect existing QA, overlay and assembly scripts; reuse rather than duplicate.
+- [ ] Add a deterministic offline validation/assembly command with compact machine-readable results (pass/fail, error codes, failed checks, paths); nonzero exit on failure.
+- [ ] Validate exactly four distinct decodable square images, expected upload order (Hero, Close-up, Wide Angle, Context), required metadata/references, caption rules (three hashtags and CTA last), and file/path consistency using existing repository rules.
+- [ ] Automate existing callout rendering and preview/package assembly where deterministic; keep semantic callout placement and visual product fidelity, composition and readability under human/AI review.
+- [ ] Fail closed for missing inputs, invalid files or unverified live offer/commission/link; offline test output must stay isolated with publish_allowed=false. Do not weaken existing production gates.
+- [ ] Test with the existing T01-A Kades images and metadata; include negative tests (missing/duplicate/corrupt image, wrong order, invalid caption, unverified offer). Do not regenerate images or access Shopee.
+- [ ] Verify reruns are safe and do not overwrite production packages; preserve existing CLI compatibility and Hero + 3 parallel workflow.
+- [ ] Report test results, command examples, changed files, limitations and measured local execution time in reports/T09_QA_ASSEMBLY_REPORT.md; commit and push this branch, then stop for review.
+
+Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
+
 ## Checklist
 
 ### T01 — Baseline
