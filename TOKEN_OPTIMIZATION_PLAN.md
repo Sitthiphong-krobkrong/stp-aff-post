@@ -40,6 +40,16 @@ Status: **Implemented — pending review** (see `reports/T09_C_VALIDATION_REPORT
 - [x] Reconciled test count: 6 pipeline gates + 34 qa_assemble = 40 total (T09-B report cited 28, which omitted new T09-C tests).
 - [x] Token benchmark template prepared in `reports/T09_TOKEN_BENCHMARK_PLAN.md`; benchmark not yet executed.
 
+#### T09-D — Claude Code Token Benchmark
+Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
+- [x] Executed optimized T09 benchmark on T01-A package; 3-run stable timing: check-only 0.101 s, full assembly 0.934 s.
+- [x] Confirmed 0 AI tokens, 0 AI calls, 0 near-duplicate warnings for T09 path.
+- [x] Assembled package verified: 4 annotated frames, `publish_allowed=false`, correct upload order.
+- [x] T01-A Codex reference (QA+assembly): 2,376,059 input / 4,565 output / 17 model calls / 109.541 s.
+- [x] Token reduction: 100% (all metrics). Execution time: −99.1% (109.541 s → 0.934 s).
+- [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero is model-independent.
+- [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
+
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
 
 ## Checklist

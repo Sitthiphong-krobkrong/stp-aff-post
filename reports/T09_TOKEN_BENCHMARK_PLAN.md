@@ -1,6 +1,6 @@
 # T09 Token Benchmark Plan
 
-**Status:** Template ready — benchmark not yet executed.
+**Status:** Benchmark executed — see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
 
 ## Purpose
 
@@ -79,20 +79,23 @@ Measure:
 - Wall-clock time from `time` command
 - Confirm: `near_duplicate_warnings == []`, `failed_checks == []`, `ok == true`
 
-## Comparison template
+## Comparison — measured results (T09-D)
 
-Fill after executing both runs against T01-A:
+Source: `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`
 
-| Metric | Baseline (T01-A) | Optimized (T09) | Delta |
-|--------|-----------------|-----------------|-------|
-| Total input tokens (QA+assembly) | — | — | — |
-| Cached input tokens | — | — | — |
-| Uncached input tokens | — | — | — |
-| Output tokens | — | — | — |
-| Model usage records | — | — | — |
-| Execution time (s) | — | — | — |
-| QA result | — | — | — |
-| Package complete | — | — | — |
+| Metric | Baseline (T01-A Codex) | Optimized (T09) | Delta |
+|--------|----------------------|-----------------|-------|
+| Total input tokens (QA+assembly) | 2,376,059 | **0** | −100% |
+| Cached input tokens | 2,358,144 | **0** | −100% |
+| Uncached input tokens | 17,915 | **0** | −100% |
+| Output tokens | 4,565 | **0** | −100% |
+| Model usage records | 17 | **0** | −100% |
+| Execution time — full assembly | 109.541 s | 0.934 s | −99.1% |
+| QA result | Pass | Pass | — |
+| Package complete | Yes | Yes | — |
+
+Scope: QA and assembly phase only; image generation excluded from both sides.
+Baseline model: Codex. Optimized path: no AI model. Token counts not directly comparable across models; reduction to zero is model-independent.
 
 ## Comparability requirements
 
