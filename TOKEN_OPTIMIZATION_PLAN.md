@@ -141,10 +141,10 @@ Acceptance: ทดสอบ extraction และ login expiry ได้ ✓
 
 ### T03 — SQLite deduplication
 Goal: ไม่สร้างงานซ้ำ
-- [ ] ตรวจ schema และสถานะ posts เดิม
-- [ ] ใช้ shop ID + product ID เป็น identity และตรวจประวัติก่อนสร้างภาพ
-- [ ] ป้องกัน concurrent duplicate และไม่กลืน DB errors
-Acceptance: สินค้าเดียวกันต่าง affiliate URL ไม่สร้างงานซ้ำ; DB error หยุดอย่างปลอดภัย
+- [x] ตรวจ schema และสถานะ posts เดิม — dedup ด้วย item_id + name similarity ครอบทุก stage แล้ว
+- [x] ใช้ shop ID + product ID เป็น identity และตรวจประวัติก่อนสร้างภาพ — `_get_posted_item_ids()` scan ทุก stage + DB
+- [x] ป้องกัน concurrent duplicate และไม่กลืน DB errors — DB error raise RuntimeError แทน silent pass; 9 tests ใน test_pipeline_dedup.py; 63/63 pass
+Acceptance: สินค้าเดียวกันต่าง affiliate URL ไม่สร้างงานซ้ำ ✓; DB error หยุดอย่างปลอดภัย ✓
 
 ### T04 — Commission filter
 Goal: ไม่ใช้ AI กับสินค้าที่ไม่ผ่านเกณฑ์

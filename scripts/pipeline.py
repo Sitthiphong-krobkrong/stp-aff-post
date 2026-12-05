@@ -68,8 +68,8 @@ def _get_posted_item_ids() -> set[str]:
         repo = SQLiteProductRepository()
         ids |= repo.get_posted_item_ids()
         repo.close()
-    except Exception:
-        pass
+    except Exception as e:
+        raise RuntimeError(f"DB error reading posted item IDs — cannot safely dedup: {e}") from e
     return ids
 
 
