@@ -1,15 +1,27 @@
 """
 verify_link — ตรวจ affiliate link ด้วย CLI (ไม่ต้องเปิด browser)
 ใช้ urllib follow redirect แล้ว match item_id จาก final URL
+แยก error ประเภท: invalid (404/bad URL), transient (timeout/network),
+login_challenge (redirect ไป Shopee login/passport)
 """
 
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
+
+
+class ErrorKind(str, Enum):
+    NONE = "none"               # ไม่มี error (ผ่าน)
+    INVALID = "invalid"         # link ไม่ valid: 404, bad URL, item_id ไม่ตรง
+    TRANSIENT = "transient"     # network/timeout — อาจลองใหม่ได้
+    LOGIN_CHALLENGE = "login_challenge"  # redirect ไป Shopee login/passport
 
 
 @dataclass
@@ -20,6 +32,7 @@ class LinkCheckResult:
     matched: bool
     found_item_id: str
     error: str
+    error_kind: ErrorKind = field(default=ErrorKind.NONE)
 
     def to_dict(self) -> dict:
         return {
@@ -29,7 +42,13 @@ class LinkCheckResult:
             "matched": self.matched,
             "found_item_id": self.found_item_id,
             "error": self.error,
+            "error_kind": self.error_kind.value,
         }
+
+
+def _is_login_challenge(url: str) -> bool:
+    """ตรวจว่า final URL เป็นหน้า login/passport (session หมดอายุหรือ blocked)"""
+    return bool(re.search(r"[/.]shopee\.co\.th/(login|passport)", url, re.I))
 
 
 # pattern ที่ Shopee ใช้ใน URL สินค้า
@@ -51,8 +70,15 @@ def extract_item_id_from_url(url: str) -> str:
     return ""
 
 
-def check_link(affiliate_link: str, expected_item_id: str, timeout: int = 15) -> LinkCheckResult:
-    """Follow redirect ของ affiliate link แล้ว match item_id"""
+def check_link(
+    affiliate_link: str,
+    expected_item_id: str,
+    timeout: int = 15,
+    retries: int = 2,
+) -> LinkCheckResult:
+    """Follow redirect ของ affiliate link แล้ว match item_id
+    - retries: จำนวนครั้งลองซ้ำสำหรับ transient errors (default 2 ครั้ง, รวมครั้งแรก = 3 total)
+    """
     if not affiliate_link:
         return LinkCheckResult(
             affiliate_link=affiliate_link,
@@ -61,27 +87,69 @@ def check_link(affiliate_link: str, expected_item_id: str, timeout: int = 15) ->
             matched=False,
             found_item_id="",
             error="empty link",
+            error_kind=ErrorKind.INVALID,
         )
 
-    try:
-        req = urllib.request.Request(
-            affiliate_link,
-            headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"},
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            final_url = resp.url
-    except Exception as e:
+    last_error = ""
+    last_kind = ErrorKind.NONE
+
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(
+                affiliate_link,
+                headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                final_url = resp.url
+                break  # สำเร็จ
+        except urllib.error.HTTPError as e:
+            # HTTP 4xx/5xx — invalid หรือ server error
+            last_error = str(e)
+            last_kind = ErrorKind.INVALID if e.code < 500 else ErrorKind.TRANSIENT
+            if last_kind == ErrorKind.INVALID:
+                return LinkCheckResult(
+                    affiliate_link=affiliate_link,
+                    expected_item_id=expected_item_id,
+                    final_url="",
+                    matched=False,
+                    found_item_id="",
+                    error=last_error,
+                    error_kind=last_kind,
+                )
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_error = str(e)
+            last_kind = ErrorKind.TRANSIENT
+        except Exception as e:
+            last_error = str(e)
+            last_kind = ErrorKind.TRANSIENT
+
+        if attempt < retries:
+            time.sleep(1)
+    else:
         return LinkCheckResult(
             affiliate_link=affiliate_link,
             expected_item_id=expected_item_id,
             final_url="",
             matched=False,
             found_item_id="",
-            error=str(e),
+            error=last_error,
+            error_kind=last_kind,
+        )
+
+    if _is_login_challenge(final_url):
+        return LinkCheckResult(
+            affiliate_link=affiliate_link,
+            expected_item_id=expected_item_id,
+            final_url=final_url,
+            matched=False,
+            found_item_id="",
+            error="redirect to login/passport",
+            error_kind=ErrorKind.LOGIN_CHALLENGE,
         )
 
     found_id = extract_item_id_from_url(final_url)
     matched = bool(found_id and found_id == str(expected_item_id))
+    error_kind = ErrorKind.NONE if matched else ErrorKind.INVALID
 
     return LinkCheckResult(
         affiliate_link=affiliate_link,
@@ -89,7 +157,8 @@ def check_link(affiliate_link: str, expected_item_id: str, timeout: int = 15) ->
         final_url=final_url,
         matched=matched,
         found_item_id=found_id,
-        error="",
+        error="" if matched else f"item_id mismatch: found {found_id!r} expected {expected_item_id!r}",
+        error_kind=error_kind,
     )
 
 

@@ -154,9 +154,10 @@ Acceptance: 20 บาทหรือต่ำกว่าไม่ผ่าน �
 
 ### T05 — Affiliate link QA
 Goal: ลดการสร้างภาพให้ลิงก์เสีย
-- [ ] ตรวจ redirect และ product identity ก่อน generation
-- [ ] แยก invalid link จาก transient error และ login challenge
-Acceptance: ลิงก์เสียไม่เข้าสู่ image generation; transient error มี bounded retry
+- [x] ตรวจ redirect และ product identity ก่อน generation — `check_link()` ใน verify_link.py follow redirect + match item_id; ใช้ใน prepare() ก่อน handoff
+- [x] แยก invalid link จาก transient error และ login challenge — เพิ่ม `ErrorKind` enum (NONE/INVALID/TRANSIENT/LOGIN_CHALLENGE); HTTP 404→INVALID (no retry); timeout/URLError→TRANSIENT (bounded retry); redirect to login→LOGIN_CHALLENGE
+- [x] 13 tests ใน test_verify_link.py (error classification, retry logic, login challenge detection); 90/90 pass
+Acceptance: ลิงก์เสียไม่เข้าสู่ image generation ✓; transient error มี bounded retry ✓ (default 2 retries)
 
 ### T06 — Agent context
 Goal: ลด prompt/context ซ้ำ
