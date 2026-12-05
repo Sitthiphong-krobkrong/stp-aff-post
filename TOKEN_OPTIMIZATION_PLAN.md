@@ -7,13 +7,25 @@
 
 ### T01 — Baseline
 Goal: วัดต้นทุนเดิมก่อนปรับ
-Status: **Partially Completed** — ใช้ historical package และ Codex session log; token ต่อสินค้าและ live end-to-end run ยัง Pending (ดู `reports/T01_BASELINE_REPORT.md`)
+Status: **Partially Completed** — T01-A Offline Baseline เสร็จ; T01-B Online Baseline ยัง Pending เพราะ Affiliate browser session (ดู `reports/T01_BASELINE_REPORT.md`)
 - [ ] บันทึก input/output tokens, calls, retries, latency และจำนวนโพสต์ผ่าน QA
 - [x] บันทึก input/cached input/output tokens และ model usage records ระดับ Codex session จาก log จริง
 - [x] บันทึก image calls, retry ที่สังเกตได้, เวลาของ image phase และผล QA ของ historical package 1 สินค้า
 - [ ] วัด text tokens, AI calls, retries, execution time และ QA pass rate ต่อสินค้าใน workflow ที่รันครบจริง
 - [x] แยก image generation usage จาก text usage; ไม่ประมาณเป็นค่าจริงเมื่อไม่มี telemetry
 Acceptance: มี baseline และวิธีวัดซ้ำได้
+
+#### T01-A — Offline Baseline
+- [x] เลือกสินค้าเดิม 1 รายการที่มี product JSON และ reference image จริง
+- [x] จับ Codex token counter ก่อนและหลัง caption/prompt, Hero, 3 parallel images และ QA/test package
+- [x] สร้าง caption, Hero และภาพอีก 3 ใบ; ตรวจภาพและประกอบ test package แยกจาก production
+- [x] บันทึก input, cached input, output, model usage records, image calls, retry ที่สังเกตได้และเวลา โดยไม่สมมติ image token
+- [x] สรุป hotspot พร้อมขอบเขตของข้อมูลที่วัดได้ในรายงาน
+
+#### T01-B — Online Baseline
+- [ ] ตรวจ Affiliate session แบบ background และ offer/commission/link สด
+- [ ] วัด Product Discovery, Selection/Deduplication และ Offer Verification ต่อสินค้าใน live workflow
+- [ ] เปรียบเทียบกับ offline baseline โดยคง QA และ Hero + 3 parallel images
 
 ### T02 — Product extraction
 Goal: ลด browser context ที่ส่งให้ AI

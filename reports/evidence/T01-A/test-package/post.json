@@ -1,0 +1,22 @@
+{
+  "package_type": "offline_test_only",
+  "status": "visual_qa_pass_live_offer_pending",
+  "item_id": "41208544581",
+  "product_name": "Kades เคตเทิลเบลล์แบบนุ่ม PVC หลายขนาด",
+  "source_product_json": "output/ready-to-post/2026-12-06_0700-kades-soft-kettlebell/product.json",
+  "caption": "อยากยกเวทที่บ้าน แต่พอหยิบตุ้มเหล็กทีไรก็กลัวกระแทกพื้นไม้\n\nKades เคตเทิลเบลล์แบบนุ่ม วัสดุ PVC มีหูจับโค้งกว้าง จัดมุมออกกำลังกายไว้ใกล้ตัวได้\n\nเริ่มขยับตัวที่บ้านได้ในมุมที่คุ้นเคย\n\n#เคตเทิลเบลล์ #ออกกำลังกายที่บ้าน #อุปกรณ์ออกกำลังกาย\nพิกัด: https://s.shopee.co.th/7VIS8vdeg6",
+  "image_paths": [
+    "annotated/01-hero.png",
+    "annotated/02-close-up.png",
+    "annotated/03-wide-angle.png",
+    "annotated/04-context.png"
+  ],
+  "image_callouts": {
+    "01-hero.png": [{"text": "หูจับ โค้งกว้าง สีชมพูอ่อน", "x": 0.69, "y": 0.16, "target_x": 0.58, "target_y": 0.20}],
+    "02-close-up.png": [{"text": "รอยต่อ รอบตัว เห็นชัด เลย", "x": 0.66, "y": 0.85, "target_x": 0.48, "target_y": 0.64}],
+    "03-wide-angle.png": [{"text": "วางข้าง เสื่อโยคะ ในมุมบ้าน", "x": 0.68, "y": 0.17, "target_x": 0.85, "target_y": 0.54}],
+    "04-context.png": [{"text": "ยกด้วย หูจับ โค้งกว้าง", "x": 0.67, "y": 0.83, "target_x": 0.52, "target_y": 0.29}]
+  },
+  "qa_pending_checks": ["live_offer", "live_social_commission", "live_affiliate_link_destination"],
+  "publish_allowed": false
+}
