@@ -89,7 +89,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
   - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)
 - ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น และเลิกใช้แล้ว
 - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4 ด้วย `scripts/overlay.py --package <dir>`:
-  - เขียน `image_callouts` ลง `post.json` ก่อนรัน overlay — format: `{"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น 3-6 คำ ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น
+  - เขียน `image_callouts` ลง `post.json` ก่อนรัน overlay — format: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3, "target_x": 0.5, "target_y": 0.5}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space** ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น; ต้องมีทั้ง `x`, `y` (ตำแหน่ง pill) และ `target_x`, `target_y` (จุดที่ชี้ไป) ค่าต้องอยู่ใน [0, 1]
   - overlay.py อ่าน `image_callouts` จาก `post.json` อัตโนมัติ → ผลลัพธ์ใน `annotated/`
   - font: Mali-Italic (assets/fonts/); style: pill (พื้นขาวกึ่งโปร่งใส มุมมน); อ้างอิงสไตล์จาก `output/แนวทาง.png`
   - หลัง overlay เสร็จ ให้อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` — รูปเหล่านี้คือสิ่งที่ STP upload ขึ้น Facebook

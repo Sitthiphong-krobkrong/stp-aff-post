@@ -53,7 +53,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
    - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4:
-     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น 3-6 คำ ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น
+     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3, "target_x": 0.5, "target_y": 0.5}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space**; ต้องมีทั้ง `x`, `y` (ตำแหน่ง pill) และ `target_x`, `target_y` (จุดที่ชี้ไป) ค่าต้องอยู่ใน [0, 1]
      2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
      3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
    - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill; pointer line: white arrowhead + soft shadow ออกจากขอบ pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
