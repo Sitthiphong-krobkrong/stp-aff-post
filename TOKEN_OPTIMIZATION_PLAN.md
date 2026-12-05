@@ -7,8 +7,12 @@
 
 ### T01 — Baseline
 Goal: วัดต้นทุนเดิมก่อนปรับ
+Status: **Partially Completed** — ใช้ historical package และ Codex session log; token ต่อสินค้าและ live end-to-end run ยัง Pending (ดู `reports/T01_BASELINE_REPORT.md`)
 - [ ] บันทึก input/output tokens, calls, retries, latency และจำนวนโพสต์ผ่าน QA
-- [ ] แยก image generation usage จาก text usage; ไม่ประมาณเป็นค่าจริงเมื่อไม่มี telemetry
+- [x] บันทึก input/cached input/output tokens และ model usage records ระดับ Codex session จาก log จริง
+- [x] บันทึก image calls, retry ที่สังเกตได้, เวลาของ image phase และผล QA ของ historical package 1 สินค้า
+- [ ] วัด text tokens, AI calls, retries, execution time และ QA pass rate ต่อสินค้าใน workflow ที่รันครบจริง
+- [x] แยก image generation usage จาก text usage; ไม่ประมาณเป็นค่าจริงเมื่อไม่มี telemetry
 Acceptance: มี baseline และวิธีวัดซ้ำได้
 
 ### T02 — Product extraction
