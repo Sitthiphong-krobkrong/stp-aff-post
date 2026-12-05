@@ -50,6 +50,16 @@ Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
 - [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero is model-independent.
 - [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
 
+#### T09-F — Final Technical Review and Merge Readiness
+Status: **Completed** (see `reports/T09_F_FINAL_REVIEW_REPORT.md`)
+- [x] Code review: 25 files, +2,310/-1 lines; no new defects found; 3 prior T09-C defects closed.
+- [x] Regression tests: 40/40 passed (6 pipeline gates + 34 qa_assemble).
+- [x] Backward compatibility: `prepare`/`assemble`/`status` confirmed unaffected; lazy import verified.
+- [x] Production safety: all 5 gates verified by code inspection (`publish_allowed=false`, `OUTPUT_NOT_ISOLATED`, `PROTECTED_SOURCE`, `PROTECTED_OUTPUT`, `OUTPUT_EXISTS`).
+- [x] AGENTS.md: added step 5 (structural QA — `pipeline.py qa --check-only`); CLAUDE.md synced.
+- [x] Production pilot checklist prepared in report; not executed.
+- [x] Merge readiness: **READY**.
+
 #### T09-E — Benchmark Completion and Architecture Documentation
 Status: **Completed** (see `reports/T09_E_BENCHMARK_REPORT.md`)
 - [x] Confirmed Claude Code session JSONL logs at `~/.claude/projects/.../session.jsonl` contain per-turn `cache_creation_input_tokens`, `cache_read_input_tokens`, `input_tokens`, `output_tokens`.
