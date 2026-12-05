@@ -220,6 +220,7 @@ def main():
     parser.add_argument("--batches", action="store_true", help="แสดง list ทุก batch")
     parser.add_argument("--stats", action="store_true", help="แสดง top posts performance")
     parser.add_argument("--steps", action="store_true", help="แสดง scrape steps")
+    parser.add_argument("--check-session", action="store_true", help="เช็ค Affiliate session แบบ headless")
     parser.add_argument("--batch-name", default="", help="ชื่อ batch สำหรับ save")
     args = parser.parse_args()
 
@@ -233,6 +234,20 @@ def main():
         show_stats()
     elif args.steps:
         print_steps()
+    elif args.check_session:
+        import asyncio
+        try:
+            from scripts.scraper import check_session
+            active = asyncio.run(check_session())
+            status = "active" if active else "not_authenticated"
+            print(json.dumps({"session_status": status}))
+            sys.exit(0 if active else 1)
+        except ImportError:
+            print(json.dumps({"session_status": "playwright_not_installed"}))
+            sys.exit(1)
+        except Exception as e:
+            print(json.dumps({"session_status": "error", "detail": str(e)}))
+            sys.exit(1)
     else:
         print("Usage:")
         print("  1. python3 scripts/pipeline.py status")
@@ -240,10 +255,11 @@ def main():
         print("  3. ถ้ามี JSON ที่เก็บไว้แล้ว ใช้ --import FILE; หากตรวจสดไม่ได้ให้บันทึก blocked")
         print("")
         print("Commands:")
-        print("  --import FILE   Import JSON จาก bookmarklet")
-        print("  --latest        แสดง scrape ล่าสุด")
-        print("  --batches       แสดง list ทุก batch")
-        print("  --stats         Top posts performance")
+        print("  --import FILE     Import JSON จาก bookmarklet")
+        print("  --latest          แสดง scrape ล่าสุด")
+        print("  --batches         แสดง list ทุก batch")
+        print("  --stats           Top posts performance")
+        print("  --check-session   เช็ค Affiliate session (exit 0=active, 1=blocked)")
 
 
 if __name__ == "__main__":

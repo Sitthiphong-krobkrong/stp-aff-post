@@ -133,10 +133,11 @@ Acceptance: มี baseline และวิธีวัดซ้ำได้
 
 ### T02 — Product extraction
 Goal: ลด browser context ที่ส่งให้ AI
-- [ ] ตรวจ scraper และ session handling เดิม
-- [ ] ให้ Python/Playwright ดึง structured data โดยไม่ใช้ AI ควบคุมทุกคลิก
-- [ ] หยุดและแจ้งเมื่อ session หมดอายุ
-Acceptance: ทดสอบ extraction และ login expiry ได้
+- [x] ตรวจ scraper และ session handling เดิม — scraper.py + bookmarklet ดึง structured JSON โดยไม่ผ่าน AI context แล้ว
+- [x] ให้ Python/Playwright ดึง structured data โดยไม่ใช้ AI ควบคุมทุกคลิก — implemented ใน scraper.py + run_scrape.py --import
+- [x] หยุดและแจ้งเมื่อ session หมดอายุ — `run_scrape.py --check-session` คืน JSON + exit code (0=active, 1=blocked); check_session() เพิ่มใน scraper.py
+- [x] 7 tests สำหรับ import_json() และ session availability ใน test_run_scrape.py; 54/54 pass
+Acceptance: ทดสอบ extraction และ login expiry ได้ ✓
 
 ### T03 — SQLite deduplication
 Goal: ไม่สร้างงานซ้ำ

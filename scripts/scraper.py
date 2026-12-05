@@ -130,6 +130,30 @@ async def _scrape_product_pages(page: Page, max_products: int) -> list[Product]:
     return await _extract_products(page, max_products)
 
 
+async def check_session() -> bool:
+    """เช็ค Affiliate session แบบ headless โดยไม่ scrape สินค้า — สำหรับ quick health check
+    คืนค่า True ถ้า session ยัง active, False ถ้าไม่ได้ login หรือ redirect ออก
+    """
+    async with async_playwright() as pw:
+        context = await pw.chromium.launch_persistent_context(
+            user_data_dir=PROFILE_DIR,
+            headless=True,
+            viewport={"width": 1280, "height": 900},
+            locale="th-TH",
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ],
+        )
+        await STEALTH.apply_stealth_async(context)
+        page = context.pages[0] if context.pages else await context.new_page()
+        await page.goto(DASHBOARD_URL, wait_until="networkidle", timeout=30000)
+        result = await _check_logged_in(page)
+        await context.close()
+        return result
+
+
 async def _check_logged_in(page: Page) -> bool:
     """เช็คว่า login Shopee affiliate แล้วหรือยัง
     ถ้า login แล้ว: URL ต้องอยู่บน affiliate.shopee.co.th (ไม่ redirect ออก)
