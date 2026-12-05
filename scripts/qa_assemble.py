@@ -45,6 +45,12 @@ HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 DHASH_DEFAULT_THRESHOLD = 8
 
 
+def _validate_threshold(value: int) -> None:
+    """ตรวจสอบ dhash_threshold ให้เป็น int อยู่ในช่วง 0–64 (inclusive)"""
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 64:
+        raise ValueError(f"dhash_threshold ต้องเป็น integer 0–64, ได้รับ: {value!r}")
+
+
 def _dhash(image: Image.Image, hash_size: int = 8) -> int:
     """คำนวณ dHash (difference hash) จาก PIL Image ที่โหลดแล้ว
     คืนค่า 64-bit integer (hash_size=8 -> 8x8 = 64 bits)
@@ -149,6 +155,7 @@ def validate(
     require_live: bool = False,
     dhash_threshold: int = DHASH_DEFAULT_THRESHOLD,
 ) -> tuple[list[dict], list[dict], dict | None, dict | None]:
+    _validate_threshold(dhash_threshold)
     errors: list[dict] = []
     near_duplicates: list[dict] = []
     product = _read_json(source / "product.json", errors)
@@ -313,6 +320,20 @@ def run(
 ) -> tuple[dict, int]:
     start = time.perf_counter()
     source = source.resolve()
+    try:
+        _validate_threshold(dhash_threshold)
+    except ValueError as exc:
+        elapsed = round(time.perf_counter() - start, 3)
+        return {
+            "ok": False, "mode": "offline_test",
+            "source": str(source), "output": str(output) if output else None,
+            "failed_checks": [_error("INVALID_THRESHOLD", "--dhash-threshold", str(exc))],
+            "near_duplicate_warnings": [],
+            "pending_checks": [],
+            "publish_allowed": False,
+            "checked_images": None,
+            "elapsed_seconds": elapsed,
+        }, 1
     result = {
         "ok": False,
         "mode": "offline_test",
@@ -360,6 +381,17 @@ def run(
     return result, 0 if result["ok"] else 1
 
 
+def _cli_threshold_type(value: str) -> int:
+    """argparse type สำหรับ --dhash-threshold: ตรวจช่วง 0-64"""
+    try:
+        v = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"ต้องเป็น integer, ได้รับ: {value!r}")
+    if not 0 <= v <= 64:
+        raise argparse.ArgumentTypeError(f"ต้องอยู่ในช่วง 0–64, ได้รับ: {v}")
+    return v
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path, help="Existing offline test package")
@@ -367,8 +399,8 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Validate without writing an output package")
     parser.add_argument("--require-live", action="store_true", help="Also require same-day offer, commission and link evidence")
     parser.add_argument(
-        "--dhash-threshold", type=int, default=DHASH_DEFAULT_THRESHOLD,
-        help=f"Hamming distance threshold for near-duplicate warning (default: {DHASH_DEFAULT_THRESHOLD})",
+        "--dhash-threshold", type=_cli_threshold_type, default=DHASH_DEFAULT_THRESHOLD,
+        help=f"Hamming distance threshold for near-duplicate warning (default: {DHASH_DEFAULT_THRESHOLD}; range 0-64)",
     )
     args = parser.parse_args()
     result, code = run(

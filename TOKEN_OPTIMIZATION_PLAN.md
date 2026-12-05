@@ -26,9 +26,19 @@ Status: **Implemented — pending review** (see `reports/T09_B_HARDENING_REPORT.
 - [x] SHA-256 exact duplicate detection preserved unchanged.
 - [x] Integrate `qa_assemble` into `pipeline.py` as explicit `qa` subcommand (opt-in); no default behavior changed.
 - [x] `run_qa()` delegates entirely to `qa_assemble.run()`; production paths, gates, overlay, combine_preview, and publishing gates untouched.
-- [x] 7 new dHash unit tests added; all 28 tests pass.
+- [x] 7 new dHash unit tests added; total 28 tests (6 pipeline gates + 22 qa_assemble) pass.
 - [x] T01-A real images confirmed: no near-duplicate warnings at default threshold=8.
 - [x] Measured execution time: check-only ~0.1 s, full assembly ~0.9 s.
+
+#### T09-C — Validation Hardening and Benchmark Preparation
+Status: **Implemented — pending review** (see `reports/T09_C_VALIDATION_REPORT.md`)
+- [x] Add `_validate_threshold()` enforcing int in 0–64; raises `ValueError` from Python API, returns `INVALID_THRESHOLD` error from `run()`.
+- [x] CLI `--dhash-threshold` validated by `_cli_threshold_type` in `qa_assemble.py` and `_qa_threshold_type` in `pipeline.py` (argparse exit 2 on invalid input).
+- [x] `pipeline.py main()` lazy-imports `qa_assemble` only inside `qa` branch; `prepare`/`assemble`/`status` no longer pull in qa_assemble unnecessarily.
+- [x] Fixed misleading test `test_dhash_completely_different_images_high_distance` → `test_dhash_uniform_images_always_hash_to_zero` with accurate docstring and assertions.
+- [x] 12 new tests added (ThresholdValidationTests ×7, JsonOutputTests ×2, BackwardCompatTests ×3); total 40 tests all pass.
+- [x] Reconciled test count: 6 pipeline gates + 34 qa_assemble = 40 total (T09-B report cited 28, which omitted new T09-C tests).
+- [x] Token benchmark template prepared in `reports/T09_TOKEN_BENCHMARK_PLAN.md`; benchmark not yet executed.
 
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
 

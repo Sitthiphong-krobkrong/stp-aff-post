@@ -487,7 +487,18 @@ def run_qa(
 def main():
     import argparse
 
-    from scripts.qa_assemble import DHASH_DEFAULT_THRESHOLD
+    # qa_assemble imported lazily inside the qa branch to avoid loading it for
+    # prepare / assemble / status (backward compat)
+    _QA_DHASH_DEFAULT = 8  # must stay in sync with qa_assemble.DHASH_DEFAULT_THRESHOLD
+
+    def _qa_threshold_type(value: str) -> int:
+        try:
+            v = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"ต้องเป็น integer, ได้รับ: {value!r}")
+        if not 0 <= v <= 64:
+            raise argparse.ArgumentTypeError(f"ต้องอยู่ในช่วง 0–64, ได้รับ: {v}")
+        return v
 
     parser = argparse.ArgumentParser(description="Daily posting pipeline")
     sub = parser.add_subparsers(dest="command")
@@ -514,9 +525,9 @@ def main():
     qa_parser.add_argument("--check-only", action="store_true", help="Validate without assembling an output package")
     qa_parser.add_argument("--require-live", action="store_true", help="Require same-day offer, commission and link evidence")
     qa_parser.add_argument(
-        "--dhash-threshold", type=int, default=DHASH_DEFAULT_THRESHOLD,
+        "--dhash-threshold", type=_qa_threshold_type, default=_QA_DHASH_DEFAULT,
         metavar="BITS",
-        help=f"Hamming distance threshold for near-duplicate warning (default: {DHASH_DEFAULT_THRESHOLD})",
+        help=f"Hamming distance threshold for near-duplicate warning (default: {_QA_DHASH_DEFAULT}; range 0-64)",
     )
 
     args = parser.parse_args()

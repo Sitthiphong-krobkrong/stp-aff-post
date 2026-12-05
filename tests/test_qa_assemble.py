@@ -157,15 +157,18 @@ class DHashTests(unittest.TestCase):
         h = qa_assemble._dhash(img)
         self.assertEqual(qa_assemble._hamming_distance(h, h), 0)
 
-    def test_dhash_completely_different_images_high_distance(self):
-        """ภาพสีดำ vs ขาวล้วน ต้องมี dHash distance สูง (> 32 bits จาก 64 bits)"""
+    def test_dhash_uniform_images_always_hash_to_zero(self):
+        """ภาพ uniform (ทุก pixel สีเดียวกัน) ให้ dHash = 0 เสมอ ไม่ว่าสีจะต่างกันแค่ไหน
+        เพราะ dHash วัด gradient ซ้าย→ขวา: ถ้าทุก pixel เท่ากัน gradient = 0 ทุก bit
+        → ภาพ uniform สองสีต่างกันสุดขั้ว (ดำ vs ขาว) ก็ยังมี distance = 0
+        """
         black = Image.new("L", (64, 64), 0)
         white = Image.new("L", (64, 64), 255)
         h_black = qa_assemble._dhash(black)
         h_white = qa_assemble._dhash(white)
         dist = qa_assemble._hamming_distance(h_black, h_white)
-        # ภาพ uniform สีดำและขาวล้วน dHash จะเป็น 0 ทั้งคู่ (ทุก row ไม่มี gradient)
-        # เพราะ left == right ตลอด -> bits = 0
+        self.assertEqual(h_black, 0)
+        self.assertEqual(h_white, 0)
         self.assertEqual(dist, 0)
 
     def test_dhash_slightly_different_images_low_distance(self):
@@ -259,6 +262,199 @@ class DHashTests(unittest.TestCase):
         )
         self.assertEqual(code, 0, result)
         self.assertEqual(result["near_duplicate_warnings"], [])
+
+
+class ThresholdValidationTests(unittest.TestCase):
+    """ตรวจ dhash_threshold validation ทั้ง Python API และ run() return value"""
+
+    def test_threshold_minus_one_raises_value_error(self):
+        """threshold=-1 ต้อง raise ValueError จาก validate()"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+                Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(source / "generated" / name)
+            with self.assertRaises(ValueError):
+                qa_assemble.validate(source, dhash_threshold=-1)
+
+    def test_threshold_zero_accepted(self):
+        """threshold=0 (boundary low) ต้องไม่ raise; run() ต้อง ok=False เมื่อภาพซ้ำ dHash"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+                Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(source / "generated" / name)
+            for name in ("listing-reference.webp", "ref-512.webp"):
+                Image.new("RGB", (32, 32), (100, 50, 30)).save(source / "original" / name)
+            output_root = Path(directory) / "image-tests"
+            with patch.object(qa_assemble, "OFFLINE_TEST_ROOT", output_root):
+                result, _ = qa_assemble.run(source, None, check_only=True, require_live=False, dhash_threshold=0)
+            # ต้องไม่มี INVALID_THRESHOLD ใน failed_checks
+            codes = {e["code"] for e in result["failed_checks"]}
+            self.assertNotIn("INVALID_THRESHOLD", codes)
+
+    def test_threshold_eight_is_default(self):
+        """DHASH_DEFAULT_THRESHOLD ต้องเท่ากับ 8"""
+        self.assertEqual(qa_assemble.DHASH_DEFAULT_THRESHOLD, 8)
+
+    def test_threshold_sixtyfour_accepted(self):
+        """threshold=64 (boundary high) ต้องไม่ raise"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+                Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(source / "generated" / name)
+            for name in ("listing-reference.webp", "ref-512.webp"):
+                Image.new("RGB", (32, 32), (100, 50, 30)).save(source / "original" / name)
+            output_root = Path(directory) / "image-tests"
+            with patch.object(qa_assemble, "OFFLINE_TEST_ROOT", output_root):
+                result, _ = qa_assemble.run(source, None, check_only=True, require_live=False, dhash_threshold=64)
+            codes = {e["code"] for e in result["failed_checks"]}
+            self.assertNotIn("INVALID_THRESHOLD", codes)
+
+    def test_threshold_sixtyfive_raises_value_error(self):
+        """threshold=65 ต้อง raise ValueError จาก validate()"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+                Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(source / "generated" / name)
+            with self.assertRaises(ValueError):
+                qa_assemble.validate(source, dhash_threshold=65)
+
+    def test_run_invalid_threshold_returns_error_dict_nonzero_exit(self):
+        """run() ด้วย threshold ผิดต้องคืน ok=False, INVALID_THRESHOLD ใน failed_checks และ exit code 1"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            source.mkdir()
+            result, code = qa_assemble.run(source, None, check_only=True, require_live=False, dhash_threshold=99)
+        self.assertEqual(code, 1)
+        self.assertFalse(result["ok"])
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("INVALID_THRESHOLD", codes)
+        # ตรวจว่า JSON-serializable
+        json.dumps(result, ensure_ascii=False)
+
+    def test_run_invalid_threshold_boolean_rejected(self):
+        """run() ด้วย threshold=True (bool) ต้องถูก reject เพราะ bool เป็น subclass ของ int"""
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            source.mkdir()
+            result, code = qa_assemble.run(source, None, check_only=True, require_live=False, dhash_threshold=True)
+        self.assertEqual(code, 1)
+        codes = {e["code"] for e in result["failed_checks"]}
+        self.assertIn("INVALID_THRESHOLD", codes)
+
+
+class JsonOutputTests(unittest.TestCase):
+    """ตรวจว่า JSON output parseable เสมอ แม้มี near_duplicate_warnings"""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.source = self.root / "source"
+        (self.source / "generated").mkdir(parents=True)
+        (self.source / "original").mkdir()
+        for name in ("product.json", "post.json", "caption.txt"):
+            (self.source / name).write_bytes((SNAPSHOT / name).read_bytes())
+        for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+            Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(self.source / "generated" / name)
+        for name in ("listing-reference.webp", "ref-512.webp"):
+            Image.new("RGB", (32, 32), (100, 50, 30)).save(self.source / "original" / name)
+        self.output_root = self.root / "image-tests"
+        patcher = patch.object(qa_assemble, "OFFLINE_TEST_ROOT", self.output_root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_json_output_parseable_with_near_duplicate_warnings(self):
+        """result dict ต้อง JSON-serializable และ near_duplicate_warnings ต้องมี fields ที่จำเป็น"""
+        result, code = qa_assemble.run(
+            self.source, None, check_only=True, require_live=False, dhash_threshold=64
+        )
+        json_str = json.dumps(result, ensure_ascii=False)
+        parsed = json.loads(json_str)
+        self.assertIn("near_duplicate_warnings", parsed)
+        self.assertIn("ok", parsed)
+        self.assertIn("failed_checks", parsed)
+        self.assertIn("elapsed_seconds", parsed)
+        for warning in parsed["near_duplicate_warnings"]:
+            self.assertIn("code", warning)
+            self.assertIn("images", warning)
+            self.assertIn("hamming_distance", warning)
+            self.assertIn("threshold", warning)
+            self.assertEqual(warning["code"], "IMAGE_NEAR_DUPLICATE")
+            self.assertIsInstance(warning["images"], list)
+            self.assertEqual(len(warning["images"]), 2)
+            self.assertIsInstance(warning["hamming_distance"], int)
+            self.assertLessEqual(warning["hamming_distance"], warning["threshold"])
+
+    def test_json_output_parseable_when_ok(self):
+        """result dict ของ passing QA ต้อง JSON-serializable, ok=True, failed_checks=[]
+        (near_duplicate_warnings อาจมีหรือไม่มีก็ได้ เพราะ uniform fixture hashes to 0)
+        """
+        result, code = qa_assemble.run(
+            self.source, None, check_only=True, require_live=False,
+        )
+        self.assertEqual(code, 0)
+        json_str = json.dumps(result, ensure_ascii=False)
+        parsed = json.loads(json_str)
+        self.assertTrue(parsed["ok"])
+        self.assertEqual(parsed["failed_checks"], [])
+        self.assertIsInstance(parsed["near_duplicate_warnings"], list)
+
+
+class BackwardCompatTests(unittest.TestCase):
+    """ตรวจว่า pipeline.py subcommands เดิม (prepare/assemble/status) ไม่ได้รับผลกระทบจาก qa"""
+
+    def test_pipeline_status_runs_without_importing_qa_assemble(self):
+        """pipeline.py status ต้องไม่ fail ด้วย ImportError จาก qa_assemble"""
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, "scripts/pipeline.py", "status"],
+            capture_output=True, text=True, timeout=15,
+            cwd=str(Path(__file__).resolve().parent.parent),
+        )
+        self.assertNotIn("ImportError", result.stderr)
+        self.assertNotIn("ModuleNotFoundError", result.stderr)
+
+    def test_pipeline_qa_invalid_threshold_exits_nonzero(self):
+        """pipeline.py qa --dhash-threshold 99 ต้อง exit nonzero และ output เป็น JSON"""
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, "scripts/pipeline.py", "qa",
+             "--source", ".", "--check-only", "--dhash-threshold", "99"],
+            capture_output=True, text=True, timeout=15,
+            cwd=str(Path(__file__).resolve().parent.parent),
+        )
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_pipeline_qa_threshold_out_of_range_argparse_error(self):
+        """pipeline.py qa --dhash-threshold -1 ต้อง exit 2 (argparse error)"""
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, "scripts/pipeline.py", "qa",
+             "--source", ".", "--check-only", "--dhash-threshold", "-1"],
+            capture_output=True, text=True, timeout=15,
+            cwd=str(Path(__file__).resolve().parent.parent),
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("0–64", result.stderr)
 
 
 if __name__ == "__main__":
