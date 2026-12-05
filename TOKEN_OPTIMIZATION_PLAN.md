@@ -46,8 +46,8 @@ Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
 - [x] Confirmed 0 AI tokens, 0 AI calls, 0 near-duplicate warnings for T09 path.
 - [x] Assembled package verified: 4 annotated frames, `publish_allowed=false`, correct upload order.
 - [x] T01-A Codex reference (QA+assembly): 2,376,059 input / 4,565 output / 17 model calls / 109.541 s.
-- [x] Token reduction: 100% (all metrics). Execution time: −99.1% (109.541 s → 0.934 s).
-- [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero is model-independent.
+- [x] Token reduction: 100% / execution time −99.1% for structural QA+assembly phase only. AI visual and semantic QA are not in T09 scope and still require AI; end-to-end token savings are non-zero.
+- [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero (structural phase) is model-independent.
 - [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
 
 #### T09-F — Final Technical Review and Merge Readiness

@@ -99,27 +99,35 @@ Existing production gates (overlay, combined_preview, publishing gates) are **un
 
 ## 5. Benchmark Summary
 
-### T09-D (Codex model vs Python — QA+assembly phase)
+### T09-D (Codex model vs Python — structural QA+assembly phase only)
 
-| Metric | T01-A Codex baseline | T09 (Python) | Delta |
-|--------|---------------------|--------------|-------|
-| Total input tokens | 2,376,059 | 0 | −100% |
-| Output tokens | 4,565 | 0 | −100% |
-| Model calls | 17 | 0 | −100% |
-| Wall-clock time | 109.541 s | 0.934 s | −99.1% |
+**Scope difference:** The T01-A Codex baseline covered structural checks, visual image inspection, and package assembly. The T09 Python path covers structural checks and assembly only. AI visual and semantic QA (product fidelity, scene, callout readability) remain separate gates not replaced by T09. These figures do not represent equivalent end-to-end QA.
 
-Caveat: Codex vs Python comparison; models not equivalent. Reduction to zero is model-independent.
+| Metric | T01-A Codex baseline | T09 Python (structural+assembly) | Delta |
+|--------|---------------------|----------------------------------|-------|
+| Total input tokens | 2,376,059 | 0 | −100% (structural+assembly phase only) |
+| Output tokens | 4,565 | 0 | −100% (structural+assembly phase only) |
+| Model calls | 17 | 0 | −100% (structural+assembly phase only) |
+| Wall-clock time | 109.541 s | 0.934 s | −99.1% (structural+assembly only; visual QA not timed) |
 
-### T09-E (Claude Code — same session delta measurement)
+**Caveats:**
+- For equivalent end-to-end QA (structural + visual + semantic), T09 still requires AI for visual/semantic review; total AI tokens are non-zero.
+- Cross-model comparison: baseline is Codex, T09 path uses no AI; counts are not directly comparable across models.
+- Reduction to zero for the structural phase is model-independent by construction.
+- These figures do not represent overall workflow savings or subscription quota reduction.
 
-| Metric | AI-driven QA | Python structural + AI visual | Delta |
-|--------|-------------|-------------------------------|-------|
+### T09-E (Claude Code — same session delta measurement, structural+visual QA)
+
+Both runs included structural checks and AI visual/semantic QA. Only the structural check method differed (AI vs Python).
+
+| Metric | AI-driven QA (baseline) | Python structural + AI visual (T09) | Delta |
+|--------|------------------------|-------------------------------------|-------|
 | cache_creation_input_tokens | 35,964 | 20,313 | −43.5% |
 | cache_read_input_tokens | 1,890,847 | 1,595,328 | −15.6% |
-| output_tokens | 3,137 | 3,133 | −0.1% |
+| output_tokens | 3,137 | 3,133 | −0.1% (unchanged) |
 | Python QA time | N/A | 0.105 s | — |
 
-Both QA runs: Pass. Within-session measurement; image tokens dominate cache_read; cache_creation delta is the cleaner measure.
+Both runs: QA Pass, same acceptance criteria. Within-session measurement; both runs' cache_read includes accumulated session history. cache_creation delta (−43.5%) is the cleaner measure: structural text files no longer loaded into AI context. These percentages do not represent overall workflow or subscription quota savings.
 
 ---
 
@@ -132,22 +140,33 @@ Pre-merge
 [ ] Squash or rebase 9 commits to a clean history (optional — owner decision)
 [ ] Confirm tests pass on target Python version (3.15+)
 
-Before first production use
-[ ] Run `python scripts/pipeline.py qa --source <real-package> --check-only`
-    on a real ready-to-post package to confirm no false positives
-[ ] Confirm exit code 0 and `ok: true` before proceeding to AI visual QA
-[ ] Confirm exit code 1 and failed_checks when a file is missing/corrupt
+Isolated pilot test (before first use in production flow)
+  NOTE: PROTECTED_SOURCE gate blocks using ready-to-post or published packages as source.
+  Use a qa-pending package (output/research/03-qa-pending/) or the existing T01-A fixture.
 
-First production package
-[ ] Run structural QA (check-only) BEFORE AI visual QA
-[ ] Record: elapsed_seconds, failed_checks, near_duplicate_warnings
+[ ] Copy a real qa-pending package to an isolated test directory:
+      cp -r output/research/03-qa-pending/<package>/ \
+            output/research/image-tests/pilot-<date>/
+[ ] Run structural QA check-only on the copy:
+      python scripts/pipeline.py qa \
+        --source output/research/image-tests/pilot-<date>/ \
+        --check-only
+[ ] Confirm exit code 0 and `ok: true`; review near_duplicate_warnings if any
+[ ] Negative test: corrupt one file in a second copy; confirm exit code 1 and
+    failed_checks non-empty
+[ ] Remove pilot copies after testing; the copies are non-publishable
+    (publish_allowed=false, package_type=offline_test_only) and must not be
+    promoted to ready-to-post
+
+Production workflow integration
+[ ] Run `pipeline.py qa --check-only` on each new package BEFORE AI visual QA
+[ ] AI visual and semantic QA (product fidelity, scene, callout) proceeds only
+    after structural QA pass; total QA = structural (Python) + visual (AI)
+[ ] Record: elapsed_seconds, failed_checks, near_duplicate_warnings per run
 [ ] If near_duplicate_warnings non-empty: review images manually; adjust
-    --dhash-threshold only if false positives occur in real images
-[ ] If PROTECTED_SOURCE error: package is in ready-to-post or published
-    — do not use qa subcommand on production packages
-[ ] AI visual QA proceeds only after structural QA pass
-[ ] Package assembly (`--output`) only needed for test packages;
-    production packages go through the existing assemble/overlay flow
+    --dhash-threshold only if false positives occur on real product images
+[ ] `--output` (assembly) is for test packages only; production packages use
+    the existing assemble/overlay/ready-to-post flow unchanged
 
 Post-merge monitoring
 [ ] No regressions in existing pipeline subcommands (prepare, assemble, status)
