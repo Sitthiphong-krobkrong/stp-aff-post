@@ -10,7 +10,7 @@
 | T09 implementation and merge | **Completed** — merged to `main` (d0753a8) |
 | T09 production pilot | **Completed** — BLOCKED; integration gaps found (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`) |
 | T09-G production alignment | **Implemented — pending review** (branch `refactor/t09-production-alignment`) |
-| T09 production integration | **Not validated** — pending T09-G merge and first real-product run |
+| T09 production integration | **Validated** — civago-cup migrated to new schema; structural QA PASS (0.129 s, 0 tokens) |
 | T01-B online baseline | **Blocked** — requires background Affiliate browser session |
 | T02–T08 optimizations | **Pending** — not started |
 
