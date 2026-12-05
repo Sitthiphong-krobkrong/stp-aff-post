@@ -1,4 +1,4 @@
-# Workflow ปัจจุบัน: เตรียมโพสต์ Affiliate
+# Workflow: เตรียมโพสต์ Affiliate
 
 AG = Agent, HM = คน (STP)
 
@@ -59,3 +59,68 @@ output/research/
 ```
 
 รอบเป้าหมาย: 07:00, 12:00 และ 18:00 ตามเวลา `Asia/Bangkok` อย่างละหนึ่งสินค้า
+
+---
+
+## Optimized Workflow (T09 — Implemented)
+
+แทนที่ AI-driven structural QA ด้วย deterministic Python เพื่อลด token และเวลา
+
+```mermaid
+flowchart TD
+    A([AG: pipeline status + DB]) --> B{มี package\nที่ผ่านแล้วพอ?}
+    B -- ใช่ --> Z([ส่ง package ให้ HM])
+    B -- ไม่ --> C[AG: เลือกสินค้า + caption + affiliate link]
+
+    C --> D[AG: image_gen / ChatGPT\n4 UGC images]
+    D --> E[Python: overlay.py\nวาด callout + combined_preview]
+
+    E --> F["Python: pipeline.py qa --check-only\n(Structural QA — zero AI tokens)"]
+    F --> G{Structural\nQA pass?}
+    G -- Fail --> X([Fix / archive])
+    G -- Pass --> H[AI: Visual + Semantic QA\nproduct fidelity, scene, callout]
+    H --> I{Visual/Semantic\nQA pass?}
+    I -- Fail --> X
+    I -- Pass --> J["Python: pipeline.py qa --output\n(Package assembly — zero AI tokens)"]
+    J --> Z
+    Z --> K[HM: ตั้งเวลา + ตรวจใน Facebook]
+    K --> L([publish])
+```
+
+### Responsibility Matrix
+
+| Step | Who | Tool | AI Tokens |
+|------|-----|------|-----------|
+| Product discovery & scoring | AI | DB + pipeline.py | Yes |
+| Caption writing | AI | — | Yes |
+| Affiliate link creation | HM | Shopee Affiliate | — |
+| Image generation | AI | Codex image_gen / ChatGPT | Yes (image) |
+| Callout rendering | Python | overlay.py | **0** |
+| Preview grid | Python | combined_preview.py | **0** |
+| Structural QA | Python | qa_assemble.py | **0** |
+| Visual + Semantic QA | AI | Read images | Yes |
+| Package assembly | Python | qa_assemble.py | **0** |
+| Facebook scheduling | HM | Facebook | — |
+| Facebook review | HM | Facebook | — |
+| Result recording | AI | DB | Yes |
+
+### Production Gates (unchanged)
+
+ห้ามโปรโมท package ไป `ready-to-post/` จนกว่าจะผ่านทุก gate:
+1. `publish_allowed=false` จนกว่า STP จะตั้งเวลาผ่าน Facebook
+2. Structural QA: `qa_assemble.py` exit 0 (zero failed_checks)
+3. Visual QA: AI ยืนยัน product fidelity, scene consistency, callout readability
+4. Live offer verification: `--require-live` สำหรับ production packages
+5. Commission gate: estimated commission ≥ ฿20/order
+
+### Feature Status
+
+| Feature | Status |
+|---------|--------|
+| Structural QA (`qa_assemble.py`) | **Implemented** |
+| dHash near-duplicate detection | **Implemented** |
+| `pipeline.py qa` subcommand | **Implemented** |
+| Deterministic package assembly | **Implemented** |
+| AI visual + semantic QA | Existing (not changed) |
+| Live offer verification | Existing gate (T01-B pending) |
+| T02–T08 optimizations | Proposed — not started |

@@ -50,6 +50,21 @@ Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
 - [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero is model-independent.
 - [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
 
+#### T09-E — Benchmark Completion and Architecture Documentation
+Status: **Completed** (see `reports/T09_E_BENCHMARK_REPORT.md`)
+- [x] Confirmed Claude Code session JSONL logs at `~/.claude/projects/.../session.jsonl` contain per-turn `cache_creation_input_tokens`, `cache_read_input_tokens`, `input_tokens`, `output_tokens`.
+- [x] Measured token deltas via JSONL snapshots before/after each isolated QA run (same session, claude-sonnet-4-6).
+- [x] Baseline (AI structural + visual QA): cache_creation 35,964 / cache_read 1,890,847 / output 3,137 tokens.
+- [x] Optimized (Python structural + AI visual QA): cache_creation 20,313 / cache_read 1,595,328 / output 3,133 tokens.
+- [x] cache_creation reduction: −43.5% (structural text files no longer loaded into AI context).
+- [x] cache_read reduction: −15.6% (shorter conversation footprint carried forward).
+- [x] Output tokens unchanged: −0.1% (equivalent visual/semantic QA work in both runs).
+- [x] Python structural QA execution: 0.105 s.
+- [x] Both runs: QA Pass, same acceptance criteria.
+- [x] Updated README.md: added Architecture + Tech Stack sections.
+- [x] Updated WORKFLOW.md: added Optimized Workflow flowchart, Responsibility Matrix, Production Gates, Feature Status.
+- [x] 40 regression tests pass.
+
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
 
 ## Checklist

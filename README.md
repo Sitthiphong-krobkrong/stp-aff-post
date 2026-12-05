@@ -2,6 +2,38 @@
 
 ระบบเตรียมโพสต์ Facebook สำหรับ STP Picks affiliate — ดึงสินค้าจาก Shopee, gen รูปใหม่, เขียน caption, เตรียม package พร้อมโพสต์
 
+## Architecture — Hybrid AI + Deterministic
+
+ระบบแบ่งงานระหว่าง AI agent และ Python scripts อย่างชัดเจน ไม่ใช้ AI สำหรับงานที่ตรวจได้ด้วย rule ตรงๆ
+
+```
+AI (Claude/Codex)                       Python (Deterministic)
+─────────────────────────────────────   ──────────────────────────────────
+Product discovery & ranking             Pipeline orchestration (pipeline.py)
+Caption writing (Thai, pain-solution)   DB deduplication & scoring (select.py)
+Affiliate link verification             Structural QA (qa_assemble.py)
+Visual QA — product fidelity            Image overlay & callouts (overlay.py)
+Semantic QA — caption relevance         2×2 preview grid (combined_preview.py)
+Image generation (Codex/ChatGPT)        Prompt builder (gen_images.py)
+                                        Shopee scraping (run_scrape.py)
+```
+
+**Human (STP):** Shopee affiliate link creation, Facebook scheduling & review before publish.
+
+## Tech Stack
+
+| Component | Technology | Responsibility |
+|-----------|-----------|----------------|
+| Workflow CLI | `scripts/pipeline.py` (Python 3.15+) | Subcommands: prepare, assemble, status, qa |
+| Product DB | SQLite via `scripts/db/` | Product pool, deduplication, scoring |
+| Structural QA | `scripts/qa_assemble.py` | Rule-based checks: images, caption, metadata |
+| Image callouts | `scripts/overlay.py` + PIL/Pillow | Thai text pill overlay on 4 images |
+| Preview grid | `scripts/combined_preview.py` + PIL | 2×2 QA preview (not posted) |
+| Shopee scraping | `scripts/run_scrape.py` + Playwright | Background Affiliate session (when available) |
+| Image generation | Codex `image_gen` / ChatGPT via Chrome MCP | 4 UGC images per post |
+| Perceptual hash | `_dhash()` in `qa_assemble.py` (PIL only) | Near-duplicate detection (warning, not reject) |
+| AI orchestration | Claude Code CLI / Codex | Product selection, QA judgment, image direction |
+
 ## Flow
 
 ```text
