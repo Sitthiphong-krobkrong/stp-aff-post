@@ -13,8 +13,8 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 **กติกาหน้าจอสำหรับทั้ง Claude และ Codex:** ห้ามเปิดหน้าเว็บให้เห็นบนจอ ทำให้หน้าต่าง/แท็บเว็บเด้งขึ้นมา หรือสลับหน้าต่าง/แท็บ Chrome ของ STP เอง ใช้ CLI, API ที่ได้รับอนุญาต หรือ browser แบบ headless/background เท่านั้น หาก session Affiliate ที่ล็อกอินอยู่ใช้เบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending และสิ่งที่ยังขาด; ห้ามเปิดเว็บแบบมีหน้าต่างเป็น fallback เว้นแต่ STP สั่งให้เปิดจอครั้งนั้นโดยชัดเจน ตรวจชื่อ profile, แท็บ และ URL ก่อนใช้ session Chrome โดยไม่รบกวนหน้าจอ STP
 
 ```
-1. SCRAPE   — ใช้ Shopee Affiliate session แบบเบื้องหลัง (ถ้าเข้าถึงได้) ดึงสินค้า+รูป+link
-2. SELECT   — ตรวจหมวด ความซ้ำ และ offer/listing ให้ตรงกัน แล้วเทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
+1. SCRAPE   — ใช้ Shopee Affiliate session แบบเบื้องหลัง ดึงสินค้า+รูป+link; affiliate link อ่านจาก **textarea** ใน modal (ไม่ใช่ input); image URL ให้ walk UP **3 ระดับ** จาก button แล้วหา img[src*="susercontent"] ตัวแรก; follow redirect ด้วย Python เพื่อ item_id
+2. SELECT   — ตรวจ `output/published_index.json` (1 file) สำหรับ item_id + product_type ซ้ำ; เทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
 5. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
