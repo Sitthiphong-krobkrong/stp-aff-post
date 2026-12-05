@@ -216,6 +216,8 @@ def import_json(file_path: str, batch_name: str = ""):
 def main():
     parser = argparse.ArgumentParser(description="Shopee affiliate scrape")
     parser.add_argument("--import", dest="import_file", help="Import JSON จาก bookmarklet")
+    parser.add_argument("--import-latest", action="store_true",
+                        help="Import ไฟล์ shopee-scrape-*.json ใหม่สุดจาก ~/Downloads อัตโนมัติ")
     parser.add_argument("--latest", action="store_true", help="แสดง scrape ล่าสุด")
     parser.add_argument("--batches", action="store_true", help="แสดง list ทุก batch")
     parser.add_argument("--stats", action="store_true", help="แสดง top posts performance")
@@ -224,7 +226,19 @@ def main():
     parser.add_argument("--batch-name", default="", help="ชื่อ batch สำหรับ save")
     args = parser.parse_args()
 
-    if args.import_file:
+    if args.import_latest:
+        candidates = sorted(
+            Path.home().glob("Downloads/shopee-scrape-*.json"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if not candidates:
+            print("ไม่พบไฟล์ shopee-scrape-*.json ใน ~/Downloads")
+            sys.exit(1)
+        latest = candidates[0]
+        print(f"พบไฟล์: {latest}")
+        import_json(str(latest), args.batch_name)
+    elif args.import_file:
         import_json(args.import_file, args.batch_name)
     elif args.latest:
         show_latest()
