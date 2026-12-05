@@ -1,5 +1,14 @@
 # Handoff: STP Affiliate Post Generator
 
+## ค้างดำเนินการ — เพิ่ม Link QA Agent (รับโจทย์ 2026-12-05)
+
+- STP ขอเพิ่ม Agent ตรวจลิงก์หลังพบปัญหาลิงก์วันนี้ แล้วสั่งให้ลง handoff ไว้ก่อน. **ยังไม่ได้สร้าง Agent, แก้ pipeline หรือเปลี่ยนเกณฑ์ ready** ในรอบนี้; อาการและ URL ของเหตุการณ์วันนี้ยังไม่ได้ระบุในแชต จึงไม่สรุปสาเหตุเอง
+- บทบาทที่ต้องออกแบบ: Link QA Agent รับ package และหลักฐาน offer/listing ที่ Agent คัดสินค้าเก็บไว้; ตรวจว่า `product.json`, `post.json` และบรรทัด `พิกัด:` ใน `caption.txt` ใช้ short link เดียวกัน, link ไม่ว่าง, item ID และ shop ID ปลายทางตรงกับ offer/listing, และ Sub ID ที่ redirect แสดงตรงกับค่าที่บันทึก. แยกผล `pass`, `fail`, `blocked` พร้อมเวลา, URL ปลายทาง, item/Sub ID ที่พบ และหลักฐานจริง
+- จุดส่งต่อ: ให้ Link QA เป็น gate อิสระหลังสร้าง Affiliate link/Sub ID และก่อนย้าย package ไป `ready-to-post`; เมื่อมีการแก้ link หรือ caption ต้องตรวจซ้ำ. `fail` หรือ `blocked` ต้องคง package ใน QA pending และบอกสิ่งที่ขาด; ห้ามให้คะแนนสินค้าหรือสถานะ package กลบผลตรวจลิงก์
+- ของที่มีอยู่: `scripts/verify_link.py` ตรวจ redirect/item ID ผ่าน CLI และ `scripts/pipeline.py prepare` เรียกใช้อยู่แล้ว; `AGENTS.md`/`CLAUDE.md` กำหนดให้เปิด short link ตรวจปลายทางแบบ background ก่อน ready. สิ่งที่ยังขาดคือผู้รับผิดชอบ Link QA ชัดเจนและการตรวจความตรงกันของ link ในทุกไฟล์กับ Sub ID/offer เป็น gate เดียว
+- ขอบเขตหลักฐาน: redirect สาธารณะไม่ยืนยันค่าคอม, ราคา variant หรือยอดขายใน Shopee Affiliate; ต้องตรวจ offer แบบ authenticated แยกต่างหาก. ใช้เฉพาะ browser headless/background ที่ไม่เปิดหรือสลับหน้าจอ STP; ถ้าเข้าถึง session ไม่ได้ให้บันทึก `blocked`
+- รอบถัดไป: ยืนยันรายละเอียดเหตุการณ์วันนี้จากหลักฐานที่มี, กำหนดสัญญา input/output และสถานะของ Link QA Agent, แล้วจึงลงมือแก้ workflow/code และทดสอบทั้งกรณี link ตรง, item/Sub ID ผิด, link ต่างกันข้ามไฟล์, redirect ล้มเหลว และ browser ถูก block
+
 ## อัปเดต 2026-12-05 — Seagull และ hashtag
 
 - STP กำหนดให้ทุก caption มี hashtag **3 แท็กพอดี**; Agent คิดจากข้อมูลสินค้าจริง ใส่เหมือนกันใน `caption.txt` และ `post.json` ก่อนบรรทัด `พิกัด: <link>`. อัปเดต `AGENTS.md`, `CLAUDE.md` และ `MEMORY.md` แล้ว
