@@ -11,7 +11,7 @@
 | T09 production pilot | **Completed** — BLOCKED; integration gaps found (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`) |
 | T09-G production alignment | **Implemented — pending review** (branch `refactor/t09-production-alignment`) |
 | T09 production integration | **Validated** — civago-cup migrated to new schema; structural QA PASS (0.129 s, 0 tokens) |
-| T01-B online baseline | **Blocked** — requires background Affiliate browser session |
+| T01-B online baseline | **Blocked (closed)** — Shopee server-side bot detection blocks headless; use bookmarklet → `--import` instead |
 | T02–T07 optimizations | **Completed** — 52 new tests; 99/99 pass; see `reports/T08_FINAL_REVIEW_REPORT.md` |
 | T08 final review | **Completed** — regression passed; report created; T05–T07 pending push |
 
@@ -128,9 +128,10 @@ Acceptance: มี baseline และวิธีวัดซ้ำได้
 - [x] สรุป hotspot พร้อมขอบเขตของข้อมูลที่วัดได้ในรายงาน
 
 #### T01-B — Online Baseline
-- [ ] ตรวจ Affiliate session แบบ background และ offer/commission/link สด
-- [ ] วัด Product Discovery, Selection/Deduplication และ Offer Verification ต่อสินค้าใน live workflow
-- [ ] เปรียบเทียบกับ offline baseline โดยคง QA และ Hero + 3 parallel images
+Status: **BLOCKED** — Shopee Affiliate ปิดกั้น Playwright headless ระดับ server-side; redirect ไป `verify/traffic/error?is_logged_in=false` ทันที; auth cookies ไม่ถ่ายทอดจาก Chrome จริงมายัง isolated profile ได้ (HttpOnly/SameSite); ใช้ bookmarklet → `--import` เป็น workflow หลักแทน
+- [~] ตรวจ Affiliate session แบบ background — blocked; `--check-session` ทำงานได้แต่ session ไม่ผ่าน bot detection
+- [~] วัด Product Discovery, Selection/Deduplication และ Offer Verification ต่อสินค้าใน live workflow — blocked
+- [~] เปรียบเทียบกับ offline baseline — blocked; T09-E benchmark ใช้เป็น structural baseline แทน
 
 ### T02 — Product extraction
 Goal: ลด browser context ที่ส่งให้ AI
