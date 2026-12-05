@@ -1,6 +1,6 @@
 """Build a plain 2×2 review grid from four separate album images.
 
-ใช้สำหรับ QA ดูว่าภาพ 4 ใบเข้ากันไหม ก่อนส่ง Codex สร้าง combined-preview-with-callouts.png
+ใช้สำหรับ QA ดูว่าภาพ 4 ใบเข้ากันไหม; ไม่สร้างภาพรวมที่มีข้อความ
 
 Usage:
     python scripts/combined_preview.py \

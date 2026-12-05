@@ -21,7 +21,6 @@ JSON format:
 """
 
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -56,104 +55,6 @@ def _find_font(size: int = 32) -> ImageFont.FreeTypeFont:
 # Drawing
 # ---------------------------------------------------------------------------
 
-def draw_callout(
-    draw: ImageDraw.ImageDraw,
-    text: str,
-    x: int,
-    y: int,
-    font: ImageFont.FreeTypeFont,
-    anchor: str = "center",
-    style: str = "pill",
-):
-    """วาด callout 1 ตัวบนรูป
-
-    style:
-        pill  — พื้นหลังสีขาวกึ่งโปร่งใส มุมมน (เหมือนแนวทาง.png)
-        shadow — ข้อความขาว + เงาดำ ไม่มีพื้นหลัง
-    """
-    bbox = font.getbbox(text)
-    text_w = bbox[2] - bbox[0]
-    text_h = bbox[3] - bbox[1]
-
-    pad_x = int(text_h * 0.6)
-    pad_y = int(text_h * 0.35)
-
-    # ตำแหน่ง anchor
-    if anchor == "left":
-        box_x = x
-    elif anchor == "right":
-        box_x = x - text_w - pad_x * 2
-    else:  # center
-        box_x = x - (text_w + pad_x * 2) // 2
-
-    box_y = y - (text_h + pad_y * 2) // 2
-
-    if style == "pill":
-        # พื้นหลังขาวกึ่งโปร่งใส + มุมมน
-        radius = (text_h + pad_y * 2) // 2
-        _draw_rounded_rect(
-            draw,
-            box_x, box_y,
-            box_x + text_w + pad_x * 2,
-            box_y + text_h + pad_y * 2,
-            radius=radius,
-            fill=(255, 255, 255, 210),
-        )
-        draw.text(
-            (box_x + pad_x, box_y + pad_y - bbox[1]),
-            text,
-            fill=(30, 30, 30),
-            font=font,
-        )
-    else:  # shadow
-        # เงาดำ
-        for dx, dy in [(-1, -1), (-1, 1), (1, -1), (1, 1), (0, 2), (2, 0)]:
-            draw.text(
-                (box_x + pad_x + dx, box_y + pad_y - bbox[1] + dy),
-                text,
-                fill=(0, 0, 0, 180),
-                font=font,
-            )
-        draw.text(
-            (box_x + pad_x, box_y + pad_y - bbox[1]),
-            text,
-            fill=(255, 255, 255),
-            font=font,
-        )
-
-
-def draw_pointer_line(
-    draw: ImageDraw.ImageDraw,
-    from_x: int,
-    from_y: int,
-    to_x: int,
-    to_y: int,
-    color: tuple = (255, 255, 255, 230),
-    width: int = 4,
-):
-    """วาดเส้นชี้ + arrowhead สามเหลี่ยมที่ปลาย สไตล์ clean เหมือน ref"""
-    angle = math.atan2(to_y - from_y, to_x - from_x)
-    # soft shadow (ไม่ harsh)
-    shadow = (0, 0, 0, 70)
-    draw.line([(from_x + 1, from_y + 1), (to_x + 1, to_y + 1)], fill=shadow, width=width)
-    # เส้นหลักขาว
-    draw.line([(from_x, from_y), (to_x, to_y)], fill=color, width=width)
-    # arrowhead สามเหลี่ยม
-    arrow_size = width * 5
-    left = (
-        to_x - arrow_size * math.cos(angle - math.pi / 5),
-        to_y - arrow_size * math.sin(angle - math.pi / 5),
-    )
-    right = (
-        to_x - arrow_size * math.cos(angle + math.pi / 5),
-        to_y - arrow_size * math.sin(angle + math.pi / 5),
-    )
-    draw.polygon(
-        [(to_x, to_y), (int(left[0]), int(left[1])), (int(right[0]), int(right[1]))],
-        fill=color,
-    )
-
-
 def _draw_rounded_rect(
     draw: ImageDraw.ImageDraw,
     x1: int, y1: int, x2: int, y2: int,
@@ -162,6 +63,48 @@ def _draw_rounded_rect(
 ):
     """วาดสี่เหลี่ยมมุมมน"""
     draw.rounded_rectangle([x1, y1, x2, y2], radius=radius, fill=fill)
+
+
+def draw_callout(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    x: int,
+    y: int,
+    font: ImageFont.FreeTypeFont,
+    anchor: str = "center",
+):
+    """วาด callout แบบ pill — พื้นขาวกึ่งโปร่งใส มุมมน text สีเข้ม"""
+    bbox = font.getbbox(text)
+    text_w = bbox[2] - bbox[0]
+    text_h = bbox[3] - bbox[1]
+
+    pad_x = int(text_h * 0.6)
+    pad_y = int(text_h * 0.35)
+
+    if anchor == "left":
+        box_x = x
+    elif anchor == "right":
+        box_x = x - text_w - pad_x * 2
+    else:
+        box_x = x - (text_w + pad_x * 2) // 2
+
+    box_y = y - (text_h + pad_y * 2) // 2
+    radius = (text_h + pad_y * 2) // 2
+
+    _draw_rounded_rect(
+        draw,
+        box_x, box_y,
+        box_x + text_w + pad_x * 2,
+        box_y + text_h + pad_y * 2,
+        radius=radius,
+        fill=(255, 255, 255, 210),
+    )
+    draw.text(
+        (box_x + pad_x, box_y + pad_y - bbox[1]),
+        text,
+        fill=(30, 30, 30),
+        font=font,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +116,6 @@ def overlay_callouts(
     callouts: list[dict],
     output_path: Path | None = None,
     font_size: int | None = None,
-    style: str = "pill",
 ) -> Path:
     """วาง callouts ทั้งหมดบนรูป แล้ว save
 
@@ -196,28 +138,7 @@ def overlay_callouts(
         cy = int(c["y"] * h)
         anchor = c.get("anchor", "center")
 
-        # pointer line (ถ้ามี target)
-        if "target_x" in c and "target_y" in c:
-            tx = int(c["target_x"] * w)
-            ty = int(c["target_y"] * h)
-            # คำนวณขนาด pill แล้วหาจุดขอบที่เส้นออก
-            _bbox = font.getbbox(c["text"])
-            _tw = _bbox[2] - _bbox[0]
-            _th = _bbox[3] - _bbox[1]
-            _half_w = (_tw + int(_th * 0.6) * 2) / 2
-            _half_h = (_th + int(_th * 0.35) * 2) / 2
-            _dx, _dy = tx - cx, ty - cy
-            _dist = math.hypot(_dx, _dy)
-            if _dist > 0:
-                _ux, _uy = _dx / _dist, _dy / _dist
-                _t = min(_half_w / max(abs(_ux), 1e-9), _half_h / max(abs(_uy), 1e-9))
-                edge_x = int(cx + _ux * _t)
-                edge_y = int(cy + _uy * _t)
-            else:
-                edge_x, edge_y = cx, cy
-            draw_pointer_line(draw, edge_x, edge_y, tx, ty)
-
-        draw_callout(draw, c["text"], cx, cy, font, anchor=anchor, style=style)
+        draw_callout(draw, c["text"], cx, cy, font, anchor=anchor)
 
     # composite
     result = Image.alpha_composite(img, overlay)
@@ -230,7 +151,7 @@ def overlay_callouts(
     return output_path
 
 
-def overlay_package(package_dir: Path, callouts_map: dict[str, list[dict]], style: str = "pill"):
+def overlay_package(package_dir: Path, callouts_map: dict[str, list[dict]]):
     """วาง callouts บนรูปทุกตัวใน package
 
     callouts_map: {"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}
@@ -252,7 +173,7 @@ def overlay_package(package_dir: Path, callouts_map: dict[str, list[dict]], styl
                 continue
 
         dst = out_dir / src.name
-        overlay_callouts(src, callouts, dst, style=style)
+        overlay_callouts(src, callouts, dst)
         results.append(dst)
         print(f"  Annotated: {dst}")
 
@@ -273,8 +194,6 @@ def main():
                         action="append", help="Add callout: TEXT X(0-1) Y(0-1)")
     parser.add_argument("--json", dest="json_file", help="Callouts JSON file")
     parser.add_argument("--package", help="Package directory")
-    parser.add_argument("--style", choices=["pill", "shadow"], default="pill",
-                        help="Callout style (default: pill)")
     parser.add_argument("--font-size", type=int, help="Font size (auto if omitted)")
     parser.add_argument("--demo", action="store_true",
                         help="Generate demo with sample callouts on input image")
@@ -305,7 +224,7 @@ def main():
             }, ensure_ascii=False, indent=2))
             sys.exit(1)
 
-        overlay_package(pkg, callouts_map, style=args.style)
+        overlay_package(pkg, callouts_map)
         return
 
     if not args.input:
@@ -332,7 +251,7 @@ def main():
         print("ต้องระบุ --callout, --json, หรือ --demo")
         sys.exit(1)
 
-    result = overlay_callouts(input_path, callouts, output_path, args.font_size, args.style)
+    result = overlay_callouts(input_path, callouts, output_path, args.font_size)
     print(f"Saved: {result}")
 
 

@@ -265,7 +265,7 @@ def validate(
                 continue
             callout = entries[0]
             words = str(callout.get("text", "")).split()
-            coords = ("x", "y", "target_x", "target_y")
+            coords = ("x", "y")
             if not 3 <= len(words) <= 6 or any(
                 not isinstance(callout.get(coord), (int, float))
                 or isinstance(callout.get(coord), bool)
