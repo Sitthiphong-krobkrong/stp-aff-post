@@ -44,6 +44,12 @@ HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 # 8 bits = ผิดพลาดได้ ~12.5% ของ 64 bits; ค่าเริ่มต้น conservative สำหรับ near-duplicate
 DHASH_DEFAULT_THRESHOLD = 8
 
+# Package types ที่ structural QA ยอมรับ — ทั้งคู่ต้องมี publish_allowed=false เสมอ
+# offline_test_only: test fixture ถาวร ไม่เผยแพร่ได้; รองรับ check-only และ assembly
+# production_qa_pending: package สินค้าจริงระหว่าง QA; รองรับ check-only เท่านั้น
+PRODUCTION_QA_PENDING = "production_qa_pending"
+VALID_PACKAGE_TYPES = frozenset({"offline_test_only", PRODUCTION_QA_PENDING})
+
 
 def _validate_threshold(value: int) -> None:
     """ตรวจสอบ dhash_threshold ให้เป็น int อยู่ในช่วง 0–64 (inclusive)"""
@@ -179,8 +185,10 @@ def validate(
         errors.append(_error("AFFILIATE_LINK_INVALID", "product.json:affiliate_link"))
     if not isinstance(product.get("sub_id"), str) or not product["sub_id"].strip():
         errors.append(_error("SUB_ID_MISSING", "product.json:sub_id"))
-    if post.get("package_type") != "offline_test_only" or post.get("publish_allowed") is not False:
-        errors.append(_error("UNSAFE_SOURCE", "post.json", "offline input must be test-only and publish_allowed=false"))
+    if post.get("package_type") not in VALID_PACKAGE_TYPES or post.get("publish_allowed") is not False:
+        errors.append(_error("UNSAFE_SOURCE", "post.json",
+                             "package_type must be offline_test_only or production_qa_pending; "
+                             "publish_allowed must be false"))
     if caption is not None:
         if caption != post.get("caption"):
             errors.append(_error("CAPTION_MISMATCH", "caption.txt/post.json:caption"))
@@ -369,12 +377,19 @@ def run(
         result["failed_checks"].extend(errors)
         result["near_duplicate_warnings"] = near_duplicates
         if not errors and not check_only and output is not None:
-            try:
-                result["output"] = str(assemble(source, output.resolve(), product, post))
-            except FileExistsError:
-                result["failed_checks"].append(_error("OUTPUT_EXISTS", str(output)))
-            except (OSError, ValueError, RuntimeError) as exc:
-                result["failed_checks"].append(_error("ASSEMBLY_FAILED", str(output), str(exc)))
+            if post is not None and post.get("package_type") == PRODUCTION_QA_PENDING:
+                result["failed_checks"].append(_error(
+                    "PRODUCTION_ASSEMBLY_NOT_ALLOWED", str(source),
+                    "production_qa_pending packages support --check-only only; "
+                    "assembly is for offline_test_only packages",
+                ))
+            else:
+                try:
+                    result["output"] = str(assemble(source, output.resolve(), product, post))
+                except FileExistsError:
+                    result["failed_checks"].append(_error("OUTPUT_EXISTS", str(output)))
+                except (OSError, ValueError, RuntimeError) as exc:
+                    result["failed_checks"].append(_error("ASSEMBLY_FAILED", str(output), str(exc)))
     result["ok"] = not result["failed_checks"]
     result["checked_images"] = 4 if result["ok"] else None
     result["elapsed_seconds"] = round(time.perf_counter() - start, 3)

@@ -63,6 +63,17 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - Move a package to `ready-to-post` only after its exact-item Affiliate link/Sub ID, archived listing image, and generated-image fidelity have been checked.
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง** — เปิด short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึงหน้าสินค้า Shopee ที่มี item ID ตรงกัน แล้วบันทึกผลใน `product.json` (`affiliate_link_destination_check`); ห้ามปล่อยให้ STP ตรวจเอง
 
+## Package schema (ต้องมีตั้งแต่สร้าง post.json)
+
+| Field | ค่า | หมายเหตุ |
+|-------|-----|----------|
+| `package_type` | `"production_qa_pending"` | สำหรับ package สินค้าจริงระหว่าง QA |
+| `publish_allowed` | `false` | บังคับ; STP ควบคุมการเผยแพร่ผ่าน Facebook |
+| `caption` | ข้อความเดียวกับ `caption.txt` | เขียนพร้อมกันจากแหล่งเดียว |
+| `product_name` | ต้องตรงกับ `product.json` | copy ตรงๆ ไม่ตัดหรือเพิ่ม |
+| `image_paths` | `["annotated/01-hero.png", "annotated/02-close-up.png", "annotated/03-wide-angle.png", "annotated/04-context.png"]` | canonical names เสมอ |
+| `image_callouts` | keys: `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` | ตรงกับ image_paths |
+
 ## Image generation rules
 - **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, แสงและบรรยากาศตามโจทย์ของ STP (รวมถึงฉากกลางคืน), จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
