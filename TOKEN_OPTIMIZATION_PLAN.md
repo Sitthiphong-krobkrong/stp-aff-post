@@ -178,7 +178,7 @@ Acceptance: resume ได้โดยไม่สร้างภาพที่�
 Goal: ยืนยันผลก่อน merge
 - [x] รัน regression tests — 99/99 passed (52 tests ใหม่จาก T02–T07 + 47 จาก T09); execution 0.63 s
 - [x] รายงาน token impact และข้อจำกัดใน `reports/T08_FINAL_REVIEW_REPORT.md` — ไม่อ้างเปอร์เซ็นต์โดยไม่มีข้อมูล; T01-B ยัง blocked
-- [ ] เปิด PR ให้เจ้าของ review ก่อน merge (T05–T07 unpushed; รอ push)
+- [x] push T05–T07 ขึ้น main (129c17d..aab8669); รอ STP review ใน git log / report
 Acceptance: มีหลักฐานผลทดสอบและข้อจำกัด ไม่อ้างเปอร์เซ็นต์ประหยัดโดยไม่มีข้อมูล
 
 ## Execution rules
