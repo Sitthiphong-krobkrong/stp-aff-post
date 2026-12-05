@@ -50,13 +50,18 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
    - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิงที่ resize แล้ว → copy ไฟล์ผลลัพธ์เข้า `output/`
    - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
+   - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีองค์ประกอบครบ 3 ส่วน:
+     1. **Scene authenticity** — ระบุฉากจริงในบ้าน เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`, `bedroom floor near closet` พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in)
+     2. **Camera imperfection** — ใส่ทุก call: `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
+     3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
+   - ตัวอย่าง prompt ที่ถูกต้อง: `"UGC photo, casual smartphone shot, [product] on [real scene], [natural/indoor light], slightly imperfect framing, natural handheld shake, no post-processing. NOT studio lighting, NOT clean backdrop, NOT advertising style"`
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
    - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4:
-     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3, "target_x": 0.5, "target_y": 0.5}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space**; ต้องมีทั้ง `x`, `y` (ตำแหน่ง pill) และ `target_x`, `target_y` (จุดที่ชี้ไป) ค่าต้องอยู่ใน [0, 1]
+     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space**; ใช้เพียง `x`, `y` สำหรับตำแหน่งข้อความ ค่าอยู่ใน [0, 1]
      2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
      3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
-   - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill; pointer line: white arrowhead + soft shadow ออกจากขอบ pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
+   - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill — พื้นขาวกึ่งโปร่งใส มุมมน text สีเข้ม; ไม่มีเส้นหรือลูกศร
 5. ตรวจ Structural QA ก่อน visual review (0 AI tokens):
    - `python scripts/pipeline.py qa --source <package-dir> --check-only` — ตรวจ rule-based ทั้งหมด (item ID, caption, hashtags, CTA, images, metadata) โดยไม่ใช้ AI
    - ถ้า `ok=false` ให้แก้ตาม `failed_checks` ก่อน ไม่ต้องทำ AI visual QA

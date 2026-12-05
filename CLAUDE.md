@@ -82,6 +82,10 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
 - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิงที่ resize แล้ว แล้ว copy ภาพจาก generated output เข้า `output/`
+- **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีครบ 3 ส่วน:
+  1. **Scene authenticity** — ระบุฉากจริงในบ้าน พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in) เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`
+  2. **Camera imperfection** — `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
+  3. **Negative block** — `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
 - สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม
@@ -89,9 +93,9 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
   - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)
 - ภาพรวมนี้ใช้สำหรับ QA เท่านั้น ไม่โพสต์ Facebook และไม่ใส่ในลำดับภาพ `post.json`; **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น และเลิกใช้แล้ว
 - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4 ด้วย `scripts/overlay.py --package <dir>`:
-  - เขียน `image_callouts` ลง `post.json` ก่อนรัน overlay — format: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3, "target_x": 0.5, "target_y": 0.5}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space** ภาษาไทย casual ชี้จุดเด่นที่เห็นจริงในรูปนั้น; ต้องมีทั้ง `x`, `y` (ตำแหน่ง pill) และ `target_x`, `target_y` (จุดที่ชี้ไป) ค่าต้องอยู่ใน [0, 1]
+  - เขียน `image_callouts` ลง `post.json` ก่อนรัน overlay — format: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space** ภาษาไทย casual และตรงกับสิ่งที่เห็นจริง; ใช้เพียง `x`, `y` สำหรับตำแหน่งข้อความ ค่าอยู่ใน [0, 1]
   - overlay.py อ่าน `image_callouts` จาก `post.json` อัตโนมัติ → ผลลัพธ์ใน `annotated/`
-  - font: Mali-Italic (assets/fonts/); style: pill (พื้นขาวกึ่งโปร่งใส มุมมน); อ้างอิงสไตล์จาก `output/แนวทาง.png`
+  - font: Sriracha-Regular (assets/fonts/); style: pill — พื้นขาวกึ่งโปร่งใส มุมมน text สีเข้ม; ไม่มีเส้นหรือลูกศร
   - หลัง overlay เสร็จ ให้อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` — รูปเหล่านี้คือสิ่งที่ STP upload ขึ้น Facebook
 - ห้ามใช้รูป original โดยตรง (ลิขสิทธิ์ร้านค้า)
 - ตรวจว่ารูปที่ gen สินค้าตรงกับของจริง ไม่บิดเบือน

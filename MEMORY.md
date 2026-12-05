@@ -16,6 +16,7 @@
 
 ## Image generation
 
+- STP ยืนยันให้ callout บนภาพเป็น **ตัวอักษรเท่านั้น** ไม่มีพื้น pill เส้น หรือลูกศร; `image_callouts` ใช้ `text`, `x`, `y` และ `overlay.py` ต้องไม่วาดเส้นแม้ metadata เก่าจะมี `target_x/target_y`
 - ใช้ **Codex `image_gen`** สำหรับภาพหลัก 4 UGC เท่านั้น — **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** (เปลือง token image_gen, ไม่ได้โพสต์, เลิกใช้แล้ว)
 - Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ; Codex `image_gen` ไม่ต้องเปิดหน้าเว็บ
 - `combined-preview.png` (grid เปล่า สำหรับ QA อย่างเดียว) ใช้ `scripts/combined_preview.py` — ไม่โพสต์ Facebook
