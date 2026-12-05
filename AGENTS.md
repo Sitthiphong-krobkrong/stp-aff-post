@@ -31,7 +31,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ทุก caption ต้องมี hashtag ที่ Agent คิดจากข้อมูลสินค้าจริง **3 แท็กพอดี** ในทั้ง `caption.txt` และ `post.json`; วางก่อนบรรทัด CTA เพื่อให้ `พิกัด: <link>` เป็นบรรทัดสุดท้าย และห้ามใช้แท็กที่สื่อ claim ที่ไม่มีหลักฐาน
    - ห้ามมี style label (`[Style A:]` ฯลฯ) ใน caption.txt หรือ post.json — save final clean text เท่านั้น
    - ค่าเริ่มต้นให้เน้นของใช้ในบ้าน/ของใช้ทั่วไป; ข้ามอาหาร เว้นแต่ STP ขอหมวดอาหารโดยตรง
-   - ตรวจประวัติ `output/published/` และ DB ทั้ง item ID และชนิดสินค้า; ถ้าสินค้าชนิดเดียวกันหรือใกล้เคียงโพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล ไม่เสนอเป็นสินค้าขาด
+   - ตรวจ `output/published_index.json` (อ่านไฟล์เดียว) ด้วย item_id และ product_type แทนการ scan `output/published/` ทีละ folder; ถ้า item_id ตรงหรือ product_type ใกล้เคียงกับที่โพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล; อัปเดต published_index.json ทุกครั้งที่ package ย้ายไป `output/published/`
    - ก่อนเลือกไปทำ package ต้องยืนยันว่า Affiliate offer กับ listing เป็น item ID เดียวกัน และตรวจชื่อ รายละเอียดที่ใช้เขียน caption ยอดขาย และค่าคอมช่องทางโซเชียลมีเดียจากต้นทาง; หากยังยืนยันไม่ได้ ให้คงไว้เป็น candidate พร้อมระบุสิ่งที่ขาด
    - คะแนนจาก `scripts/select.py` ใช้เรียงลำดับเฉพาะสินค้าที่ผ่านการตรวจหมวดและความซ้ำแล้ว ไม่ใช้คะแนนสูงแทนการยืนยัน offer, affiliate link/Sub ID, ภาพอ้างอิง หรือความตรงของข้อมูลสินค้า
    - **Minimum commission gate: ค่าคอมโดยประมาณต่อ 1 ออเดอร์ (`ราคา × อัตราค่าคอมช่องทางโซเชียล`) ต้องได้ ≥ ฿20** — archive candidate ที่ไม่ผ่านเกณฑ์นี้พร้อมระบุเหตุผล `commission_below_threshold`; STP สามารถ override ด้วยตนเองได้ในกรณีพิเศษ
