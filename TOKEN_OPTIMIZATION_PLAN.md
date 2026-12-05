@@ -3,12 +3,20 @@
 ## Goal
 ลด text token ต่อโพสต์ที่ผ่าน QA โดยไม่ลดคุณภาพภาพและเนื้อหา ลดงานซ้ำและการเรียก AI ที่ไม่จำเป็น โดยคง Hero + 3 parallel images และไม่แก้ main โดยตรง
 
-## Next execution priority (2026-12-05)
+## Status summary (2026-12-05)
 
-T01-A reviewed: QA/package assembly accounts for 76.2% of cumulative input and 17/23 model usage records; 99.2% of total input was cached. This is not a quota or cost attribution. T01-B remains blocked by browser access. Owner approved prioritizing T09 below before T02–T08. Preserve existing task IDs.
+| Task | Status |
+|------|--------|
+| T09 implementation and merge | **Completed** — merged to `main` (d0753a8) |
+| T09 production pilot | **Pending** — not yet executed on a live product package |
+| T09 production integration | **Not validated** — pending first real-product run after pilot |
+| T01-B online baseline | **Blocked** — requires background Affiliate browser session |
+| T02–T08 optimizations | **Pending** — not started |
+
+---
 
 ### T09 — Deterministic QA and package assembly
-Status: **Implemented — pending review** (see `reports/T09_QA_ASSEMBLY_REPORT.md`, `reports/T09_B_HARDENING_REPORT.md`)
+Status: **Merged to main** (commit `d0753a8`, 2026-12-05; see `reports/T09_F_FINAL_REVIEW_REPORT.md`)
 Goal: move rule-based checks and package assembly from agent loops to existing Python tooling, preserving visual QA and production gates.
 - [x] Inspect existing QA, overlay and assembly scripts; reuse rather than duplicate.
 - [x] Add a deterministic offline validation/assembly command with compact machine-readable results (pass/fail, error codes, failed checks, paths); nonzero exit on failure.
@@ -51,7 +59,7 @@ Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
 - [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
 
 #### T09-F — Final Technical Review and Merge Readiness
-Status: **Completed** (see `reports/T09_F_FINAL_REVIEW_REPORT.md`)
+Status: **Completed and merged** (see `reports/T09_F_FINAL_REVIEW_REPORT.md`)
 - [x] Code review: 25 files, +2,310/-1 lines; no new defects found; 3 prior T09-C defects closed.
 - [x] Regression tests: 40/40 passed (6 pipeline gates + 34 qa_assemble).
 - [x] Backward compatibility: `prepare`/`assemble`/`status` confirmed unaffected; lazy import verified.
