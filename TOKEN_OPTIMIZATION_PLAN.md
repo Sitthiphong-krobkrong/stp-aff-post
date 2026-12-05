@@ -8,8 +8,8 @@
 | Task | Status |
 |------|--------|
 | T09 implementation and merge | **Completed** — merged to `main` (d0753a8) |
-| T09 production pilot | **Pending** — not yet executed on a live product package |
-| T09 production integration | **Not validated** — pending first real-product run after pilot |
+| T09 production pilot | **BLOCKED** — integration gaps found (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`) |
+| T09 production integration | **NOT READY** — image naming convention and post.json safety fields misaligned with existing workflow |
 | T01-B online baseline | **Blocked** — requires background Affiliate browser session |
 | T02–T08 optimizations | **Pending** — not started |
 
@@ -82,6 +82,15 @@ Status: **Completed** (see `reports/T09_E_BENCHMARK_REPORT.md`)
 - [x] Updated README.md: added Architecture + Tech Stack sections.
 - [x] Updated WORKFLOW.md: added Optimized Workflow flowchart, Responsibility Matrix, Production Gates, Feature Status.
 - [x] 40 regression tests pass.
+
+#### T09-P — Production Pilot
+Status: **BLOCKED** (see `reports/T09_P_PRODUCTION_PILOT_REPORT.md`)
+- [x] Pilot A (T01-A fixture, standard conventions): Structural QA PASS (0.128 s, 0 AI tokens); Visual QA PASS.
+- [x] Pilot B (CIVAGO real production package): Structural QA FAIL — 10 errors; 5 root causes.
+- [ ] Image naming convention decision required: `IMAGE_NAMES` enforces `02-close-up/03-wide-angle/04-context`; all 7 current production packages use `02-use/03-detail/04-lifestyle`.
+- [ ] post.json must include `publish_allowed=false` and `package_type=offline_test_only` at QA time.
+- [ ] caption must be stored in post.json at caption-creation time.
+- [ ] Re-run pilot on a new real package created under aligned workflow after above decisions.
 
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
 
