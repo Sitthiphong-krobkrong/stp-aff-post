@@ -46,8 +46,8 @@ class ItemIdDedupTests(unittest.TestCase):
             ids = pipeline._get_posted_item_ids()
         self.assertIn("99887766554", ids)
 
-    def test_item_id_from_all_stages_included(self):
-        """ตรวจ item_id จากทุก stage: ready, published, archive, candidates, qa-pending"""
+    def test_in_use_includes_all_stages(self):
+        """_get_in_use_item_ids ต้องรวมทุก stage รวม candidates และ qa-pending"""
         with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
             root = Path(d)
             stages = {
@@ -65,9 +65,30 @@ class ItemIdDedupTests(unittest.TestCase):
             mock_repo = MagicMock()
             mock_repo.get_posted_item_ids.return_value = set()
             stack.enter_context(patch("scripts.db.sqlite_repo.SQLiteProductRepository", return_value=mock_repo))
-            ids = pipeline._get_posted_item_ids()
+            ids = pipeline._get_in_use_item_ids()
         for expected_id in stages.values():
             self.assertIn(expected_id, ids)
+
+    def test_posted_excludes_candidates_and_qa_pending(self):
+        """_get_posted_item_ids ต้องไม่รวม candidates และ qa-pending"""
+        with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
+            root = Path(d)
+            # candidate และ qa-pending ที่ยังไม่โพสต์
+            (root / "candidates" / "2026-12-08" / "pkg-c").mkdir(parents=True)
+            (root / "candidates" / "2026-12-08" / "pkg-c" / "product.json").write_text(
+                json.dumps({"item_id": "CANDIDATE_ID"})
+            )
+            (root / "qa-pending" / "pkg-q").mkdir(parents=True)
+            (root / "qa-pending" / "pkg-q" / "product.json").write_text(
+                json.dumps({"item_id": "QA_PENDING_ID"})
+            )
+            self._patch_dirs(stack, root)
+            mock_repo = MagicMock()
+            mock_repo.get_posted_item_ids.return_value = set()
+            stack.enter_context(patch("scripts.db.sqlite_repo.SQLiteProductRepository", return_value=mock_repo))
+            ids = pipeline._get_posted_item_ids()
+        self.assertNotIn("CANDIDATE_ID", ids)
+        self.assertNotIn("QA_PENDING_ID", ids)
 
     def test_db_ids_merged_with_file_ids(self):
         """item_id จาก DB ต้องรวมกับ item_id จากไฟล์"""
@@ -84,8 +105,8 @@ class ItemIdDedupTests(unittest.TestCase):
         self.assertIn("FILE_ID", ids)
         self.assertIn("DB_ID", ids)
 
-    def test_db_error_raises_runtime_error(self):
-        """DB error ต้องไม่กลืน — ต้อง raise RuntimeError เพื่อหยุดการทำงานปลอดภัย"""
+    def test_posted_db_error_raises_runtime_error(self):
+        """_get_posted_item_ids DB error ต้องไม่กลืน — raise RuntimeError"""
         with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
             root = Path(d)
             self._patch_dirs(stack, root)
@@ -94,6 +115,18 @@ class ItemIdDedupTests(unittest.TestCase):
             stack.enter_context(patch("scripts.db.sqlite_repo.SQLiteProductRepository", return_value=mock_repo))
             with self.assertRaises(RuntimeError) as ctx:
                 pipeline._get_posted_item_ids()
+        self.assertIn("DB error", str(ctx.exception))
+
+    def test_in_use_db_error_raises_runtime_error(self):
+        """_get_in_use_item_ids DB error ต้องไม่กลืน — raise RuntimeError"""
+        with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
+            root = Path(d)
+            self._patch_dirs(stack, root)
+            mock_repo = MagicMock()
+            mock_repo.get_posted_item_ids.side_effect = Exception("DB locked")
+            stack.enter_context(patch("scripts.db.sqlite_repo.SQLiteProductRepository", return_value=mock_repo))
+            with self.assertRaises(RuntimeError) as ctx:
+                pipeline._get_in_use_item_ids()
         self.assertIn("DB error", str(ctx.exception))
 
 

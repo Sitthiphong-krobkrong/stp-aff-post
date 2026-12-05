@@ -48,10 +48,10 @@ POST_TIMES = ["07:00", "12:00", "18:00"]
 ALBUM_SIZE = 4
 
 
-def _get_posted_item_ids() -> set[str]:
-    """รวม item_id จากทุก stage เพื่อ dedup"""
+def _scan_item_ids(dirs: tuple) -> set[str]:
+    """ดึง item_id จากไฟล์ product.json ใน directories ที่กำหนด"""
     ids: set[str] = set()
-    for base in (READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR):
+    for base in dirs:
         if not base.exists():
             continue
         for pj in base.rglob("product.json"):
@@ -62,7 +62,27 @@ def _get_posted_item_ids() -> set[str]:
                     ids.add(iid)
             except (OSError, json.JSONDecodeError):
                 continue
-    # DB
+    return ids
+
+
+def _get_posted_item_ids() -> set[str]:
+    """รวม item_id ที่โพสต์จริงแล้วหรือ commit แล้ว (PUBLISHED + READY + ARCHIVE + DB)
+    ไม่รวม candidates และ qa-pending — ใช้ตรวจว่าสินค้าโพสต์ไปจริงหรือยัง"""
+    ids = _scan_item_ids((READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR))
+    try:
+        from scripts.db.sqlite_repo import SQLiteProductRepository
+        repo = SQLiteProductRepository()
+        ids |= repo.get_posted_item_ids()
+        repo.close()
+    except Exception as e:
+        raise RuntimeError(f"DB error reading posted item IDs — cannot safely dedup: {e}") from e
+    return ids
+
+
+def _get_in_use_item_ids() -> set[str]:
+    """รวม item_id ทุก stage รวม candidates และ qa-pending
+    ใช้ใน prepare() เพื่อไม่ให้ pool หยิบสินค้าที่กำลังทำอยู่ซ้ำ"""
+    ids = _scan_item_ids((READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR))
     try:
         from scripts.db.sqlite_repo import SQLiteProductRepository
         repo = SQLiteProductRepository()
@@ -208,7 +228,7 @@ def prepare(target_date: str, count: int = 3):
 
     # 1. Load pool + dedup
     pool = _load_pool()
-    posted_ids = _get_posted_item_ids()
+    posted_ids = _get_in_use_item_ids()
     print(f"Pool: {len(pool)} products, {len(posted_ids)} already used")
 
     # filter หมวดอาหารออก (default rule) + item_id dedup
@@ -441,7 +461,7 @@ def status():
         print("  (none)")
 
     # Pool stats
-    posted_ids = _get_posted_item_ids()
+    posted_ids = _get_in_use_item_ids()
     try:
         pool = _load_pool()
         available = [p for p in pool if p.item_id and p.item_id not in posted_ids]

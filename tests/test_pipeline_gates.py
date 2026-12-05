@@ -25,7 +25,9 @@ class PipelineGateTests(unittest.TestCase):
                 patch.object(pipeline, "CANDIDATES_DIR", root / "candidates"),
                 patch.object(pipeline, "QA_PENDING_DIR", root / "qa-pending"),
             ):
-                self.assertIn("22642838494", pipeline._get_posted_item_ids())
+                # qa-pending อยู่ใน "in use" (ไม่ให้ pool หยิบซ้ำ) แต่ไม่ใช่ "posted" จริง
+                self.assertIn("22642838494", pipeline._get_in_use_item_ids())
+                self.assertNotIn("22642838494", pipeline._get_posted_item_ids())
                 self.assertIn("ZAMOTO กระจกห้องน้ำ", pipeline._get_posted_names())
 
     def test_extract_item_id_from_affiliate_landing_redirect(self):
