@@ -52,6 +52,11 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
      2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
      3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
    - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill; pointer line: white arrowhead + soft shadow ออกจากขอบ pill; อ้างอิงสไตล์จาก `output/แนวทาง.png`
+5. ตรวจ Structural QA ก่อน visual review (0 AI tokens):
+   - `python scripts/pipeline.py qa --source <package-dir> --check-only` — ตรวจ rule-based ทั้งหมด (item ID, caption, hashtags, CTA, images, metadata) โดยไม่ใช้ AI
+   - ถ้า `ok=false` ให้แก้ตาม `failed_checks` ก่อน ไม่ต้องทำ AI visual QA
+   - ถ้า `ok=true` ค่อยทำ AI visual/semantic QA (product fidelity, scene, callout readability)
+   - สำหรับ test package assembly เพิ่ม `--output output/research/image-tests/<test-name>` (output ต้องอยู่ใต้ `output/research/image-tests/` เท่านั้น)
 6. บันทึกจำนวนภาพที่เลือก เหตุผล prompt เครื่องมือ รูปต้นทาง และไฟล์ผลลัพธ์ใน `image-generation.md`
    - ก่อนย้าย package เข้า `output/ready-to-post/` ต้องมีไฟล์ภาพอ้างอิงจริงจาก listing อยู่ใน `original/` อย่างน้อย 1 ไฟล์ และตรวจให้ตรงกับ item ID/listing เดียวกัน; URL หรือ `source.md` อย่างเดียวใช้แทนไฟล์ภาพไม่ได้
    - **ก่อนย้าย package เข้า `ready-to-post/` agent ต้องเปิด affiliate short link ในเบราว์เซอร์ตรวจว่า redirect ไปถึง item ID ที่ถูกต้อง** แล้วบันทึกผลใน `product.json`; ห้ามปล่อยให้ STP ตรวจเอง

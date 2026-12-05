@@ -13,6 +13,12 @@ Usage:
 
     # ดู status
     python scripts/pipeline.py status
+
+    # Deterministic offline QA + package assembly (opt-in; ไม่ modify production)
+    python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --check-only
+    python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --output output/research/image-tests/out
+    python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --check-only --require-live
+    python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --output output/research/image-tests/out --dhash-threshold 12
 """
 
 import json
@@ -437,11 +443,62 @@ def status():
 
 
 # ---------------------------------------------------------------------------
+# QA subcommand — delegates to qa_assemble; never touches production packages
+# ---------------------------------------------------------------------------
+
+def run_qa(
+    source: str,
+    output: str | None,
+    *,
+    check_only: bool,
+    require_live: bool,
+    dhash_threshold: int,
+) -> None:
+    """Deterministic offline QA + isolated package assembly (opt-in).
+
+    ไม่เขียนอะไรไปยัง ready-to-post หรือ published; ผลลัพธ์จะอยู่ใน
+    output/research/image-tests/ เท่านั้น; production gates ไม่เปลี่ยนแปลง
+    """
+    import json
+    from pathlib import Path as _Path
+
+    from scripts.qa_assemble import DHASH_DEFAULT_THRESHOLD, run as qa_run
+
+    result, code = qa_run(
+        _Path(source),
+        _Path(output) if output else None,
+        check_only=check_only,
+        require_live=require_live,
+        dhash_threshold=dhash_threshold,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if result.get("near_duplicate_warnings"):
+        print(
+            f"\nWARNING: {len(result['near_duplicate_warnings'])} near-duplicate image pair(s) detected "
+            f"(dHash threshold={dhash_threshold}). Visual review required."
+        )
+    raise SystemExit(code)
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
 def main():
     import argparse
+
+    # qa_assemble imported lazily inside the qa branch to avoid loading it for
+    # prepare / assemble / status (backward compat)
+    _QA_DHASH_DEFAULT = 8  # must stay in sync with qa_assemble.DHASH_DEFAULT_THRESHOLD
+
+    def _qa_threshold_type(value: str) -> int:
+        try:
+            v = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"ต้องเป็น integer, ได้รับ: {value!r}")
+        if not 0 <= v <= 64:
+            raise argparse.ArgumentTypeError(f"ต้องอยู่ในช่วง 0–64, ได้รับ: {v}")
+        return v
 
     parser = argparse.ArgumentParser(description="Daily posting pipeline")
     sub = parser.add_subparsers(dest="command")
@@ -458,6 +515,21 @@ def main():
     # status
     sub.add_parser("status", help="Show current pipeline status")
 
+    # qa — deterministic offline QA and isolated package assembly
+    qa_parser = sub.add_parser(
+        "qa",
+        help="Deterministic offline QA + isolated package assembly (opt-in; never touches production)",
+    )
+    qa_parser.add_argument("--source", required=True, help="Existing offline test package directory")
+    qa_parser.add_argument("--output", help="New isolated test-package path (omit for --check-only)")
+    qa_parser.add_argument("--check-only", action="store_true", help="Validate without assembling an output package")
+    qa_parser.add_argument("--require-live", action="store_true", help="Require same-day offer, commission and link evidence")
+    qa_parser.add_argument(
+        "--dhash-threshold", type=_qa_threshold_type, default=_QA_DHASH_DEFAULT,
+        metavar="BITS",
+        help=f"Hamming distance threshold for near-duplicate warning (default: {_QA_DHASH_DEFAULT}; range 0-64)",
+    )
+
     args = parser.parse_args()
 
     if args.command == "prepare":
@@ -466,6 +538,14 @@ def main():
         assemble(args.handoff)
     elif args.command == "status":
         status()
+    elif args.command == "qa":
+        run_qa(
+            args.source,
+            args.output,
+            check_only=args.check_only,
+            require_live=args.require_live,
+            dhash_threshold=args.dhash_threshold,
+        )
     else:
         parser.print_help()
 

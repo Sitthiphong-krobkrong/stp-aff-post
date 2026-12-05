@@ -33,6 +33,8 @@
 
 ## Token efficiency
 
+- T09 deterministic offline QA/assembly is `scripts/qa_assemble.py`; report and CLI examples are in `reports/T09_QA_ASSEMBLY_REPORT.md`. It only writes isolated `output/research/image-tests/` packages with `publish_allowed=false`; the T01-A full-image fixture is local/ignored, and visual plus live commercial checks remain pending after deterministic pass
+- T01-A offline baseline (Kades item 41208544581) อยู่ใน `reports/T01_BASELINE_REPORT.md` และ `reports/evidence/T01-A/`: จับ counter ระดับ Codex session แบบ start/end ต่อ stage ได้แล้ว; test package อยู่ใต้ ignored `output/research/image-tests/T01-A-2026-12-05-kades/` และ `publish_allowed=false`. ภาพ 4 calls, image token usage ไม่มี telemetry; T01-B live offer/commission/link ยัง pending จึงห้ามใช้ test package เป็น production
 - **STP ไม่ต้องการให้หน้าเว็บเปิดหรือเด้งบนจอ:** ทั้ง Codex และ Claude ใช้ CLI, API ที่ได้รับอนุญาต หรือ browser แบบ headless/background เท่านั้น; ห้ามสลับหน้าต่าง/แท็บ Chrome ของ STP เอง หาก session Affiliate ใช้เบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending และสิ่งที่ขาด ห้าม fallback เป็น browser ที่มองเห็น เว้นแต่ STP สั่งเปิดจอครั้งนั้นชัดเจน
 - เริ่ม `python3 scripts/pipeline.py status` และ DB/`output/research/` ก่อนเสมอ; ใช้ browser เบื้องหลังเฉพาะเมื่อต้องตรวจ offer/listing สด สร้าง Affiliate link/Sub ID หรือตรวจ redirect และตรวจโปรไฟล์พร้อมแท็บ/URL โดยไม่เปลี่ยนหน้าจอก่อนใช้
 - หลีกเลี่ยง screenshot ที่ไม่จำเป็น

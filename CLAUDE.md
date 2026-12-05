@@ -17,9 +17,10 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 2. SELECT   — ตรวจหมวด ความซ้ำ และ offer/listing ให้ตรงกัน แล้วเทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
 3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
 4. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
-5. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
-6. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
-7. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
+5. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
+6. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
+7. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
+8. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 ```
 
 ## Daily posting cadence

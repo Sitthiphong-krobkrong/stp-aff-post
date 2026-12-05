@@ -1,0 +1,152 @@
+# Token Optimization Plan
+
+## Goal
+ลด text token ต่อโพสต์ที่ผ่าน QA โดยไม่ลดคุณภาพภาพและเนื้อหา ลดงานซ้ำและการเรียก AI ที่ไม่จำเป็น โดยคง Hero + 3 parallel images และไม่แก้ main โดยตรง
+
+## Next execution priority (2026-12-05)
+
+T01-A reviewed: QA/package assembly accounts for 76.2% of cumulative input and 17/23 model usage records; 99.2% of total input was cached. This is not a quota or cost attribution. T01-B remains blocked by browser access. Owner approved prioritizing T09 below before T02–T08. Preserve existing task IDs.
+
+### T09 — Deterministic QA and package assembly
+Status: **Implemented — pending review** (see `reports/T09_QA_ASSEMBLY_REPORT.md`, `reports/T09_B_HARDENING_REPORT.md`)
+Goal: move rule-based checks and package assembly from agent loops to existing Python tooling, preserving visual QA and production gates.
+- [x] Inspect existing QA, overlay and assembly scripts; reuse rather than duplicate.
+- [x] Add a deterministic offline validation/assembly command with compact machine-readable results (pass/fail, error codes, failed checks, paths); nonzero exit on failure.
+- [x] Validate exactly four distinct decodable square images, expected upload order (Hero, Close-up, Wide Angle, Context), required metadata/references, caption rules (three hashtags and CTA last), and file/path consistency using existing repository rules.
+- [x] Automate existing callout rendering and preview/package assembly where deterministic; keep semantic callout placement and visual product fidelity, composition and readability under human/AI review.
+- [x] Fail closed for missing inputs, invalid files or unverified live offer/commission/link; offline test output must stay isolated with publish_allowed=false. Do not weaken existing production gates.
+- [x] Test with the existing T01-A Kades images and metadata; include negative tests (missing/duplicate/corrupt image, wrong order, invalid caption, unverified offer). Do not regenerate images or access Shopee.
+- [x] Verify reruns are safe and do not overwrite production packages; preserve existing CLI compatibility and Hero + 3 parallel workflow.
+- [x] Report test results, command examples, changed files, limitations and measured local execution time in reports/T09_QA_ASSEMBLY_REPORT.md; commit and push this branch, then stop for review.
+
+#### T09-B — QA Hardening and Pipeline Integration
+Status: **Implemented — pending review** (see `reports/T09_B_HARDENING_REPORT.md`)
+- [x] Add perceptual dHash near-duplicate detection (manual PIL implementation; no new dependencies).
+- [x] Near-duplicates reported as `near_duplicate_warnings` for visual review; not auto-rejected; threshold configurable via `--dhash-threshold` (default: 8 bits).
+- [x] SHA-256 exact duplicate detection preserved unchanged.
+- [x] Integrate `qa_assemble` into `pipeline.py` as explicit `qa` subcommand (opt-in); no default behavior changed.
+- [x] `run_qa()` delegates entirely to `qa_assemble.run()`; production paths, gates, overlay, combine_preview, and publishing gates untouched.
+- [x] 7 new dHash unit tests added; total 28 tests (6 pipeline gates + 22 qa_assemble) pass.
+- [x] T01-A real images confirmed: no near-duplicate warnings at default threshold=8.
+- [x] Measured execution time: check-only ~0.1 s, full assembly ~0.9 s.
+
+#### T09-C — Validation Hardening and Benchmark Preparation
+Status: **Implemented — pending review** (see `reports/T09_C_VALIDATION_REPORT.md`)
+- [x] Add `_validate_threshold()` enforcing int in 0–64; raises `ValueError` from Python API, returns `INVALID_THRESHOLD` error from `run()`.
+- [x] CLI `--dhash-threshold` validated by `_cli_threshold_type` in `qa_assemble.py` and `_qa_threshold_type` in `pipeline.py` (argparse exit 2 on invalid input).
+- [x] `pipeline.py main()` lazy-imports `qa_assemble` only inside `qa` branch; `prepare`/`assemble`/`status` no longer pull in qa_assemble unnecessarily.
+- [x] Fixed misleading test `test_dhash_completely_different_images_high_distance` → `test_dhash_uniform_images_always_hash_to_zero` with accurate docstring and assertions.
+- [x] 12 new tests added (ThresholdValidationTests ×7, JsonOutputTests ×2, BackwardCompatTests ×3); total 40 tests all pass.
+- [x] Reconciled test count: 6 pipeline gates + 34 qa_assemble = 40 total (T09-B report cited 28, which omitted new T09-C tests).
+- [x] Token benchmark template prepared in `reports/T09_TOKEN_BENCHMARK_PLAN.md`; benchmark not yet executed.
+
+#### T09-D — Claude Code Token Benchmark
+Status: **Completed** (see `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`)
+- [x] Executed optimized T09 benchmark on T01-A package; 3-run stable timing: check-only 0.101 s, full assembly 0.934 s.
+- [x] Confirmed 0 AI tokens, 0 AI calls, 0 near-duplicate warnings for T09 path.
+- [x] Assembled package verified: 4 annotated frames, `publish_allowed=false`, correct upload order.
+- [x] T01-A Codex reference (QA+assembly): 2,376,059 input / 4,565 output / 17 model calls / 109.541 s.
+- [x] Token reduction: 100% / execution time −99.1% for structural QA+assembly phase only. AI visual and semantic QA are not in T09 scope and still require AI; end-to-end token savings are non-zero.
+- [x] Noted: Claude Code baseline token measurement not feasible from within session; cross-model comparison caveat documented. Reduction to zero (structural phase) is model-independent.
+- [x] Updated benchmark plan with measured results; created `reports/T09_D_CLAUDE_BENCHMARK_REPORT.md`.
+
+#### T09-F — Final Technical Review and Merge Readiness
+Status: **Completed** (see `reports/T09_F_FINAL_REVIEW_REPORT.md`)
+- [x] Code review: 25 files, +2,310/-1 lines; no new defects found; 3 prior T09-C defects closed.
+- [x] Regression tests: 40/40 passed (6 pipeline gates + 34 qa_assemble).
+- [x] Backward compatibility: `prepare`/`assemble`/`status` confirmed unaffected; lazy import verified.
+- [x] Production safety: all 5 gates verified by code inspection (`publish_allowed=false`, `OUTPUT_NOT_ISOLATED`, `PROTECTED_SOURCE`, `PROTECTED_OUTPUT`, `OUTPUT_EXISTS`).
+- [x] AGENTS.md: added step 5 (structural QA — `pipeline.py qa --check-only`); CLAUDE.md synced.
+- [x] Production pilot checklist prepared in report; not executed.
+- [x] Merge readiness: **READY**.
+
+#### T09-E — Benchmark Completion and Architecture Documentation
+Status: **Completed** (see `reports/T09_E_BENCHMARK_REPORT.md`)
+- [x] Confirmed Claude Code session JSONL logs at `~/.claude/projects/.../session.jsonl` contain per-turn `cache_creation_input_tokens`, `cache_read_input_tokens`, `input_tokens`, `output_tokens`.
+- [x] Measured token deltas via JSONL snapshots before/after each isolated QA run (same session, claude-sonnet-4-6).
+- [x] Baseline (AI structural + visual QA): cache_creation 35,964 / cache_read 1,890,847 / output 3,137 tokens.
+- [x] Optimized (Python structural + AI visual QA): cache_creation 20,313 / cache_read 1,595,328 / output 3,133 tokens.
+- [x] cache_creation reduction: −43.5% (structural text files no longer loaded into AI context).
+- [x] cache_read reduction: −15.6% (shorter conversation footprint carried forward).
+- [x] Output tokens unchanged: −0.1% (equivalent visual/semantic QA work in both runs).
+- [x] Python structural QA execution: 0.105 s.
+- [x] Both runs: QA Pass, same acceptance criteria.
+- [x] Updated README.md: added Architecture + Tech Stack sections.
+- [x] Updated WORKFLOW.md: added Optimized Workflow flowchart, Responsibility Matrix, Production Gates, Feature Status.
+- [x] 40 regression tests pass.
+
+Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
+
+## Checklist
+
+### T01 — Baseline
+Goal: วัดต้นทุนเดิมก่อนปรับ
+Status: **Partially Completed** — T01-A Offline Baseline เสร็จ; T01-B Online Baseline ยัง Pending เพราะ Affiliate browser session (ดู `reports/T01_BASELINE_REPORT.md`)
+- [ ] บันทึก input/output tokens, calls, retries, latency และจำนวนโพสต์ผ่าน QA
+- [x] บันทึก input/cached input/output tokens และ model usage records ระดับ Codex session จาก log จริง
+- [x] บันทึก image calls, retry ที่สังเกตได้, เวลาของ image phase และผล QA ของ historical package 1 สินค้า
+- [ ] วัด text tokens, AI calls, retries, execution time และ QA pass rate ต่อสินค้าใน workflow ที่รันครบจริง
+- [x] แยก image generation usage จาก text usage; ไม่ประมาณเป็นค่าจริงเมื่อไม่มี telemetry
+Acceptance: มี baseline และวิธีวัดซ้ำได้
+
+#### T01-A — Offline Baseline
+- [x] เลือกสินค้าเดิม 1 รายการที่มี product JSON และ reference image จริง
+- [x] จับ Codex token counter ก่อนและหลัง caption/prompt, Hero, 3 parallel images และ QA/test package
+- [x] สร้าง caption, Hero และภาพอีก 3 ใบ; ตรวจภาพและประกอบ test package แยกจาก production
+- [x] บันทึก input, cached input, output, model usage records, image calls, retry ที่สังเกตได้และเวลา โดยไม่สมมติ image token
+- [x] สรุป hotspot พร้อมขอบเขตของข้อมูลที่วัดได้ในรายงาน
+
+#### T01-B — Online Baseline
+- [ ] ตรวจ Affiliate session แบบ background และ offer/commission/link สด
+- [ ] วัด Product Discovery, Selection/Deduplication และ Offer Verification ต่อสินค้าใน live workflow
+- [ ] เปรียบเทียบกับ offline baseline โดยคง QA และ Hero + 3 parallel images
+
+### T02 — Product extraction
+Goal: ลด browser context ที่ส่งให้ AI
+- [ ] ตรวจ scraper และ session handling เดิม
+- [ ] ให้ Python/Playwright ดึง structured data โดยไม่ใช้ AI ควบคุมทุกคลิก
+- [ ] หยุดและแจ้งเมื่อ session หมดอายุ
+Acceptance: ทดสอบ extraction และ login expiry ได้
+
+### T03 — SQLite deduplication
+Goal: ไม่สร้างงานซ้ำ
+- [ ] ตรวจ schema และสถานะ posts เดิม
+- [ ] ใช้ shop ID + product ID เป็น identity และตรวจประวัติก่อนสร้างภาพ
+- [ ] ป้องกัน concurrent duplicate และไม่กลืน DB errors
+Acceptance: สินค้าเดียวกันต่าง affiliate URL ไม่สร้างงานซ้ำ; DB error หยุดอย่างปลอดภัย
+
+### T04 — Commission filter
+Goal: ไม่ใช้ AI กับสินค้าที่ไม่ผ่านเกณฑ์
+- [ ] บังคับ estimated commission > 20 THB ก่อน ranking และ AI calls
+- [ ] ทดสอบ boundary และข้อมูลค่าคอมที่ไม่ครบ
+Acceptance: 20 บาทหรือต่ำกว่าไม่ผ่าน; ข้อมูลไม่ครบไม่ถูกเลือกโดยอัตโนมัติ
+
+### T05 — Affiliate link QA
+Goal: ลดการสร้างภาพให้ลิงก์เสีย
+- [ ] ตรวจ redirect และ product identity ก่อน generation
+- [ ] แยก invalid link จาก transient error และ login challenge
+Acceptance: ลิงก์เสียไม่เข้าสู่ image generation; transient error มี bounded retry
+
+### T06 — Agent context
+Goal: ลด prompt/context ซ้ำ
+- [ ] ตรวจ AGENTS.md, CLAUDE.md, MEMORY.md และ prompt templates
+- [ ] แยก task-specific context โดยรักษากฎสำคัญ
+- [ ] สร้าง prompt ทั้ง 4 ภาพจาก product context เดียวเมื่อเหมาะสม
+Acceptance: วัด token ก่อนหลังและตรวจคุณภาพ prompt
+
+### T07 — Image generation and resume
+Goal: ลด regeneration โดยคงคุณภาพ
+- [ ] คง Hero ก่อน แล้ว Close-up, Wide Angle, Context แบบ parallel
+- [ ] ตรวจ Hero เทียบ reference จริงก่อน fan-out
+- [ ] เก็บสถานะรายภาพและ retry เฉพาะงานที่ล้มเหลว
+Acceptance: resume ได้โดยไม่สร้างภาพที่ผ่าน QA ซ้ำ
+
+### T08 — Testing and review
+Goal: ยืนยันผลก่อน merge
+- [ ] รัน regression tests และเปรียบเทียบ baseline ด้วย workload เทียบเคียงกัน
+- [ ] รายงาน token/post, calls, latency, image retries และ QA pass rate
+- [ ] เปิด PR ให้เจ้าของ review ก่อน merge
+Acceptance: มีหลักฐานผลทดสอบและข้อจำกัด ไม่อ้างเปอร์เซ็นต์ประหยัดโดยไม่มีข้อมูล
+
+## Execution rules
+ทำทีละ task; ติ๊ก checklist เมื่อมีหลักฐานเท่านั้น; บันทึกผลและ blockers; ไม่เปลี่ยน architecture หรือย้าย VPS ในรอบนี้; ไม่ auto-publish ระหว่างทดสอบ
