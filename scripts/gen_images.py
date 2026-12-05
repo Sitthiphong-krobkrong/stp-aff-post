@@ -20,8 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.image import build_gen_prompt
 
-
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
+# canonical image names (must match qa_assemble.IMAGE_NAMES)
+CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
 
 
 def load_handoff(path: Path) -> dict:
@@ -60,7 +61,7 @@ def build_all_prompts(handoff: dict) -> list[dict]:
                 "image_index": idx,
                 "prompt": prompt,
                 "reference_image": ref_image,
-                "output_path": f"{output_dir}/generated/gen-{idx - 1}.png",
+                "output_path": f"{output_dir}/generated/{CANONICAL_NAMES[idx - 1]}",
             })
 
     return all_prompts

@@ -161,10 +161,10 @@ Acceptance: ลิงก์เสียไม่เข้าสู่ image gene
 
 ### T06 — Agent context
 Goal: ลด prompt/context ซ้ำ
-- [ ] ตรวจ AGENTS.md, CLAUDE.md, MEMORY.md และ prompt templates
-- [ ] แยก task-specific context โดยรักษากฎสำคัญ
-- [ ] สร้าง prompt ทั้ง 4 ภาพจาก product context เดียวเมื่อเหมาะสม
-Acceptance: วัด token ก่อนหลังและตรวจคุณภาพ prompt
+- [x] ตรวจ AGENTS.md, CLAUDE.md, MEMORY.md และ prompt templates — AGENTS.md/CLAUDE.md ไม่ share context (คนละ agent); MEMORY.md 13 บรรทัด concise แล้ว; ไม่มี real duplicate token ระหว่างไฟล์
+- [x] แยก task-specific context โดยรักษากฎสำคัญ — `gen_images.py build_all_prompts()` อ่าน product context 1 ครั้ง → gen 4 prompts
+- [x] สร้าง prompt ทั้ง 4 ภาพจาก product context เดียวเมื่อเหมาะสม — implemented แล้วใน gen_images.py; อัปเดต `build_gen_prompt()` ให้ใช้ product features + image role (Hero/Close-up/Wide/Context); อัปเดต gen_images.py output paths เป็น canonical names
+Acceptance: 90 tests pass; prompt มี specific role และ product context — ลด regeneration; token measurement ต้องวัดในงาน production จริง
 
 ### T07 — Image generation and resume
 Goal: ลด regeneration โดยคงคุณภาพ

@@ -13,27 +13,35 @@ from zoneinfo import ZoneInfo
 from scripts.scrape import Product
 
 
+_IMAGE_ROLES = {
+    1: "Hero — เห็นสินค้าทั้งชิ้นชัดเจน ใช้เป็นรูปแรกของอัลบั้ม",
+    2: "Close-up — ระยะใกล้ชี้ให้เห็น feature หรือรายละเอียดที่โดดเด่น",
+    3: "Wide Angle — มุมกว้างเห็นสินค้าในฉาก/สภาพแวดล้อมจริง",
+    4: "Context — ใช้งานจริง หรือภาพที่สื่อ use case ของสินค้า",
+}
+
+
 def build_gen_prompt(product: Product, image_index: int = 1) -> str:
-    """สร้าง prompt ภาพ UGC 1 รูปในอัลบั้ม 4 รูป โดยรูปแรกเป็น Hero"""
+    """สร้าง prompt ภาพ UGC 1 รูปในอัลบั้ม 4 รูป โดยรูปแรกเป็น Hero
+    ใช้ข้อมูลจาก product เพื่อให้ prompt specific และลด regeneration
+    """
     if image_index not in range(1, 5):
         raise ValueError("image_index ต้องอยู่ระหว่าง 1 ถึง 4")
-    # ดึง keyword/feature จากชื่อสินค้า
+
     name = product.name
     category = product.category or "สินค้า"
+    role = _IMAGE_ROLES[image_index]
 
     prompt = (
         f"I'm attaching a product photo as reference. "
-        f"Please generate a NEW, original product image that shows the same type of item: "
-        f'"{name}" (category: {category}).\n\n'
+        f"Generate a NEW, original UGC-style image of the same product: \"{name}\" ({category}).\n\n"
+        f"This is image {image_index}/4: {role}\n\n"
         f"Requirements:\n"
-        f"- Create a completely new image, NOT a copy of the reference\n"
-        f"- This is image {image_index} of a four-image UGC album; image 1 is the Hero\n"
-        f"- {'Show the whole product clearly as the Hero' if image_index == 1 else 'Show another verified angle or visible detail of the same product'}\n"
-        f"- Casual smartphone photo in a real home, natural light, not a studio or professional product photo\n"
-        f"- Keep all four images in one identifiable room with consistent lighting and color\n"
-        f"- Preserve the visible shape, color, material and construction of the reference; invent no features\n"
-        f"- Do NOT include any text, watermarks, logos, or brand names in the image\n"
-        f"- Square aspect ratio (1:1)"
+        f"- Match the reference exactly: same shape, color, material and visible features; invent nothing\n"
+        f"- Casual smartphone photo, real home setting, natural light — NOT studio/professional\n"
+        f"- Same identifiable room scene and lighting across all 4 images for album consistency\n"
+        f"- No text, watermarks, logos, or brand labels in the image\n"
+        f"- Square 1:1 aspect ratio"
     )
     return prompt
 
