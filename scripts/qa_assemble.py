@@ -40,6 +40,30 @@ LIVE_PENDING = ("live_offer", "live_social_commission", "live_affiliate_link_des
 MANUAL_PENDING = ("visual_product_fidelity", "scene_and_callout_review")
 HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 
+# dHash default threshold: จำนวน bits ที่ต่างกันมากกว่านี้ถือว่าไม่ซ้ำ
+# 8 bits = ผิดพลาดได้ ~12.5% ของ 64 bits; ค่าเริ่มต้น conservative สำหรับ near-duplicate
+DHASH_DEFAULT_THRESHOLD = 8
+
+
+def _dhash(image: Image.Image, hash_size: int = 8) -> int:
+    """คำนวณ dHash (difference hash) จาก PIL Image ที่โหลดแล้ว
+    คืนค่า 64-bit integer (hash_size=8 -> 8x8 = 64 bits)
+    """
+    small = image.convert("L").resize((hash_size + 1, hash_size), Image.LANCZOS)
+    pixels = list(small.tobytes())
+    bits = 0
+    for row in range(hash_size):
+        for col in range(hash_size):
+            left = pixels[row * (hash_size + 1) + col]
+            right = pixels[row * (hash_size + 1) + col + 1]
+            bits = (bits << 1) | (1 if left > right else 0)
+    return bits
+
+
+def _hamming_distance(h1: int, h2: int) -> int:
+    """นับจำนวน bits ที่ต่างกันระหว่าง 2 hash"""
+    return bin(h1 ^ h2).count("1")
+
 
 def _error(code: str, path: str, detail: str = "") -> dict:
     return {"code": code, "path": path, "detail": detail}
@@ -61,7 +85,10 @@ def _inside(path: Path, root: Path) -> bool:
     return path == root or root in path.parents
 
 
-def _valid_image(path: Path, errors: list[dict], *, square: bool) -> str | None:
+def _valid_image(
+    path: Path, errors: list[dict], *, square: bool
+) -> tuple[str, int] | None:
+    """ตรวจว่าไฟล์ภาพถูกต้อง คืนค่า (sha256_hex, dhash_int) หรือ None ถ้าล้มเหลว"""
     if not path.is_file():
         errors.append(_error("IMAGE_MISSING" if square else "REFERENCE_MISSING", str(path)))
         return None
@@ -71,12 +98,13 @@ def _valid_image(path: Path, errors: list[dict], *, square: bool) -> str | None:
         with Image.open(path) as image:
             width, height = image.size
             image.load()
+            dh = _dhash(image)
     except (OSError, ValueError, UnidentifiedImageError) as exc:
         errors.append(_error("IMAGE_DECODE_FAILED", str(path), str(exc)))
         return None
     if square and (width == 0 or width != height):
         errors.append(_error("IMAGE_NOT_SQUARE", str(path), f"{width}x{height}"))
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest(), dh
 
 
 def _source_file(source: Path, relative: str, errors: list[dict]) -> Path | None:
@@ -115,8 +143,14 @@ def _check_live(product: dict, errors: list[dict], item_id: str) -> None:
         errors.append(_error("COMMISSION_GATE_FAILED", "product.json:commission_estimate_at_offer_display_price_thb"))
 
 
-def validate(source: Path, *, require_live: bool = False) -> tuple[list[dict], dict | None, dict | None]:
+def validate(
+    source: Path,
+    *,
+    require_live: bool = False,
+    dhash_threshold: int = DHASH_DEFAULT_THRESHOLD,
+) -> tuple[list[dict], list[dict], dict | None, dict | None]:
     errors: list[dict] = []
+    near_duplicates: list[dict] = []
     product = _read_json(source / "product.json", errors)
     post = _read_json(source / "post.json", errors)
     caption_path = source / "caption.txt"
@@ -126,7 +160,7 @@ def validate(source: Path, *, require_live: bool = False) -> tuple[list[dict], d
         errors.append(_error("CAPTION_MISSING", str(caption_path), str(exc)))
         caption = None
     if product is None or post is None:
-        return errors, product, post
+        return errors, near_duplicates, product, post
 
     item_id = str(product.get("item_id", ""))
     if not item_id.isdigit() or str(post.get("item_id", "")) != item_id:
@@ -162,14 +196,35 @@ def validate(source: Path, *, require_live: bool = False) -> tuple[list[dict], d
     } if (source / "generated").is_dir() else set()
     if generated_names != set(IMAGE_NAMES):
         errors.append(_error("IMAGE_SET_INVALID", str(source / "generated"), f"expected {list(IMAGE_NAMES)}"))
-    hashes = []
+
+    # ตรวจและเก็บ hash ของแต่ละภาพ — (sha256, dhash)
+    image_hashes: list[tuple[str, int, str]] = []  # (sha256, dhash, name)
     for name in IMAGE_NAMES:
         path = _source_file(source, f"generated/{name}", errors)
-        image_hash = _valid_image(path, errors, square=True) if path else None
-        if image_hash:
-            hashes.append(image_hash)
-    if len(hashes) == 4 and len(set(hashes)) != 4:
+        result = _valid_image(path, errors, square=True) if path else None
+        if result is not None:
+            sha_hex, dh = result
+            image_hashes.append((sha_hex, dh, name))
+
+    # SHA-256 exact duplicate — reject (เหมือนกันทุก byte)
+    sha_values = [sha for sha, _, _ in image_hashes]
+    if len(image_hashes) == 4 and len(set(sha_values)) != 4:
         errors.append(_error("IMAGE_DUPLICATE", "generated", "identical image bytes"))
+
+    # dHash near-duplicate — report เพื่อ visual review (ไม่ reject อัตโนมัติ)
+    for i, (_, dh_a, name_a) in enumerate(image_hashes):
+        for j, (_, dh_b, name_b) in enumerate(image_hashes):
+            if i >= j:
+                continue
+            dist = _hamming_distance(dh_a, dh_b)
+            if dist <= dhash_threshold:
+                near_duplicates.append({
+                    "code": "IMAGE_NEAR_DUPLICATE",
+                    "images": [name_a, name_b],
+                    "hamming_distance": dist,
+                    "threshold": dhash_threshold,
+                    "detail": f"dHash distance {dist} <= {dhash_threshold}; requires visual review",
+                })
 
     reference_rel = product.get("listing_reference_img_path")
     if not isinstance(reference_rel, str) or not reference_rel.startswith("original/") or ".." in Path(reference_rel).parts:
@@ -205,7 +260,7 @@ def validate(source: Path, *, require_live: bool = False) -> tuple[list[dict], d
 
     if require_live:
         _check_live(product, errors, item_id)
-    return errors, product, post
+    return errors, near_duplicates, product, post
 
 
 def assemble(source: Path, output: Path, product: dict, post: dict) -> Path:
@@ -248,12 +303,26 @@ def assemble(source: Path, output: Path, product: dict, post: dict) -> Path:
     return output
 
 
-def run(source: Path, output: Path | None, *, check_only: bool, require_live: bool) -> tuple[dict, int]:
+def run(
+    source: Path,
+    output: Path | None,
+    *,
+    check_only: bool,
+    require_live: bool,
+    dhash_threshold: int = DHASH_DEFAULT_THRESHOLD,
+) -> tuple[dict, int]:
     start = time.perf_counter()
     source = source.resolve()
-    result = {"ok": False, "mode": "offline_test", "source": str(source), "output": str(output) if output else None,
-              "failed_checks": [], "pending_checks": list(MANUAL_PENDING if require_live else (*LIVE_PENDING, *MANUAL_PENDING)),
-              "publish_allowed": False}
+    result = {
+        "ok": False,
+        "mode": "offline_test",
+        "source": str(source),
+        "output": str(output) if output else None,
+        "failed_checks": [],
+        "near_duplicate_warnings": [],
+        "pending_checks": list(MANUAL_PENDING if require_live else (*LIVE_PENDING, *MANUAL_PENDING)),
+        "publish_allowed": False,
+    }
     if not source.is_dir():
         result["failed_checks"].append(_error("SOURCE_MISSING", str(source)))
     elif any(_inside(source, Path("output").resolve() / protected) for protected in ("ready-to-post", "published")):
@@ -273,8 +342,11 @@ def run(source: Path, output: Path | None, *, check_only: bool, require_live: bo
         if target.exists() and not check_only:
             result["failed_checks"].append(_error("OUTPUT_EXISTS", str(target)))
     if not result["failed_checks"]:
-        errors, product, post = validate(source, require_live=require_live)
+        errors, near_duplicates, product, post = validate(
+            source, require_live=require_live, dhash_threshold=dhash_threshold
+        )
         result["failed_checks"].extend(errors)
+        result["near_duplicate_warnings"] = near_duplicates
         if not errors and not check_only and output is not None:
             try:
                 result["output"] = str(assemble(source, output.resolve(), product, post))
@@ -294,8 +366,17 @@ def main() -> None:
     parser.add_argument("--output", type=Path, help="New isolated test-package path")
     parser.add_argument("--check-only", action="store_true", help="Validate without writing an output package")
     parser.add_argument("--require-live", action="store_true", help="Also require same-day offer, commission and link evidence")
+    parser.add_argument(
+        "--dhash-threshold", type=int, default=DHASH_DEFAULT_THRESHOLD,
+        help=f"Hamming distance threshold for near-duplicate warning (default: {DHASH_DEFAULT_THRESHOLD})",
+    )
     args = parser.parse_args()
-    result, code = run(args.source, args.output, check_only=args.check_only, require_live=args.require_live)
+    result, code = run(
+        args.source, args.output,
+        check_only=args.check_only,
+        require_live=args.require_live,
+        dhash_threshold=args.dhash_threshold,
+    )
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     raise SystemExit(code)
 

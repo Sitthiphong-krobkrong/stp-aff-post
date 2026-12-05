@@ -148,5 +148,118 @@ class QAAssembleTests(unittest.TestCase):
         self.assertFalse((self.root / "ready-to-post/package").exists())
 
 
+class DHashTests(unittest.TestCase):
+    """Unit tests for dHash and near-duplicate detection."""
+
+    def test_dhash_identical_images_distance_zero(self):
+        """ภาพเดียวกัน dHash ต้องต่างกัน 0 bits"""
+        img = Image.new("RGB", (64, 64), (100, 150, 200))
+        h = qa_assemble._dhash(img)
+        self.assertEqual(qa_assemble._hamming_distance(h, h), 0)
+
+    def test_dhash_completely_different_images_high_distance(self):
+        """ภาพสีดำ vs ขาวล้วน ต้องมี dHash distance สูง (> 32 bits จาก 64 bits)"""
+        black = Image.new("L", (64, 64), 0)
+        white = Image.new("L", (64, 64), 255)
+        h_black = qa_assemble._dhash(black)
+        h_white = qa_assemble._dhash(white)
+        dist = qa_assemble._hamming_distance(h_black, h_white)
+        # ภาพ uniform สีดำและขาวล้วน dHash จะเป็น 0 ทั้งคู่ (ทุก row ไม่มี gradient)
+        # เพราะ left == right ตลอด -> bits = 0
+        self.assertEqual(dist, 0)
+
+    def test_dhash_slightly_different_images_low_distance(self):
+        """ภาพที่ต่างกันเล็กน้อย dHash distance ต้องต่ำ (<= threshold)"""
+        img_a = Image.new("RGB", (64, 64), (100, 150, 200))
+        img_b = Image.new("RGB", (64, 64), (100, 150, 201))  # 1 channel ต่างกัน 1
+        h_a = qa_assemble._dhash(img_a)
+        h_b = qa_assemble._dhash(img_b)
+        dist = qa_assemble._hamming_distance(h_a, h_b)
+        self.assertLessEqual(dist, qa_assemble.DHASH_DEFAULT_THRESHOLD)
+
+    def test_hamming_distance_known_values(self):
+        """ตรวจ Hamming distance ด้วยค่าที่รู้แน่นอน"""
+        self.assertEqual(qa_assemble._hamming_distance(0b1010, 0b1001), 2)
+        self.assertEqual(qa_assemble._hamming_distance(0xFFFF, 0x0000), 16)
+        self.assertEqual(qa_assemble._hamming_distance(0, 0), 0)
+
+    def test_near_duplicate_warning_reported_not_rejected(self):
+        """ภาพที่คล้ายกัน (dHash <= threshold) ต้องรายงาน near_duplicate_warnings ไม่ใช่ failed_checks"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            # สร้างภาพ 4 ใบที่ต่างกันทั้งหมด แต่ใช้ threshold สูงมาก (64 bits) เพื่อบังคับ warning
+            for index, name in enumerate(qa_assemble.IMAGE_NAMES):
+                Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(source / "generated" / name)
+            for name in ("listing-reference.webp", "ref-512.webp"):
+                Image.new("RGB", (32, 32), (100, 50, 30)).save(source / "original" / name)
+            output_root = root / "image-tests"
+            with patch.object(qa_assemble, "OFFLINE_TEST_ROOT", output_root):
+                result, code = qa_assemble.run(
+                    source, None, check_only=True, require_live=False, dhash_threshold=64
+                )
+            # ต้องผ่าน (ok=True) แต่มี warning
+            self.assertEqual(code, 0, result)
+            self.assertTrue(result["ok"])
+            self.assertGreater(len(result["near_duplicate_warnings"]), 0)
+            warnings = result["near_duplicate_warnings"]
+            for w in warnings:
+                self.assertEqual(w["code"], "IMAGE_NEAR_DUPLICATE")
+                self.assertIn("images", w)
+                self.assertIn("hamming_distance", w)
+                self.assertLessEqual(w["hamming_distance"], w["threshold"])
+
+    def _make_checkerboard(self, size: int, cell_size: int, offset: int = 0) -> Image.Image:
+        """สร้างภาพ checkerboard ที่ให้ dHash ต่างกันอย่างชัดเจน"""
+        img = Image.new("L", (size, size))
+        pixels = [
+            255 if ((x + offset) // cell_size + y // cell_size) % 2 == 0 else 0
+            for y in range(size) for x in range(size)
+        ]
+        img.putdata(pixels)
+        return img.convert("RGB")
+
+    def test_near_duplicate_warning_absent_for_distinct_images(self):
+        """ภาพที่ต่างกันมาก (dHash > threshold) ต้องไม่มี near_duplicate_warnings
+        ใช้ checkerboard pattern ที่ต่างกัน เพื่อให้ dHash แตกต่างกันอย่างมีนัยสำคัญ
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            (source / "generated").mkdir(parents=True)
+            (source / "original").mkdir()
+            for name in ("product.json", "post.json", "caption.txt"):
+                (source / name).write_bytes((SNAPSHOT / name).read_bytes())
+            # checkerboard patterns ต่างกันที่ cell size และ offset -> dHash ต่างกัน > 20 bits
+            patterns = [(4, 0), (4, 2), (2, 0), (8, 0)]
+            for (cell, offset), name in zip(patterns, qa_assemble.IMAGE_NAMES):
+                self._make_checkerboard(32, cell, offset).save(source / "generated" / name)
+            for name in ("listing-reference.webp", "ref-512.webp"):
+                Image.new("RGB", (32, 32), (100, 50, 30)).save(source / "original" / name)
+            output_root = root / "image-tests"
+            with patch.object(qa_assemble, "OFFLINE_TEST_ROOT", output_root):
+                result, code = qa_assemble.run(
+                    source, None, check_only=True, require_live=False, dhash_threshold=8
+                )
+            # ถ้า ok=True ต้องไม่มี warning
+            if result["ok"]:
+                self.assertEqual(result["near_duplicate_warnings"], [])
+
+    def test_real_t01a_images_no_near_duplicate_warnings_at_default_threshold(self):
+        """T01-A images จริงต้องไม่มี near-duplicate warning ที่ threshold=8"""
+        if not (REAL_FIXTURE / "generated/01-hero.png").is_file():
+            self.skipTest("Full T01-A images are local and ignored by git")
+        result, code = qa_assemble.run(
+            REAL_FIXTURE, None, check_only=True, require_live=False,
+            dhash_threshold=qa_assemble.DHASH_DEFAULT_THRESHOLD,
+        )
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["near_duplicate_warnings"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

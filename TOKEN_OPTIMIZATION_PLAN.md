@@ -8,7 +8,7 @@
 T01-A reviewed: QA/package assembly accounts for 76.2% of cumulative input and 17/23 model usage records; 99.2% of total input was cached. This is not a quota or cost attribution. T01-B remains blocked by browser access. Owner approved prioritizing T09 below before T02–T08. Preserve existing task IDs.
 
 ### T09 — Deterministic QA and package assembly
-Status: **Implemented — pending review** (see `reports/T09_QA_ASSEMBLY_REPORT.md`)
+Status: **Implemented — pending review** (see `reports/T09_QA_ASSEMBLY_REPORT.md`, `reports/T09_B_HARDENING_REPORT.md`)
 Goal: move rule-based checks and package assembly from agent loops to existing Python tooling, preserving visual QA and production gates.
 - [x] Inspect existing QA, overlay and assembly scripts; reuse rather than duplicate.
 - [x] Add a deterministic offline validation/assembly command with compact machine-readable results (pass/fail, error codes, failed checks, paths); nonzero exit on failure.
@@ -18,6 +18,17 @@ Goal: move rule-based checks and package assembly from agent loops to existing P
 - [x] Test with the existing T01-A Kades images and metadata; include negative tests (missing/duplicate/corrupt image, wrong order, invalid caption, unverified offer). Do not regenerate images or access Shopee.
 - [x] Verify reruns are safe and do not overwrite production packages; preserve existing CLI compatibility and Hero + 3 parallel workflow.
 - [x] Report test results, command examples, changed files, limitations and measured local execution time in reports/T09_QA_ASSEMBLY_REPORT.md; commit and push this branch, then stop for review.
+
+#### T09-B — QA Hardening and Pipeline Integration
+Status: **Implemented — pending review** (see `reports/T09_B_HARDENING_REPORT.md`)
+- [x] Add perceptual dHash near-duplicate detection (manual PIL implementation; no new dependencies).
+- [x] Near-duplicates reported as `near_duplicate_warnings` for visual review; not auto-rejected; threshold configurable via `--dhash-threshold` (default: 8 bits).
+- [x] SHA-256 exact duplicate detection preserved unchanged.
+- [x] Integrate `qa_assemble` into `pipeline.py` as explicit `qa` subcommand (opt-in); no default behavior changed.
+- [x] `run_qa()` delegates entirely to `qa_assemble.run()`; production paths, gates, overlay, combine_preview, and publishing gates untouched.
+- [x] 7 new dHash unit tests added; all 28 tests pass.
+- [x] T01-A real images confirmed: no near-duplicate warnings at default threshold=8.
+- [x] Measured execution time: check-only ~0.1 s, full assembly ~0.9 s.
 
 Acceptance: existing offline fixture passes deterministic checks; negative cases fail safely; visual QA remains required; no new image calls, publishing, main changes or unrelated refactor. Do not claim token savings until a comparable agent run is measured. Keep reference inputs explicit in future comparisons (T01-A used Hero plus resized listing reference, unlike the standing repo rule). T01 remains Partially Completed.
 
