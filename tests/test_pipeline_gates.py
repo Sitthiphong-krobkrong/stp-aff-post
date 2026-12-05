@@ -67,6 +67,7 @@ class PipelineGateTests(unittest.TestCase):
         product = Product(
             name="โต๊ะข้างเตียง", shop_name="shop", affiliate_link="",
             image_urls=["https://example.invalid/image.webp"], item_id="123456789",
+            price_range="300-500", commission_rate=10.0,  # 300×10%=30 THB → ผ่าน ฿20 gate
         )
 
         def fake_download(_product, output_dir):

@@ -148,9 +148,9 @@ Acceptance: สินค้าเดียวกันต่าง affiliate URL
 
 ### T04 — Commission filter
 Goal: ไม่ใช้ AI กับสินค้าที่ไม่ผ่านเกณฑ์
-- [ ] บังคับ estimated commission > 20 THB ก่อน ranking และ AI calls
-- [ ] ทดสอบ boundary และข้อมูลค่าคอมที่ไม่ครบ
-Acceptance: 20 บาทหรือต่ำกว่าไม่ผ่าน; ข้อมูลไม่ครบไม่ถูกเลือกโดยอัตโนมัติ
+- [x] บังคับ estimated commission > 20 THB ก่อน ranking และ AI calls — `commission_gate_pass()` ใน select.py; ใช้ min price (conservative); กรองใน prepare() ก่อน rank_products
+- [x] ทดสอบ boundary และข้อมูลค่าคอมที่ไม่ครบ — 14 tests ใน test_commission_gate.py (above/at/below threshold, missing rate, missing price, unparseable price); 77/77 pass
+Acceptance: 20 บาทหรือต่ำกว่าไม่ผ่าน ✓; ข้อมูลไม่ครบไม่ถูกเลือกโดยอัตโนมัติ ✓
 
 ### T05 — Affiliate link QA
 Goal: ลดการสร้างภาพให้ลิงก์เสีย

@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
-from scripts.select import rank_products
+from scripts.select import commission_gate_pass, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 
@@ -218,6 +218,16 @@ def prepare(target_date: str, count: int = 3):
         if p.item_id and p.item_id not in posted_ids
         and not any(kw in (p.category or "").lower() or kw in p.name.lower() for kw in food_keywords)
     ]
+
+    # commission gate — estimated commission per order < ฿20 ไม่เลือก
+    commission_passed = []
+    for p in filtered:
+        passed, reason = commission_gate_pass(p)
+        if not passed:
+            print(f"  SKIP (commission gate): {p.item_id} {p.name[:50]} — {reason}")
+        else:
+            commission_passed.append(p)
+    filtered = commission_passed
 
     # name similarity dedup — ตัดสินค้าที่ชื่อคล้ายกับที่โพสต์/ready แล้ว
     posted_names = _get_posted_names()

@@ -3,9 +3,42 @@ SELECT — scoring/ranking สินค้าเพื่อเลือกต�
 ถ่วงน้ำหนัก: commission, ยอดขาย, มีรูป, ยังไม่เคยโพสต์
 """
 
+import re
 from dataclasses import dataclass
 
 from scripts.scrape import Product
+
+MIN_COMMISSION_THB = 20.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก
+
+
+def _parse_min_price(price_range: str) -> float | None:
+    """ดึงราคาต่ำสุด (conservative) จาก price_range string — คืน None ถ้าไม่มีตัวเลข"""
+    if not price_range:
+        return None
+    numbers = re.findall(r"\d+(?:[.,]\d+)?", price_range)
+    if not numbers:
+        return None
+    return min(float(n.replace(",", "")) for n in numbers)
+
+
+def commission_gate_pass(product: Product) -> tuple[bool, str]:
+    """ตรวจว่า estimated commission per order >= MIN_COMMISSION_THB
+    คืน (passed: bool, reason: str); reason ว่างถ้าผ่าน
+    - commission_rate ไม่มี → ไม่ผ่าน "commission_rate_unknown"
+    - price_range parse ไม่ได้ → ไม่ผ่าน "price_unknown"
+    - estimated < ฿20 → ไม่ผ่าน "commission_below_threshold"
+    """
+    if not product.commission_rate:
+        return False, "commission_rate_unknown"
+    min_price = _parse_min_price(product.price_range or "")
+    if min_price is None:
+        return False, "price_unknown"
+    estimated = min_price * (product.commission_rate / 100.0)
+    if estimated < MIN_COMMISSION_THB:
+        return False, (
+            f"commission_below_threshold (est={estimated:.1f} THB < {MIN_COMMISSION_THB:.0f})"
+        )
+    return True, ""
 
 
 @dataclass
