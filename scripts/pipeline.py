@@ -356,10 +356,12 @@ def assemble(handoff_path: str):
         output_dir = Path(pd["output_dir"])
         gen_dir = output_dir / "generated"
 
-        # หารูปที่ gen แล้ว
-        gen_images = sorted(gen_dir.glob("gen-*")) if gen_dir.exists() else []
+        # หารูปที่ gen แล้ว — ใช้ canonical names ตาม T09-G
+        from scripts.qa_assemble import IMAGE_NAMES as _IMAGE_NAMES
+        gen_images = [gen_dir / n for n in _IMAGE_NAMES if (gen_dir / n).exists()] if gen_dir.exists() else []
         if len(gen_images) < ALBUM_SIZE:
-            print(f"  SKIP {pd['item_id']}: only {len(gen_images)}/{ALBUM_SIZE} images")
+            missing = [n for n in _IMAGE_NAMES if not (gen_dir / n).exists()] if gen_dir.exists() else list(_IMAGE_NAMES)
+            print(f"  SKIP {pd['item_id']}: {len(gen_images)}/{ALBUM_SIZE} images — missing: {missing}")
             continue
 
         # สร้าง ready-to-post package

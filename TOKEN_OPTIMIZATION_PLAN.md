@@ -168,10 +168,10 @@ Acceptance: 90 tests pass; prompt มี specific role และ product context
 
 ### T07 — Image generation and resume
 Goal: ลด regeneration โดยคงคุณภาพ
-- [ ] คง Hero ก่อน แล้ว Close-up, Wide Angle, Context แบบ parallel
-- [ ] ตรวจ Hero เทียบ reference จริงก่อน fan-out
-- [ ] เก็บสถานะรายภาพและ retry เฉพาะงานที่ล้มเหลว
-Acceptance: resume ได้โดยไม่สร้างภาพที่ผ่าน QA ซ้ำ
+- [x] คง Hero ก่อน แล้ว Close-up, Wide Angle, Context แบบ parallel (documented in CLAUDE.md / AGENTS.md)
+- [x] เก็บสถานะรายภาพและ resume เฉพาะงานที่ล้มเหลว — `build_all_prompts(resume=True)` ข้ามรูปที่มี canonical name อยู่แล้ว; `--resume` flag ใน CLI
+- [ ] ตรวจ Hero เทียบ reference จริงก่อน fan-out (ต้องทำด้วย agent/manual review — ไม่ใช่ automated)
+Acceptance: resume ได้โดยไม่สร้างภาพที่ผ่าน QA ซ้ำ — 99 tests pass (9 tests ใหม่ใน test_gen_images.py)
 
 ### T08 — Testing and review
 Goal: ยืนยันผลก่อน merge

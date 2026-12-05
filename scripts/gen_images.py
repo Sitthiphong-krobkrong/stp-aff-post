@@ -30,8 +30,12 @@ def load_handoff(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def build_all_prompts(handoff: dict) -> list[dict]:
-    """สร้าง prompt ทุกรูปของทุกสินค้าจาก handoff"""
+def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
+    """สร้าง prompt ทุกรูปของทุกสินค้าจาก handoff
+    resume=True: ข้ามรูปที่มีไฟล์ canonical อยู่แล้ว (สำหรับ retry เฉพาะงานที่ล้มเหลว)
+    """
+    from scripts.scrape import Product
+
     all_prompts = []
     for product in handoff.get("products", []):
         item_id = product["item_id"]
@@ -40,28 +44,29 @@ def build_all_prompts(handoff: dict) -> list[dict]:
         ref_images = product.get("reference_images", [])
         output_dir = product.get("output_dir", "")
 
-        # ใช้รูป reference แรกเป็น input
         ref_image = ref_images[0] if ref_images else ""
 
-        for idx in range(1, ALBUM_SIZE + 1):
-            # สร้าง prompt จาก image.py
-            from scripts.scrape import Product
-            p = Product(
-                name=name,
-                shop_name=product.get("shop_name", ""),
-                affiliate_link=product.get("affiliate_link", ""),
-                category=category,
-                item_id=item_id,
-            )
-            prompt = build_gen_prompt(p, image_index=idx)
+        p = Product(
+            name=name,
+            shop_name=product.get("shop_name", ""),
+            affiliate_link=product.get("affiliate_link", ""),
+            category=category,
+            item_id=item_id,
+        )
 
+        for idx in range(1, ALBUM_SIZE + 1):
+            output_path = f"{output_dir}/generated/{CANONICAL_NAMES[idx - 1]}"
+            if resume and Path(output_path).exists():
+                continue  # ข้ามรูปที่มีอยู่แล้ว
+
+            prompt = build_gen_prompt(p, image_index=idx)
             all_prompts.append({
                 "item_id": item_id,
                 "product_name": name,
                 "image_index": idx,
                 "prompt": prompt,
                 "reference_image": ref_image,
-                "output_path": f"{output_dir}/generated/{CANONICAL_NAMES[idx - 1]}",
+                "output_path": output_path,
             })
 
     return all_prompts
@@ -105,6 +110,8 @@ def main():
     parser.add_argument("--prompts-only", action="store_true",
                         help="Output prompts only (for ChatGPT web / manual gen)")
     parser.add_argument("--json", action="store_true", help="Output prompt list as JSON")
+    parser.add_argument("--resume", action="store_true",
+                        help="Skip images that already exist (resume partial gen run)")
     args = parser.parse_args()
 
     handoff_path = Path(args.handoff)
@@ -113,7 +120,7 @@ def main():
         sys.exit(1)
 
     handoff = load_handoff(handoff_path)
-    prompts = build_all_prompts(handoff)
+    prompts = build_all_prompts(handoff, resume=args.resume)
 
     if args.json:
         print(json.dumps(prompts, ensure_ascii=False, indent=2))
