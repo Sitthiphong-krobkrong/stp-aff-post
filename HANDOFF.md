@@ -1,5 +1,12 @@
 # Handoff: STP Affiliate Post Generator
 
+## อัปเดต 2026-12-05 — Seagull และ hashtag
+
+- STP กำหนดให้ทุก caption มี hashtag **3 แท็กพอดี**; Agent คิดจากข้อมูลสินค้าจริง ใส่เหมือนกันใน `caption.txt` และ `post.json` ก่อนบรรทัด `พิกัด: <link>`. อัปเดต `AGENTS.md`, `CLAUDE.md` และ `MEMORY.md` แล้ว
+- Seagull item `43007094211`: ภาพแก้ 4 ใบอยู่ที่ `output/published/2026-12-05-seagull-chopper/corrected-2026-12-05/annotated/` บนเครื่องนี้. ภาพ Hero เห็นปุ่มบนฝาตามรูปสินค้าจริง; ภาพ 4 เห็นกระเทียมกับพริกที่สับแล้ว; ทั้งชุดใช้หน้าต่างกรอบดำ กระเบื้องขาว เคาน์เตอร์ลายจุด และเขียงฝั่งขวา. ดูภาพรวมใน `corrected-2026-12-05/combined-preview.png` และรายละเอียดใน `output/.handoff/handoff-2026-12-05-seagull-images-and-hashtags.md`
+- STP ส่งภาพหน้าจอ Facebook ที่เห็น caption ใช้ `#เครื่องใช้ในครัว #ของใช้ในบ้าน #แม่บ้านรีวิว` ก่อนพิกัด. ปรับ `caption.txt` และ `post.json` ใน local package ให้ตรงแล้ว. ภาพหน้าจอเห็นภาพชุดแก้บางส่วน แต่ไม่ยืนยันภาพครบ 4 ใบ, Facebook post ID, เวลาเผยแพร่จริง หรือวิธีที่โพสต์ถูกอัปเดต; อย่าเติมค่าที่ไม่ทราบ
+- `output/` ถูก Git ignore; รูป, caption package และ handoff รายละเอียดอยู่เฉพาะเครื่องนี้ ไม่ได้รวมใน commit/push ของ repository. `stp_picks.db` ที่ยังไม่ tracked ไม่เกี่ยวกับงานนี้และไม่ควร commit
+
 ## งานค้าง
 
 ### ~~rename research subfolders~~ ✓ เสร็จแล้ว (2026-12-04)
