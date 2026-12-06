@@ -19,3 +19,6 @@ __pycache__/
 .idea/
 .wakatime-project
 stp_aff_post.egg-info/
+
+# SQLite databases (local state)
+*.db
