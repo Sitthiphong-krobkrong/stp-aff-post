@@ -202,6 +202,7 @@ def main():
     parser.add_argument("--package", help="Package directory with product.json")
     parser.add_argument("--handoff", help="Handoff JSON — verify all products")
     parser.add_argument("--json", action="store_true", help="Output JSON")
+    parser.add_argument("--update", action="store_true", help="Write result back to product.json (requires --package)")
     args = parser.parse_args()
 
     results: list[LinkCheckResult] = []
@@ -215,6 +216,15 @@ def main():
         results = check_links_parallel(links)
     elif args.package:
         results = [check_package_dir(Path(args.package))]
+        if args.update:
+            product_json = Path(args.package) / "product.json"
+            if product_json.exists():
+                data = json.loads(product_json.read_text(encoding="utf-8"))
+                data["affiliate_link_destination_check"] = results[0].to_dict()
+                product_json.write_text(
+                    json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                )
+                print(f"Updated {product_json}")
     elif args.link and args.item_id:
         results = [check_link(args.link, args.item_id)]
     else:

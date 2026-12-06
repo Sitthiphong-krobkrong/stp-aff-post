@@ -1,0 +1,15 @@
+{
+  "_comment": "product categories ที่ image_gen reproduce ไม่ถูกต้อง — อัปเดตเมื่อเจอ category ใหม่ที่ล้มเหลว",
+  "red": [
+    "ปลั๊กไฟ", "ปลั๊กพ่วง", "เต้ารับ",
+    "plug", "outlet", "socket", "power strip", "power outlet",
+    "สายชาร์จ", "สาย usb", "สายไฟ",
+    "charger cable", "usb cable", "charging cable", "usb-c cable",
+    "adapter", "adaptor", "แอดแดปเตอร์"
+  ],
+  "yellow": [
+    "powerbank", "power bank", "เพาเวอร์แบงก์", "แบตสำรอง",
+    "สวิตช์", "switch", "รีโมท", "remote control",
+    "keyboard", "คีย์บอร์ด", "mechanical keyboard"
+  ]
+}

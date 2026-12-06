@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
-from scripts.product_select import commission_gate_pass, rank_products
+from scripts.product_select import commission_gate_pass, image_gen_risk_screen, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 
@@ -248,6 +248,18 @@ def prepare(target_date: str, count: int = 3):
         else:
             commission_passed.append(p)
     filtered = commission_passed
+
+    # image_gen risk screen — skip RED (เสียทั้ง package), flag YELLOW
+    risk_filtered = []
+    for p in filtered:
+        level, reason = image_gen_risk_screen(p)
+        if level == "red":
+            print(f"  SKIP (image_gen_risk_high): {p.item_id} {p.name[:50]} — {reason}")
+            continue
+        if level == "yellow":
+            print(f"  WARN (image_gen_risk_yellow): {p.item_id} {p.name[:50]} — {reason}")
+        risk_filtered.append(p)
+    filtered = risk_filtered
 
     # name similarity dedup — ตัดสินค้าที่ชื่อคล้ายกับที่โพสต์/ready แล้ว
     posted_names = _get_posted_names()

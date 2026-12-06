@@ -185,6 +185,26 @@ def validate(
         errors.append(_error("AFFILIATE_LINK_INVALID", "product.json:affiliate_link"))
     if not isinstance(product.get("sub_id"), str) or not product["sub_id"].strip():
         errors.append(_error("SUB_ID_MISSING", "product.json:sub_id"))
+    # ตรวจ affiliate_link destination — ต้องผ่านก่อน ready-to-post
+    # (เฉพาะ production packages; test fixtures ข้ามได้)
+    if post.get("package_type") == PRODUCTION_QA_PENDING:
+        dest_check = product.get("affiliate_link_destination_check")
+        if not isinstance(dest_check, dict):
+            errors.append(_error(
+                "LINK_DESTINATION_UNCHECKED",
+                "product.json:affiliate_link_destination_check",
+                "run: python scripts/verify_link.py --package <dir> --update",
+            ))
+        else:
+            # ยอมรับทั้งสองรูปแบบ:
+            # - new (verify_link.py --update): matched=true
+            # - legacy (manual check): checked=true + item_id_match=true
+            dest_ok = dest_check.get("matched") is True or (
+                dest_check.get("checked") is True and dest_check.get("item_id_match") is True
+            )
+            if not dest_ok:
+                err_detail = dest_check.get("error") or f"found_item_id={dest_check.get('found_item_id', '?')!r}"
+                errors.append(_error("LINK_DESTINATION_FAILED", "product.json:affiliate_link_destination_check", err_detail))
     if post.get("package_type") not in VALID_PACKAGE_TYPES or post.get("publish_allowed") is not False:
         errors.append(_error("UNSAFE_SOURCE", "post.json",
                              "package_type must be offline_test_only or production_qa_pending; "
