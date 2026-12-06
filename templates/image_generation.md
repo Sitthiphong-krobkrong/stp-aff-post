@@ -6,6 +6,8 @@ Use one visual direction across the set, while keeping each deliverable a separa
 
 Create exactly four separate full-frame UGC images for every post. Image 1 is the Hero: a clear view of the exact product in a casual real-home setting. Images 2–4 show other verified angles or visible details of the same product, in one consistent room. Record each image's role, prompt, source image and QA result in `image-generation.md`. Never add an unsupported feature just to fill the set.
 
+Keep the product or intended product detail as the clear subject of every frame, including the wide-angle image. Use the room and a few everyday objects for context without letting them dominate. Describe the same room landmarks, light, palette, and key props in all four prompts; change the camera angle or distance to vary the shots. Avoid rigid product-size percentages that could make real-world proportions look wrong.
+
 After the four separate album images, create `combined-preview.png` as a plain 2×2 grid for QA. Do not create `combined-preview-with-callouts.png`. The preview is not a Facebook album image. Preserve the product and scene from each source frame and record the preview filename in `image-generation.md`.
 
 When source evidence is ambiguous, keep selected post work under `output/research/qa-pending/` until four faithful images can pass QA. Do not use a listing image as a publishable frame or claim that a three-image set is ready.
