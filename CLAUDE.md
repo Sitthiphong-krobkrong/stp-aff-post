@@ -14,13 +14,14 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 
 ```
 1. SCRAPE   — ใช้ Shopee Affiliate session แบบเบื้องหลัง ดึงสินค้า+รูป+link; affiliate link อ่านจาก **textarea** ใน modal (ไม่ใช่ input); image URL ให้ walk UP **3 ระดับ** จาก button แล้วหา img[src*="susercontent"] ตัวแรก; follow redirect ด้วย Python เพื่อ item_id
-2. SELECT   — ตรวจ `output/published_index.json` (1 file) สำหรับ item_id + product_type ซ้ำ; เทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง
-3. CAPTION  — คิด caption ภาษาไทย casual สไตล์ STP Picks สำหรับ FB post
-4. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
-5. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
-6. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
-7. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
-8. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
+2. SELECT   — ตรวจ `output/published_index.json` (1 file) สำหรับ item_id + product_type ซ้ำ; เทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง; ประเมิน image_gen_risk ก่อน confirm
+3. LINK     — สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed — ก่อน caption และ image gen เสมอ
+4. CAPTION  — ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ จึงค่อยเขียน caption
+5. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
+6. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
+7. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
+8. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook; ไม่กดเผยแพร่ทันที
+9. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
 ```
 
 ## Daily posting cadence
@@ -39,6 +40,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - Codex ใช้ `image_gen` ได้โดยตรง ภาพที่ได้จะไม่ปรากฏในประวัติ ChatGPT web
 
 ## Caption rules
+- **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว; ต้องเห็นภาพจริงก่อนจึงจะระบุ product type และ use case ได้ถูกต้อง
 - ภาษาไทย casual ไม่เป็นทางการ
 - ห้ามพูดราคาในโพสต์
 - ห้ามอ้าง claim ที่ไม่มีหลักฐาน (ดีที่สุด, อันดับ 1, ขายดีที่สุด ฯลฯ)
@@ -52,6 +54,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **ห้ามมี style label ในไฟล์ที่บันทึก** — ห้ามเขียน `[Style A:]`, `[Style C:]` หรือ label draft อื่นๆ ลงใน `caption.txt` หรือ `post.json`; caption ที่ save ต้องเป็น final clean text เท่านั้น
 
 ## Product selection rules
+- **Image gen risk screen (ทำก่อน confirm product):** ประเมินว่า product type นั้น image_gen สามารถ reproduce ได้แม่นยำหรือไม่ Categories ที่มีความเสี่ยงสูง (`image_gen_risk_high`): ปลั๊กไฟ/เต้ารับ, สายชาร์จที่ต้องแสดง port configuration เฉพาะ, อุปกรณ์ไฟฟ้าที่มี port/connector หลายแบบ — flag ให้ STP ทราบก่อน หรือเลือก product อื่นแทน; ถ้าเริ่ม package ไปแล้วและ image_gen ทำสินค้าออกมาไม่ถูก ให้ archive ทันทีและหา replacement แทนการรีเจนซ้ำ
 - Default to household and everyday utility products; skip food unless STP explicitly asks for food.
 - Before creating a `research/02-candidates/` folder, download at least one actual image from the same item-ID listing into `original/`, visually check the product type, and record the file path and source URL in `product.json` and the research note. An image URL or search result alone is insufficient. Keep leads without a verifiable exact-listing image in `research/01-scrapes/` or archive them with a reason; never substitute a similar product image.
 - Before selection, check `output/published_index.json` (single read) for item_id and product_type conflicts — this replaces scanning `output/published/` folders one by one. Treat an already posted same or near-identical product_type as used; archive the candidate with the reason instead of counting it as a missing post. Update `published_index.json` every time a package moves to `output/published/`.
@@ -73,9 +76,12 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 | `product_name` | ต้องตรงกับ `product.json` | copy ตรงๆ ไม่ตัดหรือเพิ่ม |
 | `image_paths` | `["annotated/01-hero.png", "annotated/02-close-up.png", "annotated/03-wide-angle.png", "annotated/04-context.png"]` | canonical names เสมอ |
 | `image_callouts` | keys: `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` | ตรงกับ image_paths |
+| `listing_reference_img_path` | `"original/ref-512.webp"` | **required ตั้งแต่สร้าง product.json**; ต้องเป็น .webp เสมอ |
+| `listing_reference_img_url` | URL ต้นทางจาก susercontent | **required**; บันทึกพร้อมกับการดาวน์โหลดไฟล์ |
 
 ## Image generation rules
 - **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, แสงและบรรยากาศตามโจทย์ของ STP (รวมถึงฉากกลางคืน), จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
+- **สมดุลฉาก UGC:** ฉากบ้านจริงควรเรียบ สะอาด และมีของประกอบเท่าที่ช่วยให้รู้สึกว่าใช้งานจริง; ให้มีความไม่เป๊ะจากมุมมือถือหรือแสงธรรมชาติเล็กน้อย แต่ไม่รก สกปรก หรือชำรุดหนัก และไม่เนี้ยบสมมาตรจนเหมือนโชว์รูมหรือภาพโฆษณา
 - ส่งรูป original ให้เครื่องมือสร้างภาพของ agent ดูเป็น reference
 - ใช้ reference เพื่อรักษารูปร่าง สี วัสดุ และรายละเอียดของสินค้าเท่านั้น; ห้ามคัดลอกฉาก พื้นหลัง มุมกล้อง หรือองค์ประกอบจากรูป reference แม้เป็นรูปจริงจากผู้ใช้ ให้สร้างฉากใหม่ตามโจทย์และใช้ฉากนั้นต่อเนื่องทั้งอัลบั้ม
 - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
@@ -86,6 +92,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
   1. **Scene authenticity** — ระบุฉากจริงในบ้าน พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in) เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`
   2. **Camera imperfection** — `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
   3. **Negative block** — `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
+- **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
 - สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม

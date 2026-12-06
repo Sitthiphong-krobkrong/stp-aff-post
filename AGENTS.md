@@ -21,11 +21,13 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ถ้า session ที่เข้าถึงได้เป็นคนละโปรไฟล์ ให้ตรวจว่ามีโปรไฟล์ Affiliate ที่เข้าถึงแบบเบื้องหลังได้หรือไม่ โดยไม่สลับหน้าต่างของ STP; ห้ามสรุปว่าเข้า Affiliate ไม่ได้จากการเห็นเพียงโปรไฟล์แรก
    - ถ้ายังควบคุมโปรไฟล์ Affiliate ที่ผู้ใช้เปิดอยู่ไม่ได้ ให้บอกความต่างที่ตรวจพบ (โปรไฟล์/หน้าต่างที่ควบคุมได้ เทียบกับหน้าที่ผู้ใช้แสดง) และใช้ข้อมูลใน DB/`output/research/` พร้อมระบุวันที่ข้อมูล ห้ามอ้างว่าเป็นข้อมูลสดหรือสร้างลิงก์ Affiliate แทนโดยเดา
 2. ดึงข้อมูลสินค้า: ชื่อ, รูป, link, commission, ยอดขาย
+   - **Image gen risk screen (ก่อน confirm product):** ประเมินว่า product type ที่เลือกนั้น image_gen reproduce ได้แม่นยำหรือไม่ Categories ที่มีความเสี่ยงสูง (`image_gen_risk_high`): ปลั๊กไฟ/เต้ารับ, สายชาร์จที่ต้องแสดง port configuration เฉพาะ, อุปกรณ์ไฟฟ้าที่มี port/connector หลายแบบ — flag ให้ STP ทราบหรือเลือก product อื่นแทนก่อนเริ่ม; ถ้าเริ่ม package ไปแล้วและ image_gen reproduce สินค้าไม่ถูก ให้ archive ทันทีและหา replacement แทนการรีเจนซ้ำ
    - **Affiliate link:** คลิก "เอา ลิงก์" → modal เปิด → อ่าน URL จาก **`textarea`** (ไม่ใช่ input); regex `[A-Za-z0-9]+` ห้ามใช้ `\S+` เพราะจะติด "คัดลอกลิงก์"; follow redirect ด้วย Python เพื่อได้ item_id จาก `/opaanlp/SHOP_ID/ITEM_ID`
    - **รูปสินค้าจาก DOM:** walk UP จาก button **3 ระดับพอดี** แล้วหา `img[src*="susercontent"]` ตัวแรก — ห้าม walk สูงกว่านั้นเพราะจะได้รูปการ์ดอื่น; ตรวจรูปด้วย Read tool ก่อน save product.json เสมอ
    - ก่อนสร้างโฟลเดอร์ใน `output/research/02-candidates/` ต้องดาวน์โหลดไฟล์ภาพจาก listing เดียวกับ item ID ที่บันทึกไว้เข้า `original/` อย่างน้อย 1 ไฟล์ เปิดตรวจว่าเป็นสินค้าชนิดเดียวกัน และบันทึก path กับ URL ต้นทางใน `product.json`/research note; URL ภาพหรือผลค้นหาอย่างเดียวไม่พอ
    - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/01-scrapes/` หรือย้ายรายการที่ค้างไป `research/00-archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
-3. เลือกสินค้าที่เหมาะ → เขียน caption ตาม framework:
+3. เลือกสินค้าที่เหมาะ → **สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed** (ก่อน caption และ image gen เสมอ) → เขียน caption ตาม framework:
+   - **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว; ต้องเห็นภาพจริงก่อนจึงจะระบุ product type และ use case ได้ถูกต้อง
    - **Hook:** เขียนเป็น **สถานการณ์** ไม่ใช่ symptom — คนอ่านนึกถึงตัวเองได้ภายใน 3 วินาที; ห้ามใช้ symptom เฉพาะกลุ่ม เช่น "ข้อศอกดำ", "เหงื่อเกาะหลัง"; ตัวอย่างที่ดี: "เสียบชาร์จทั้งคืน ตื่นมายังได้ไม่ถึง 100%", "ยืนรอรถกลางแดด หน้าเหงื่อออกทั้งๆ ที่เพิ่งอาบน้ำ"
    - **Body:** product + feature ที่แก้ pain จาก hook โดยตรงเท่านั้น ห้าม list spec ที่ไม่เกี่ยว
    - **Close:** 1 บรรทัด echo/resolve hook
@@ -47,15 +49,19 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
      - `package_type`: `"production_qa_pending"` สำหรับ package สินค้าจริง
      - `publish_allowed`: `false` (ระบุ false เสมอ; STP ควบคุมการเผยแพร่ผ่าน Facebook)
      - `caption`: ข้อความเดียวกับ `caption.txt` — เขียนพร้อมกันจากแหล่งเดียว
+     - `listing_reference_img_path`: `"original/ref-512.webp"` — **required ตั้งแต่สร้าง**; ต้องเป็น .webp ไม่ใช่ .jpg; QA จะ fail ถ้าขาดหรือ format ผิด
+     - `listing_reference_img_url`: URL ต้นทางจาก susercontent — **required**; บันทึกพร้อมกับการดาวน์โหลดไฟล์
    - **ใช้ Codex `image_gen` สำหรับภาพหลัก 4 UGC**; Claude Code ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ แต่ Codex image_gen ให้ผลดีกว่า
    - **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
    - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
    - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิงที่ resize แล้ว → copy ไฟล์ผลลัพธ์เข้า `output/`
    - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
+   - **สมดุลฉาก UGC:** ฉากบ้านจริงควรเรียบ สะอาด และมีของประกอบเท่าที่ช่วยให้รู้สึกว่าใช้งานจริง; ให้มีความไม่เป๊ะจากมุมมือถือหรือแสงธรรมชาติเล็กน้อย แต่ไม่รก สกปรก หรือชำรุดหนัก และไม่เนี้ยบสมมาตรจนเหมือนโชว์รูมหรือภาพโฆษณา
    - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีองค์ประกอบครบ 3 ส่วน:
      1. **Scene authenticity** — ระบุฉากจริงในบ้าน เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`, `bedroom floor near closet` พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in)
      2. **Camera imperfection** — ใส่ทุก call: `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
      3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
+   - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
    - ตัวอย่าง prompt ที่ถูกต้อง: `"UGC photo, casual smartphone shot, [product] on [real scene], [natural/indoor light], slightly imperfect framing, natural handheld shake, no post-processing. NOT studio lighting, NOT clean backdrop, NOT advertising style"`
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
@@ -104,6 +110,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
 - คุมฉากให้อยู่ในห้อง/สถานที่เดียวกัน โดยใช้จุดสังเกตฉาก แสง และโทนสีชุดเดียวกันตลอดอัลบั้ม เปลี่ยนมุมกล้อง ครอป หรือมุมสินค้าแทนการย้ายฉาก
 - ถ้ามีคนหรือสัตว์ซ้ำในหลายภาพ ต้องเป็นตัวเดิมที่จำแนกได้จากลักษณะเดิม เช่น สี/ลายขนและใบหน้า เปลี่ยนได้เฉพาะท่าทางหรือมุมภาพ
 - รักษารูปร่าง สี วัสดุ และรายละเอียดที่เห็นได้ของสินค้าให้ตรงกับภาพอ้างอิง ห้ามเติมคุณสมบัติที่ไม่มีหลักฐาน
+- สำหรับสินค้าทำความสะอาด ให้ใช้ฉากบ้านจริงที่สะอาดและน่าใช้; ห้องน้ำ กระเบื้อง ยาแนว อ่างต้องได้รับการดูแลและพื้นแห้ง หลีกเลี่ยงคราบรา คราบหนัก ขยะ และความเลอะที่ดูไม่ถูกสุขอนามัย; ไม่สร้างภาพก่อน/หลังหรือสื่อประสิทธิภาพเกินข้อมูลสินค้า
 - ใช้รูป reference (ทั้งรูป listing และรูปจริงจากผู้ใช้) เพื่อยึดตัวสินค้าเท่านั้น ห้ามคัดลอกหรือสร้างฉาก พื้นหลัง มุมกล้อง และองค์ประกอบภาพให้เหมือนรูป reference; สร้างฉาก UGC ใหม่ตามโจทย์ และคุมฉากให้นิ่งตลอดอัลบั้ม หาก STP ระบุเวลาหรือบรรยากาศ เช่น กลางคืน ให้ใช้ตามนั้น
 - ถ้ามีเหตุผลจำเป็นต้องใช้หลายฉาก ให้บันทึกเหตุผลไว้ใน `image-generation.md`
 
