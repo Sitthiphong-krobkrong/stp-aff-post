@@ -48,6 +48,18 @@ class SQLiteProductRepository:
                 self._conn.execute(
                     f"ALTER TABLE post_stats ADD COLUMN {column} {definition}"
                 )
+        product_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(products)")
+        }
+        product_migrations = {
+            "rating": "REAL",
+            "review_count": "INTEGER",
+        }
+        for column, definition in product_migrations.items():
+            if column not in product_columns:
+                self._conn.execute(
+                    f"ALTER TABLE products ADD COLUMN {column} {definition}"
+                )
         self._conn.commit()
 
     def close(self):
@@ -68,8 +80,8 @@ class SQLiteProductRepository:
                 """INSERT OR REPLACE INTO products
                    (batch_id, item_id, name, shop_name, affiliate_link,
                     image_urls, commission_rate, sales_count, category,
-                    price_range, scraped_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    price_range, rating, review_count, scraped_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     batch_id,
                     p.item_id,
@@ -81,6 +93,8 @@ class SQLiteProductRepository:
                     p.sales_count,
                     p.category,
                     p.price_range,
+                    p.rating,
+                    p.review_count,
                     p.scraped_at,
                 ),
             )
@@ -323,6 +337,7 @@ class SQLiteProductRepository:
 
     @staticmethod
     def _row_to_product(row: sqlite3.Row) -> Product:
+        keys = row.keys()
         return Product(
             name=row["name"],
             shop_name=row["shop_name"],
@@ -333,5 +348,7 @@ class SQLiteProductRepository:
             category=row["category"],
             item_id=row["item_id"],
             price_range=row["price_range"],
+            rating=row["rating"] if "rating" in keys else None,
+            review_count=row["review_count"] if "review_count" in keys else None,
             scraped_at=row["scraped_at"],
         )

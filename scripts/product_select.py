@@ -12,7 +12,23 @@ from scripts.scrape import Product
 
 _RISK_PATH = Path(__file__).resolve().parent.parent / "config" / "image_gen_risk.json"
 
-MIN_COMMISSION_THB = 20.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก
+MIN_COMMISSION_THB = 20.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก (Normal mode)
+MIN_COMMISSION_THB_FIRST_SALE = 5.0  # First Sale mode — ลดเพื่อเพิ่มโอกาสได้ order แรก
+
+FIRST_SALE_FILTERS = {
+    "min_price": 49.0,
+    "max_price": 199.0,
+    "min_commission_thb": MIN_COMMISSION_THB_FIRST_SALE,
+    "min_rating": 4.7,
+    "min_sales": 100,
+}
+
+WEIGHTS_FIRST_SALE = {
+    "price":      0.35,
+    "rating":     0.30,
+    "sales":      0.20,
+    "commission": 0.15,
+}
 
 
 def _parse_min_price(price_range: str) -> float | None:
@@ -134,14 +150,88 @@ def score_product(product: Product, posted_item_ids: set[str] | None = None, per
     return ScoredProduct(product=product, score=round(total, 2), breakdown=breakdown)
 
 
+def first_sale_gate_pass(product: "Product") -> tuple[bool, str]:
+    """ตรวจ hard filters สำหรับ First Sale mode
+    คืน (passed: bool, reason: str)
+    """
+    f = FIRST_SALE_FILTERS
+    min_price = _parse_min_price(product.price_range or "")
+    if min_price is None:
+        return False, "price_unknown"
+    if min_price < f["min_price"]:
+        return False, f"price_below_first_sale_min (min_price={min_price:.0f} < {f['min_price']:.0f})"
+    if min_price > f["max_price"]:
+        return False, f"price_above_first_sale_max (min_price={min_price:.0f} > {f['max_price']:.0f})"
+    if not product.commission_rate:
+        return False, "commission_rate_unknown"
+    estimated = min_price * (product.commission_rate / 100.0)
+    if estimated < f["min_commission_thb"]:
+        return False, f"commission_below_first_sale_threshold (est={estimated:.1f} THB < {f['min_commission_thb']:.0f})"
+    if product.rating is None:
+        return False, "rating_unknown"
+    if product.rating < f["min_rating"]:
+        return False, f"rating_below_threshold ({product.rating} < {f['min_rating']})"
+    if product.sales_count is None:
+        return False, "sales_count_unknown"
+    if product.sales_count < f["min_sales"]:
+        return False, f"sales_below_threshold ({product.sales_count} < {f['min_sales']})"
+    return True, ""
+
+
+def score_product_first_sale(product: "Product") -> ScoredProduct:
+    """คำนวณ score สำหรับ First Sale mode
+    weights: price 35%, rating 30%, sales 20%, commission 15%
+    """
+    f = FIRST_SALE_FILTERS
+    min_price = _parse_min_price(product.price_range or "") or 0.0
+
+    # Price score (0-100): ยิ่งถูกยิ่งดี — normalize จาก max→min ในช่วง 49-199
+    price_range = f["max_price"] - f["min_price"]
+    price_score = max(0.0, (f["max_price"] - min_price) / price_range) * 100
+
+    # Rating score (0-100): normalize จาก 4.7-5.0
+    rating = product.rating or 0.0
+    rating_score = min(max((rating - 4.7) / 0.3, 0.0), 1.0) * 100
+
+    # Sales score (0-100): normalize จาก 100-5000
+    sales = product.sales_count or 0
+    sales_score = min((sales - 100) / 4900.0, 1.0) * 100
+
+    # Commission score (0-100): normalize จาก 5-50 THB
+    comm_rate = product.commission_rate or 0.0
+    estimated_comm = min_price * (comm_rate / 100.0)
+    commission_score = min(max((estimated_comm - 5.0) / 45.0, 0.0), 1.0) * 100
+
+    total = (
+        WEIGHTS_FIRST_SALE["price"] * price_score
+        + WEIGHTS_FIRST_SALE["rating"] * rating_score
+        + WEIGHTS_FIRST_SALE["sales"] * sales_score
+        + WEIGHTS_FIRST_SALE["commission"] * commission_score
+    )
+
+    breakdown = {
+        "price": round(price_score, 1),
+        "rating": round(rating_score, 1),
+        "sales": round(sales_score, 1),
+        "commission": round(commission_score, 1),
+    }
+    return ScoredProduct(product=product, score=round(total, 2), breakdown=breakdown)
+
+
 def rank_products(
     products: list[Product],
     posted_item_ids: set[str] | None = None,
     top_n: int = 10,
+    mode: str = "normal",
 ) -> list[ScoredProduct]:
-    """Rank สินค้าตาม score — return top N"""
-    from scripts.performance import load_performance
-    perf_data = load_performance()
-    scored = [score_product(p, posted_item_ids, perf_data) for p in products]
+    """Rank สินค้าตาม score — return top N
+    mode: 'normal' (default) หรือ 'first_sale'
+    """
+    if mode == "first_sale":
+        scored = [score_product_first_sale(p) for p in products]
+    else:
+        from scripts.performance import load_performance
+        perf_data = load_performance()
+        scored = [score_product(p, posted_item_ids, perf_data) for p in products]
     scored.sort(key=lambda s: s.score, reverse=True)
     return scored[:top_n]

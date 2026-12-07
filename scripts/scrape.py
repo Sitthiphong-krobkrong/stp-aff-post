@@ -24,6 +24,8 @@ class Product:
     category: str = ""
     item_id: str = ""
     price_range: str = ""  # เก็บเป็น string range เช่น "199-299" (ไม่โพสต์ ใช้ reference)
+    rating: float | None = None  # คะแนนเฉลี่ยจาก listing เช่น 4.8
+    review_count: int | None = None  # จำนวนรีวิวจาก listing
     scraped_at: str = field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Bangkok")).isoformat())
 
     def to_dict(self) -> dict:
