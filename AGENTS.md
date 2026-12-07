@@ -125,7 +125,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
 - **Platforms**: Facebook Reels, TikTok, Shopee Video
 - **Credits**: ~12–24 credits/generation; ตรวจก่อน generate; ห้าม generate ซ้ำโดยไม่จำเป็น
 - ห้าม implement video automation เว้นแต่ STP สั่งชัดเจน; ห้าม modify Universal Master Prompt โดยไม่ได้รับอนุมัติ
-- **Video product selection — 1 ตัวต่อวัน:** เมื่อเลือกสินค้า 3 ตัวต่อวันแล้ว ให้ประเมิน Video Suitability Score (VSS) จาก `videos/PRODUCT_SELECTION.md` และเลือก 1 ตัวที่มี Tier สูงสุดเป็น video candidate; บันทึก `video_suitability_tier` และ `video_recommended: true` ใน `product.json`; ถ้า Tier ต่ำกว่า B (< 60) ทั้งวัน ให้แจ้ง STP ก่อนตัดสินใจ
+- **Video product selection — 1 ตัวต่อวัน:** เมื่อเลือกสินค้า 3 ตัวต่อวันแล้ว ให้ประเมิน Video Suitability Score (VSS) จาก `videos/PRODUCT_SELECTION.md` และเลือก 1 ตัวที่มี Tier สูงสุดเป็น video candidate; บันทึก `video_suitability_tier` และ `video_recommended: true` ใน `product.json`; ถ้า Tier ต่ำกว่า B (< 60) ทั้งวัน ให้แจ้ง STP ก่อนตัดสินใจ; **วาง `video-candidate.md` ไว้ใน folder ของสินค้าที่เลือก** เพื่อให้ STP เปิด folder มาเห็นได้ทันที
 
 ## Experiments
 
