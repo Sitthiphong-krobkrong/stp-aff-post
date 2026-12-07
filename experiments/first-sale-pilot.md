@@ -16,9 +16,10 @@ review_date: 2026-12-13
 
 ## Scope
 
-- **วันที่ทดสอบ:** 11–12 ธ.ค. 2026 (6 posts, 3 ต่อวัน)
+- **Dec 11 (baseline):** 3 posts เตรียมก่อน First Sale Mode implement — ใช้เป็น Normal Mode baseline
+- **Dec 12 (First Sale):** 3 posts คัดเลือกด้วย First Sale Mode — นี่คือกลุ่มทดสอบจริง
 - **โพสต์ที่ schedule ไว้ถึง 10 ธ.ค. ห้ามแตะ** — Normal Mode ทั้งหมด ไม่เปลี่ยน
-- **คัดเลือก:** `python3 scripts/pipeline.py list --mode first_sale`
+- **คัดเลือก Dec 12:** `python3 scripts/pipeline.py prepare --date 2026-12-12 --mode first_sale`
 
 ## Hard Filters (First Sale Mode)
 
@@ -40,17 +41,18 @@ review_date: 2026-12-13
 
 ## Daily Product Selection Log
 
-### Dec 11, 2026
+### Dec 11, 2026 — Normal Mode (Baseline)
 
-| Slot | Item ID | Product | Price | Rating | Sales | Est Comm | Status |
-|------|---------|---------|-------|--------|-------|----------|--------|
-| 07:00 | 58151301003 | SY โต๊ะกลาง 2 ชั้น | — | — | — | ฿35.82 | ready-to-post |
-| 12:00 | 46904662362 | XTEP 2000KM รองเท้าวิ่ง | — | — | — | ฿205.20 | ready-to-post |
-| 18:00 | 5413956909 | TIKE 883 กระเป๋าเดินทาง | — | — | — | ฿103.76 | ready-to-post |
+> ทั้ง 3 packages เตรียมก่อน First Sale Mode implement ด้วย Normal Mode (commission ≥ ฿20)
+> สินค้าทุกตัวราคาเกิน ฿199 — ไม่ผ่าน First Sale hard filter โดยการออกแบบ
 
-> หมายเหตุ: Dec 11 packages เตรียมก่อน First Sale Mode implement — commission อาจไม่ตรง filter ทุกตัว ใช้เป็น baseline สำหรับเปรียบเทียบ
+| Slot | Item ID | Product | Price | Rating | Sales | Est Comm | Mode |
+|------|---------|---------|-------|--------|-------|----------|------|
+| 07:00 | 58151301003 | SY โต๊ะกลาง 2 ชั้น | — | — | — | ฿35.82 | Normal |
+| 12:00 | 46904662362 | XTEP 2000KM รองเท้าวิ่ง | — | — | — | ฿205.20 | Normal |
+| 18:00 | 5413956909 | TIKE 883 กระเป๋าเดินทาง | — | — | — | ฿103.76 | Normal |
 
-### Dec 12, 2026
+### Dec 12, 2026 — First Sale Mode (Test Group)
 
 | Slot | Item ID | Product | Price | Rating | Sales | Est Comm | Status |
 |------|---------|---------|-------|--------|-------|----------|--------|
@@ -79,5 +81,5 @@ review_date: 2026-12-13
 
 - [ ] รวม orders และ commission จาก Shopee Affiliate
 - [ ] รวม reach และ clicks จาก Facebook Insights
-- [ ] เปรียบเทียบกับ Normal Mode posts ก่อนหน้า (Dec 7–10)
+- [ ] เปรียบเทียบกับ Normal Mode posts (Dec 11 baseline + Dec 7–10)
 - [ ] ตัดสินใจ: ใช้ First Sale Mode ต่อ / ปรับ filter / กลับ Normal Mode

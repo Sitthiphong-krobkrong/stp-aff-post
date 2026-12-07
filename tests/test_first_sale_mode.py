@@ -225,5 +225,74 @@ class BackwardCompatibilityTests(unittest.TestCase):
         self.assertEqual(reason, "rating_unknown")
 
 
+class ReviewCountScoringTests(unittest.TestCase):
+    """Gap 1: review_count ต้องมีผลต่อ rating bucket (30%) ใน first_sale scoring"""
+
+    def test_more_reviews_scores_higher_in_rating_bucket(self):
+        few_reviews = _product("99", 8.0, 4.8, 10, 500)
+        many_reviews = _product("99", 8.0, 4.8, 500, 500)
+        self.assertGreater(
+            score_product_first_sale(many_reviews).breakdown["rating"],
+            score_product_first_sale(few_reviews).breakdown["rating"],
+        )
+
+    def test_zero_reviews_still_scores(self):
+        p = _product("99", 8.0, 4.8, 0, 500)
+        result = score_product_first_sale(p)
+        self.assertGreaterEqual(result.breakdown["rating"], 0)
+
+    def test_none_review_count_treated_as_zero(self):
+        p_none = _product("99", 8.0, 4.8, None, 500)
+        p_zero = _product("99", 8.0, 4.8, 0, 500)
+        self.assertEqual(
+            score_product_first_sale(p_none).breakdown["rating"],
+            score_product_first_sale(p_zero).breakdown["rating"],
+        )
+
+    def test_rating_still_dominant_in_bucket(self):
+        """rating 5.0 + 0 reviews ต้องได้ bucket score สูงกว่า rating 4.7 + 5000 reviews"""
+        perfect_rating_no_reviews = _product("99", 8.0, 5.0, 0, 500)
+        low_rating_many_reviews = _product("99", 8.0, 4.7, 5000, 500)
+        self.assertGreater(
+            score_product_first_sale(perfect_rating_no_reviews).breakdown["rating"],
+            score_product_first_sale(low_rating_many_reviews).breakdown["rating"],
+        )
+
+
+class PipelineModeIntegrationTests(unittest.TestCase):
+    """Gap 2: pipeline prepare() ต้องใช้ gate ที่ถูกต้องตาม mode"""
+
+    def test_first_sale_gate_rejects_high_price(self):
+        """สินค้าราคา >199 ต้องตก first_sale gate"""
+        p = _product("500", 10.0, 4.8, 50, 500)
+        passed, reason = first_sale_gate_pass(p)
+        self.assertFalse(passed)
+        self.assertIn("price_above_first_sale_max", reason)
+
+    def test_normal_commission_gate_allows_high_price(self):
+        """สินค้าราคา 500 ฿ comm 10% = ฿50 ต้องผ่าน normal gate (>= ฿20)"""
+        from scripts.product_select import commission_gate_pass
+        p = _product("500", 10.0, 4.8, 50, 500)
+        passed, _ = commission_gate_pass(p)
+        self.assertTrue(passed)
+
+    def test_first_sale_gate_rejects_low_commission(self):
+        """comm 4% × ฿99 = ฿3.96 < ฿5 ต้องตก first_sale gate"""
+        p = _product("99", 4.0, 4.8, 50, 500)
+        passed, reason = first_sale_gate_pass(p)
+        self.assertFalse(passed)
+        self.assertIn("commission_below_first_sale_threshold", reason)
+
+    def test_rank_products_first_sale_excludes_ineligible_via_gate(self):
+        """rank_products ใน first_sale mode ต้องไม่ return สินค้าราคา >199 ถ้าผ่าน gate ก่อน rank"""
+        eligible = _product("99", 8.0, 4.8, 50, 500)
+        ineligible = _product("500", 10.0, 4.8, 50, 500)
+        # pre-filter ด้วย first_sale_gate_pass ก่อน rank_products (เหมือนที่ pipeline ทำ)
+        candidates = [p for p in [eligible, ineligible] if first_sale_gate_pass(p)[0]]
+        results = rank_products(candidates, mode="first_sale")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].product, eligible)
+
+
 if __name__ == "__main__":
     unittest.main()
