@@ -155,3 +155,11 @@ flowchart TD
 | AI visual + semantic QA | Existing (not changed) |
 | Live offer verification | Existing gate (T01-B pending) |
 | T02–T08 optimizations | Proposed — not started |
+
+## Active Experiments
+
+ดู `experiments/` สำหรับ pilot ที่กำลังรันอยู่ — selection mode และ KPI tracking อาจต่างจาก Normal Mode ในช่วงทดสอบ
+
+| Experiment | ช่วงวันที่ | สถานะ |
+|------------|-----------|-------|
+| [First Sale Mode](experiments/first-sale-pilot.md) | 11–12 ธ.ค. 2026 | Planned |
