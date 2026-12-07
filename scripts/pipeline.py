@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
-from scripts.product_select import commission_gate_pass, image_gen_risk_screen, rank_products
+from scripts.product_select import commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 
@@ -221,10 +221,12 @@ def _load_pool() -> list[Product]:
     return list(seen.values())
 
 
-def prepare(target_date: str, count: int = 3):
-    """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON"""
+def prepare(target_date: str, count: int = 3, mode: str = "normal"):
+    """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
+    mode: 'normal' (default, commission >= ฿20) หรือ 'first_sale' (hard filters: price 49-199 ฿, commission >= ฿5, rating >= 4.7, sales >= 100)
+    """
     target = date.fromisoformat(target_date)
-    print(f"Preparing {count} packages for {target_date}")
+    print(f"Preparing {count} packages for {target_date} [mode={mode}]")
 
     # 1. Load pool + dedup
     pool = _load_pool()
@@ -239,15 +241,20 @@ def prepare(target_date: str, count: int = 3):
         and not any(kw in (p.category or "").lower() or kw in p.name.lower() for kw in food_keywords)
     ]
 
-    # commission gate — estimated commission per order < ฿20 ไม่เลือก
-    commission_passed = []
+    # commission/eligibility gate — gate ต่างกันตาม mode
+    gate_passed = []
     for p in filtered:
-        passed, reason = commission_gate_pass(p)
-        if not passed:
-            print(f"  SKIP (commission gate): {p.item_id} {p.name[:50]} — {reason}")
+        if mode == "first_sale":
+            passed, reason = first_sale_gate_pass(p)
+            gate_label = "first_sale gate"
         else:
-            commission_passed.append(p)
-    filtered = commission_passed
+            passed, reason = commission_gate_pass(p)
+            gate_label = "commission gate"
+        if not passed:
+            print(f"  SKIP ({gate_label}): {p.item_id} {p.name[:50]} — {reason}")
+        else:
+            gate_passed.append(p)
+    filtered = gate_passed
 
     # image_gen risk screen — skip RED (เสียทั้ง package), flag YELLOW
     risk_filtered = []
@@ -277,7 +284,7 @@ def prepare(target_date: str, count: int = 3):
         count = min(count, len(filtered))
 
     # 2. Score + rank
-    ranked = rank_products(filtered, posted_ids, top_n=count * 2)
+    ranked = rank_products(filtered, posted_ids, top_n=count * 2, mode=mode)
     # diversity filter — ไม่ให้เลือกสินค้าประเภทเดียวกันซ้ำในวันเดียว
     selected: list[Product] = []
     for s in ranked:
@@ -551,6 +558,10 @@ def main():
     prep = sub.add_parser("prepare", help="Pick + caption + verify + handoff")
     prep.add_argument("--date", required=True, help="Target post date (YYYY-MM-DD)")
     prep.add_argument("--count", type=int, default=3, help="Number of packages (default: 3)")
+    prep.add_argument(
+        "--mode", choices=["normal", "first_sale"], default="normal",
+        help="Selection mode: normal (commission >= ฿20) or first_sale (price 49-199 ฿, commission >= ฿5)",
+    )
 
     # assemble
     asm = sub.add_parser("assemble", help="Assemble packages after image gen")
@@ -577,7 +588,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "prepare":
-        prepare(args.date, args.count)
+        prepare(args.date, args.count, mode=args.mode)
     elif args.command == "assemble":
         assemble(args.handoff)
     elif args.command == "status":

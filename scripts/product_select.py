@@ -153,6 +153,9 @@ def score_product(product: Product, posted_item_ids: set[str] | None = None, per
 def first_sale_gate_pass(product: "Product") -> tuple[bool, str]:
     """ตรวจ hard filters สำหรับ First Sale mode
     คืน (passed: bool, reason: str)
+
+    หมายเหตุ variant: ใช้ราคาต่ำสุด (min of price_range) เป็น conservative estimate;
+    ถ้า product มีหลาย variant ให้ตรวจ variant ที่จะ promote จริงๆ ก่อน confirm
     """
     f = FIRST_SALE_FILTERS
     min_price = _parse_min_price(product.price_range or "")
@@ -180,8 +183,13 @@ def first_sale_gate_pass(product: "Product") -> tuple[bool, str]:
 
 def score_product_first_sale(product: "Product") -> ScoredProduct:
     """คำนวณ score สำหรับ First Sale mode
-    weights: price 35%, rating 30%, sales 20%, commission 15%
+    weights: price 35%, rating+review 30%, sales 20%, commission 15%
+    rating bucket (30%): rating_score*0.7 + review_boost*0.3
+      - rating_score: normalize 4.7-5.0
+      - review_boost: log(review_count+1)/log(5001), cap ที่ 5000
     """
+    import math
+
     f = FIRST_SALE_FILTERS
     min_price = _parse_min_price(product.price_range or "") or 0.0
 
@@ -189,9 +197,12 @@ def score_product_first_sale(product: "Product") -> ScoredProduct:
     price_range = f["max_price"] - f["min_price"]
     price_score = max(0.0, (f["max_price"] - min_price) / price_range) * 100
 
-    # Rating score (0-100): normalize จาก 4.7-5.0
+    # Rating+Review score (0-100): 70% จาก rating, 30% จาก log(review_count)
     rating = product.rating or 0.0
     rating_score = min(max((rating - 4.7) / 0.3, 0.0), 1.0) * 100
+    review_count = product.review_count or 0
+    review_boost = (math.log(review_count + 1) / math.log(5001)) * 100
+    rating_score = rating_score * 0.7 + review_boost * 0.3
 
     # Sales score (0-100): normalize จาก 100-5000
     sales = product.sales_count or 0
