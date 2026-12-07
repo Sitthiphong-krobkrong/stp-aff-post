@@ -116,6 +116,17 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
 - ใช้รูป reference (ทั้งรูป listing และรูปจริงจากผู้ใช้) เพื่อยึดตัวสินค้าเท่านั้น ห้ามคัดลอกหรือสร้างฉาก พื้นหลัง มุมกล้อง และองค์ประกอบภาพให้เหมือนรูป reference; สร้างฉาก UGC ใหม่ตามโจทย์ และคุมฉากให้นิ่งตลอดอัลบั้ม หาก STP ระบุเวลาหรือบรรยากาศ เช่น กลางคืน ให้ใช้ตามนั้น
 - ถ้ามีเหตุผลจำเป็นต้องใช้หลายฉาก ให้บันทึกเหตุผลไว้ใน `image-generation.md`
 
+## Video production rules
+- **Manual workflow เท่านั้น** — ไม่ต้อง automate; ดูรายละเอียดใน `videos/README.md`
+- **Input**: 4 ภาพจาก `annotated/` ตามลำดับ (01-hero, 02-close-up, 03-wide-angle, 04-context) อัปโหลดเข้า Google Flow ด้วยตนเอง
+- **Prompt**: ใช้ Universal Master Prompt จาก `videos/UNIVERSAL_VIDEO_PROMPT.md` ทั้งชุดโดยไม่แก้ไข — ห้ามเขียน prompt แยกต่อสินค้าโดยไม่ได้รับอนุญาต
+- **Settings**: Aspect Ratio 9:16, single generation, output 1
+- **Publishing schedule**: 18:00 Photo Post, 20:00 Facebook Reels; ยังทดลองอยู่
+- **Platforms**: Facebook Reels, TikTok, Shopee Video
+- **Credits**: ~12–24 credits/generation; ตรวจก่อน generate; ห้าม generate ซ้ำโดยไม่จำเป็น
+- ห้าม implement video automation เว้นแต่ STP สั่งชัดเจน; ห้าม modify Universal Master Prompt โดยไม่ได้รับอนุมัติ
+- **Video product selection — 1 ตัวต่อวัน:** เมื่อเลือกสินค้า 3 ตัวต่อวันแล้ว ให้ประเมิน Video Suitability Score (VSS) จาก `videos/PRODUCT_SELECTION.md` และเลือก 1 ตัวที่มี Tier สูงสุดเป็น video candidate; บันทึก `video_suitability_tier` และ `video_recommended: true` ใน `product.json`; ถ้า Tier ต่ำกว่า B (< 60) ทั้งวัน ให้แจ้ง STP ก่อนตัดสินใจ
+
 ## Experiments
 
 Active experiments อยู่ใน `experiments/` — อ่านก่อนเลือกสินค้าเพื่อดูว่ามี pilot ที่กำลังรันอยู่หรือไม่
