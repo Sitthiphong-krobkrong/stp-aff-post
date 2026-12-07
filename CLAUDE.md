@@ -124,3 +124,14 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
   - `image-generation.md` — provenance และ prompt ของภาพ
   - `caption.txt` — caption สำหรับ FB post
   - `post.json` — package สำเร็จ (caption + image_paths → annotated/ + image_callouts + link)
+
+## Video production rules
+- **Manual workflow เท่านั้น** — ไม่ต้อง automate; ดูรายละเอียดใน `videos/README.md`
+- **Input**: 4 ภาพจาก `annotated/` ตามลำดับ (01-hero, 02-close-up, 03-wide-angle, 04-context) อัปโหลดเข้า Google Flow ด้วยตนเอง
+- **Prompt**: ใช้ Universal Master Prompt จาก `videos/UNIVERSAL_VIDEO_PROMPT.md` ทั้งชุดโดยไม่แก้ไข — ห้ามเขียน prompt แยกต่อสินค้าโดยไม่ได้รับอนุญาต
+- **Settings**: Aspect Ratio 9:16, single generation, output 1
+- **Publishing schedule**: 18:00 Photo Post, 20:00 Facebook Reels; ยังทดลองอยู่
+- **Platforms**: Facebook Reels, TikTok, Shopee Video
+- **Credits**: ~12–24 credits/generation; ตรวจก่อน generate; ห้าม generate ซ้ำโดยไม่จำเป็น
+- ห้าม implement video automation เว้นแต่ STP สั่งชัดเจน; ห้าม modify Universal Master Prompt โดยไม่ได้รับอนุมัติ
+- **Video product selection — 1 ตัวต่อวัน:** เมื่อเลือกสินค้า 3 ตัวต่อวันแล้ว ให้ประเมิน Video Suitability Score (VSS) จาก `videos/PRODUCT_SELECTION.md` และเลือก 1 ตัวที่มี Tier สูงสุดเป็น video candidate; บันทึก `video_suitability_tier` และ `video_recommended: true` ใน `product.json`; ถ้า Tier ต่ำกว่า B (< 60) ทั้งวัน ให้แจ้ง STP ก่อนตัดสินใจ
