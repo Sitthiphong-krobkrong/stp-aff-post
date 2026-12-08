@@ -28,7 +28,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/01-scrapes/` หรือย้ายรายการที่ค้างไป `research/00-archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
 3. เลือกสินค้าที่เหมาะ → **สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed** (ก่อน caption และ image gen เสมอ) → เขียน caption:
    - **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว; ต้องเห็นภาพจริงก่อนจึงจะระบุ product type และ use case ได้ถูกต้อง
-   - **อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งก่อนเขียน caption** — ใช้ Default Template V1; เลือก Angle ตามประเภทสินค้า: Problem–Solution / Lifestyle / Feature–Benefit / Convenience
+   - **ใช้ Read tool อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งก่อนเขียน caption** — Codex ไม่มี Skill system; อ่านไฟล์โดยตรงเพื่อโหลด Default Template V1, Angle selection, Scoring rubric และ Quality gate
    - **CTA** บรรทัดสุดท้าย: `พิกัดสินค้า: <URL>`
    - **Hashtag** 3–6 รายการ รวม `#STPPicks` และ `#ShopeeAffiliate`; วางก่อนบรรทัดพิกัดสินค้า; ห้ามใช้แท็กที่สื่อ claim ที่ไม่มีหลักฐาน
    - **Quality gate:** score ≥ 8.0 ถึงจะ READY; ต่ำกว่า 8.0 ต้องแก้ก่อน save

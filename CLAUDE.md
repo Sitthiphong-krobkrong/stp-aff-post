@@ -41,7 +41,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 
 ## Caption rules
 - **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว
-- **ใช้ skill `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งที่เขียน caption** — อ่านก่อนเขียนเสมอ; skill กำหนด template, angle selection, scoring rubric และ quality gate ครบถ้วน
+- **เรียก skill `stp-affiliate-caption` ทุกครั้งที่เขียน caption** — ใช้ Skill tool (`skill: "stp-affiliate-caption"`) ก่อนเขียนเสมอ; skill กำหนด template, angle selection, scoring rubric และ quality gate ครบถ้วน
 - Angle ไม่บังคับ Pain–Solution ทุกสินค้า — เลือกตามประเภท: Problem–Solution / Lifestyle / Feature–Benefit / Convenience ตาม skill
 - CTA บรรทัดสุดท้าย: `พิกัดสินค้า: <URL>` (ตาม skill) — ห้ามใช้รูปแบบอื่น
 - Hashtag 3–6 รายการ รวม `#STPPicks` และ `#ShopeeAffiliate`; วางก่อนบรรทัดพิกัด
