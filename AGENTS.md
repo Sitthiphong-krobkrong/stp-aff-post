@@ -26,13 +26,12 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **รูปสินค้าจาก DOM:** walk UP จาก button **3 ระดับพอดี** แล้วหา `img[src*="susercontent"]` ตัวแรก — ห้าม walk สูงกว่านั้นเพราะจะได้รูปการ์ดอื่น; ตรวจรูปด้วย Read tool ก่อน save product.json เสมอ
    - ก่อนสร้างโฟลเดอร์ใน `output/research/02-candidates/` ต้องดาวน์โหลดไฟล์ภาพจาก listing เดียวกับ item ID ที่บันทึกไว้เข้า `original/` อย่างน้อย 1 ไฟล์ เปิดตรวจว่าเป็นสินค้าชนิดเดียวกัน และบันทึก path กับ URL ต้นทางใน `product.json`/research note; URL ภาพหรือผลค้นหาอย่างเดียวไม่พอ
    - ถ้าเก็บภาพจาก listing เดียวกันไม่ได้ หรือภาพกับ item ID/ชื่อสินค้าไม่ตรงกัน ให้เก็บข้อมูลดิบไว้ใน `research/01-scrapes/` หรือย้ายรายการที่ค้างไป `research/00-archive/` พร้อมเหตุผล ห้ามนับเป็น candidate ที่พร้อมเลือกหรือใช้ภาพของสินค้าคล้ายกันแทน
-3. เลือกสินค้าที่เหมาะ → **สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed** (ก่อน caption และ image gen เสมอ) → เขียน caption ตาม framework:
+3. เลือกสินค้าที่เหมาะ → **สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed** (ก่อน caption และ image gen เสมอ) → เขียน caption:
    - **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว; ต้องเห็นภาพจริงก่อนจึงจะระบุ product type และ use case ได้ถูกต้อง
-   - **Hook:** เขียนเป็น **สถานการณ์** ไม่ใช่ symptom — คนอ่านนึกถึงตัวเองได้ภายใน 3 วินาที; ห้ามใช้ symptom เฉพาะกลุ่ม เช่น "ข้อศอกดำ", "เหงื่อเกาะหลัง"; ตัวอย่างที่ดี: "เสียบชาร์จทั้งคืน ตื่นมายังได้ไม่ถึง 100%", "ยืนรอรถกลางแดด หน้าเหงื่อออกทั้งๆ ที่เพิ่งอาบน้ำ"
-   - **Body:** product + feature ที่แก้ pain จาก hook โดยตรงเท่านั้น ห้าม list spec ที่ไม่เกี่ยว
-   - **Close:** 1 บรรทัด echo/resolve hook
-   - **CTA:** `พิกัด: <link>`
-   - ทุก caption ต้องมี hashtag ที่ Agent คิดจากข้อมูลสินค้าจริง **3 แท็กพอดี** ในทั้ง `caption.txt` และ `post.json`; วางก่อนบรรทัด CTA เพื่อให้ `พิกัด: <link>` เป็นบรรทัดสุดท้าย และห้ามใช้แท็กที่สื่อ claim ที่ไม่มีหลักฐาน
+   - **อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งก่อนเขียน caption** — ใช้ Default Template V1; เลือก Angle ตามประเภทสินค้า: Problem–Solution / Lifestyle / Feature–Benefit / Convenience
+   - **CTA** บรรทัดสุดท้าย: `พิกัดสินค้า: <URL>`
+   - **Hashtag** 3–6 รายการ รวม `#STPPicks` และ `#ShopeeAffiliate`; วางก่อนบรรทัดพิกัดสินค้า; ห้ามใช้แท็กที่สื่อ claim ที่ไม่มีหลักฐาน
+   - **Quality gate:** score ≥ 8.0 ถึงจะ READY; ต่ำกว่า 8.0 ต้องแก้ก่อน save
    - ห้ามมี style label (`[Style A:]` ฯลฯ) ใน caption.txt หรือ post.json — save final clean text เท่านั้น
    - ค่าเริ่มต้นให้เน้นของใช้ในบ้าน/ของใช้ทั่วไป; ข้ามอาหาร เว้นแต่ STP ขอหมวดอาหารโดยตรง
    - ตรวจ `output/published_index.json` (อ่านไฟล์เดียว) ด้วย item_id และ product_type แทนการ scan `output/published/` ทีละ folder; ถ้า item_id ตรงหรือ product_type ใกล้เคียงกับที่โพสต์ไปแล้ว ให้นับว่าใช้แล้วและ archive candidate พร้อมเหตุผล; อัปเดต published_index.json ทุกครั้งที่ package ย้ายไป `output/published/`

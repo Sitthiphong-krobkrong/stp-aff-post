@@ -40,18 +40,13 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - Codex ใช้ `image_gen` ได้โดยตรง ภาพที่ได้จะไม่ปรากฏในประวัติ ChatGPT web
 
 ## Caption rules
-- **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว; ต้องเห็นภาพจริงก่อนจึงจะระบุ product type และ use case ได้ถูกต้อง
-- ภาษาไทย casual ไม่เป็นทางการ
-- ห้ามพูดราคาในโพสต์
-- ห้ามอ้าง claim ที่ไม่มีหลักฐาน (ดีที่สุด, อันดับ 1, ขายดีที่สุด ฯลฯ)
-- Hook จากคุณสมบัติจริงของสินค้า ไม่ใช่สำนวนสำเร็จรูป
-- ใส่ affiliate link ท้ายโพสต์ในรูปแบบ `พิกัด: <link>`
-- ทุก caption ต้องมี hashtag ที่ Agent คิดจากข้อมูลสินค้าจริง **3 แท็กพอดี** ในทั้ง `caption.txt` และ `post.json`; วางก่อนบรรทัด `พิกัด: <link>` และห้ามใช้แท็กที่สื่อ claim ที่ไม่มีหลักฐาน
-- **โครงสร้าง pain-solution:** เปิดด้วย pain point → สินค้า + feature ที่แก้ pain นั้นโดยตรง → ปิด 1 บรรทัดที่ echo/resolve hook → `พิกัด: <link>`
-- **Hook ต้องเป็น "สถานการณ์" ไม่ใช่แค่ symptom** — เขียนเป็น scene ที่คนอ่านนึกถึงตัวเองได้ภายใน 3 วินาที; ถ้านึกไม่ออกทันที → เปลี่ยน pain; ห้ามใช้ symptom เฉพาะกลุ่ม เช่น "ข้อศอกดำ", "เหงื่อเกาะหลัง"; ตัวอย่างที่ดี: "เสียบชาร์จทั้งคืน ตื่นมายังได้ไม่ถึง 100%", "ยืนรอรถกลางแดด หน้าเหงื่อออกทั้งๆ ที่เพิ่งอาบน้ำ"
-- **Body ใส่เฉพาะ feature ที่แก้ pain จาก hook** — ห้าม list spec ที่ไม่เกี่ยวข้อง
-- **Close echo hook** — 1 บรรทัด resolve สิ่งที่ตั้งไว้ใน hook; เช่น hook เรื่องกลิ่น → close "มือสะอาด กลิ่นไม่ติด"
-- **ห้ามมี style label ในไฟล์ที่บันทึก** — ห้ามเขียน `[Style A:]`, `[Style C:]` หรือ label draft อื่นๆ ลงใน `caption.txt` หรือ `post.json`; caption ที่ save ต้องเป็น final clean text เท่านั้น
+- **ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ** — ห้ามเขียน caption โดยอิงจากชื่อสินค้าหรือ search result เพียงอย่างเดียว
+- **ใช้ skill `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งที่เขียน caption** — อ่านก่อนเขียนเสมอ; skill กำหนด template, angle selection, scoring rubric และ quality gate ครบถ้วน
+- Angle ไม่บังคับ Pain–Solution ทุกสินค้า — เลือกตามประเภท: Problem–Solution / Lifestyle / Feature–Benefit / Convenience ตาม skill
+- CTA บรรทัดสุดท้าย: `พิกัดสินค้า: <URL>` (ตาม skill) — ห้ามใช้รูปแบบอื่น
+- Hashtag 3–6 รายการ รวม `#STPPicks` และ `#ShopeeAffiliate`; วางก่อนบรรทัดพิกัด
+- Quality gate: score ≥ 8.0 ถึงจะ READY; ต่ำกว่า 8.0 ต้องแก้ก่อน save
+- **ห้ามมี style label ในไฟล์ที่บันทึก** — ห้ามเขียน `[Style A:]` หรือ label draft ใดๆ ลงใน `caption.txt` หรือ `post.json`; save final clean text เท่านั้น
 
 ## Product selection rules
 - **Image gen risk screen (ทำก่อน confirm product):** ประเมินว่า product type นั้น image_gen สามารถ reproduce ได้แม่นยำหรือไม่ Categories ที่มีความเสี่ยงสูง (`image_gen_risk_high`): ปลั๊กไฟ/เต้ารับ, สายชาร์จที่ต้องแสดง port configuration เฉพาะ, อุปกรณ์ไฟฟ้าที่มี port/connector หลายแบบ — flag ให้ STP ทราบก่อน หรือเลือก product อื่นแทน; ถ้าเริ่ม package ไปแล้วและ image_gen ทำสินค้าออกมาไม่ถูก ให้ archive ทันทีและหา replacement แทนการรีเจนซ้ำ
