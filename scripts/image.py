@@ -38,9 +38,9 @@ def build_gen_prompt(product: Product, image_index: int = 1) -> str:
         f"This is image {image_index}/4: {role}\n\n"
         f"Requirements:\n"
         f"- Match the reference exactly: same shape, color, material and visible features; invent nothing\n"
-        f"- Casual smartphone photo, real home setting, natural light — NOT studio/professional\n"
+        f"- Authentic Commercial UGC: natural smartphone photo in a clean believable home; clear product, plausible scale, perspective, contact and light; no deliberate dirt, clutter, blur or shake\n"
         f"- Same identifiable room scene and lighting across all 4 images for album consistency\n"
-        f"- No text, watermarks, logos, or brand labels in the image\n"
+        f"- Preserve genuine logos and markings visible on the referenced product; no added logos, watermarks, promotional text or invented details\n"
         f"- Square 1:1 aspect ratio"
     )
     return prompt

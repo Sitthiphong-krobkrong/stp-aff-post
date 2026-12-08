@@ -75,7 +75,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 | `listing_reference_img_url` | URL ต้นทางจาก susercontent | **required**; บันทึกพร้อมกับการดาวน์โหลดไฟล์ |
 
 ## Image generation rules
-- **สไตล์ภาพ: UGC (User Generated Content) เท่านั้น** — ถ่ายมือถือ casual, แสงและบรรยากาศตามโจทย์ของ STP (รวมถึงฉากกลางคืน), จัดองค์ประกอบไม่สมบูรณ์แบบ, ดูไม่เหมือน AI; ห้ามใช้สไตล์ studio/professional/lifestyle
+- **สไตล์ภาพ: Authentic Commercial UGC** — ภาพมือถือที่เป็นธรรมชาติ สินค้าเด่น ฉากบ้านสะอาดสมเหตุสมผล แสงและบรรยากาศตามโจทย์ของ STP; ไม่จงใจทำภาพสั่น เบลอ รก หรือสกปรก และไม่ใช้ฉาก studio/โฆษณาที่จัดเกินจริง
 - **สมดุลฉาก UGC:** ฉากบ้านจริงควรเรียบ สะอาด และมีของประกอบเท่าที่ช่วยให้รู้สึกว่าใช้งานจริง; ให้มีความไม่เป๊ะจากมุมมือถือหรือแสงธรรมชาติเล็กน้อย แต่ไม่รก สกปรก หรือชำรุดหนัก และไม่เนี้ยบสมมาตรจนเหมือนโชว์รูมหรือภาพโฆษณา
 - **สินค้าเป็นจุดสนใจหลักทุกภาพ:** ให้เห็นสินค้าหรือรายละเอียดที่ภาพนั้นตั้งใจสื่อชัดเจนและครบ ไม่ให้ฉากหรือของประกอบแย่งความเด่น; ภาพมุมกว้างยังต้องเห็นสินค้าเด่น ไม่ใช่ภาพห้องที่มีสินค้าเล็กอยู่ในมุม หลีกเลี่ยงการบังคับเปอร์เซ็นต์ขนาดตายตัวจนสัดส่วนสินค้าผิดจริง
 - **ฉากเดียวกันทั้งอัลบั้ม:** ระบุจุดสังเกตของห้อง แสง โทนสี และของประกอบหลักชุดเดียวกันใน prompt ทั้ง 4 ภาพ; เปลี่ยนมุมกล้อง ระยะ หรือรายละเอียดสินค้า ไม่เปลี่ยนห้องหรือสร้างของประกอบใหม่ที่ทำให้ดูเป็นคนละสถานที่
@@ -86,9 +86,9 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิงที่ resize แล้ว แล้ว copy ภาพจาก generated output เข้า `output/`
 - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีครบ 3 ส่วน:
-  1. **Scene authenticity** — ระบุฉากจริงในบ้าน พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in) เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`
-  2. **Camera imperfection** — `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
-  3. **Negative block** — `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
+  1. **Scene authenticity** — ฉากบ้านจริงที่สะอาด น่าเชื่อ มีของประกอบเท่าที่ช่วยบอกการใช้งาน
+  2. **Camera and physical plausibility** — `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light`; ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
+  3. **Negative block** — `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text`; รักษาโลโก้และรายละเอียดจริงจาก reference
 - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
 - ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน

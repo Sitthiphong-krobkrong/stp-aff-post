@@ -54,16 +54,16 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **resize listing reference เป็น max 512×512 ก่อนส่งเข้า `image_gen` ทุกครั้ง** — ใช้ `sips --resampleHeightWidth 512 512 input.webp --out ref-512.webp` (macOS) หรือ Python PIL; ลด input token ~73% โดยไม่กระทบ shape/color/material; บันทึก path ของไฟล์ที่ resize แล้วใน `image-generation.md`
    - **ลำดับ image_gen: สร้าง 01-hero ก่อน 1 call จากนั้นส่ง 02, 03, 04 พร้อมกัน (parallel) ใน 1 ชุด** — ทั้งสี่ call ใช้ ref-512 เป็น reference; ไม่ส่ง hero เป็น reference สำหรับ 02-04
    - Codex: ใช้ `image_gen` พร้อมรูปอ้างอิงที่ resize แล้ว → copy ไฟล์ผลลัพธ์เข้า `output/`
-   - ห้ามใช้สไตล์ studio/professional/lifestyle — ใช้ UGC เท่านั้น
+   - ใช้ **Authentic Commercial UGC**: ภาพถ่ายมือถือที่เป็นธรรมชาติ ฉากบ้านสะอาดและสมเหตุสมผล จัดองค์ประกอบให้สินค้าเด่นและมีสัดส่วน/Perspective ที่น่าเชื่อถือ; ไม่ใช้ studio หรือภาพโฆษณาที่จัดฉากเกินจริง
    - **สมดุลฉาก UGC:** ฉากบ้านจริงควรเรียบ สะอาด และมีของประกอบเท่าที่ช่วยให้รู้สึกว่าใช้งานจริง; ให้มีความไม่เป๊ะจากมุมมือถือหรือแสงธรรมชาติเล็กน้อย แต่ไม่รก สกปรก หรือชำรุดหนัก และไม่เนี้ยบสมมาตรจนเหมือนโชว์รูมหรือภาพโฆษณา
    - **สินค้าเป็นจุดสนใจหลักทุกภาพ:** ให้เห็นสินค้าหรือรายละเอียดที่ภาพนั้นตั้งใจสื่อชัดเจนและครบ ไม่ให้ฉากหรือของประกอบแย่งความเด่น; ภาพมุมกว้างยังต้องเห็นสินค้าเด่น ไม่ใช่ภาพห้องที่มีสินค้าเล็กอยู่ในมุม หลีกเลี่ยงการบังคับเปอร์เซ็นต์ขนาดตายตัวจนสัดส่วนสินค้าผิดจริง
    - **ฉากเดียวกันทั้งอัลบั้ม:** ระบุจุดสังเกตของห้อง แสง โทนสี และของประกอบหลักชุดเดียวกันใน prompt ทั้ง 4 ภาพ; เปลี่ยนมุมกล้อง ระยะ หรือรายละเอียดสินค้า ไม่เปลี่ยนห้องหรือสร้างของประกอบใหม่ที่ทำให้ดูเป็นคนละสถานที่
    - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีองค์ประกอบครบ 3 ส่วน:
-     1. **Scene authenticity** — ระบุฉากจริงในบ้าน เช่น `bathroom counter with soap and old tiles`, `wooden dining table with keys and receipts`, `bedroom floor near closet` พร้อมสิ่งของรอบข้างที่ดูใช้งานจริง (worn, cluttered, lived-in)
-     2. **Camera imperfection** — ใส่ทุก call: `casual smartphone photo, slightly imperfect framing, natural handheld shake, no post-processing`
-     3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT clean backdrop, NOT symmetrical composition, NOT advertising style, NOT AI-generated look, NOT professional photography`
+     1. **Scene authenticity** — ระบุฉากบ้านจริงที่สะอาด น่าเชื่อ และมีของประกอบเฉพาะที่ช่วยบอกการใช้งาน; ไม่จงใจเพิ่มความรก คราบ หรือของไม่เกี่ยวข้อง
+     2. **Camera and physical plausibility** — ใส่ทุก call: `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light`; ภาพคมในจุดสำคัญ ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
+     3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text`; รักษาโลโก้และตัวอักษรจริงที่เห็นบนสินค้าอ้างอิง
    - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
-   - ตัวอย่าง prompt ที่ถูกต้อง: `"UGC photo, casual smartphone shot, [product] on [real scene], [natural/indoor light], slightly imperfect framing, natural handheld shake, no post-processing. NOT studio lighting, NOT clean backdrop, NOT advertising style"`
+   - ตัวอย่าง prompt: `"Authentic Commercial UGC smartphone photo of [verified product] in [clean believable home scene], [coherent light], clear product and natural perspective, quiet space for later callout. Preserve genuine product marks. NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented details, NOT fake logos or promotional text"`
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
    - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4:
