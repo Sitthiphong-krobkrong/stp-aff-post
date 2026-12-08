@@ -439,11 +439,31 @@ def status():
 
     # Candidates
     print(f"\n=== Candidates ===")
+    stale: list[str] = []
+    orphans: list[str] = []
     if CANDIDATES_DIR.exists():
         for day_dir in sorted(CANDIDATES_DIR.iterdir()):
-            if day_dir.is_dir() and not day_dir.name.startswith("."):
-                items = [d.name for d in day_dir.iterdir() if d.is_dir()]
-                print(f"  {day_dir.name}: {len(items)} candidates")
+            if not day_dir.is_dir() or day_dir.name.startswith("."):
+                continue
+            items = [d for d in day_dir.iterdir() if d.is_dir()]
+            if not items:
+                continue
+            is_past = day_dir.name < today
+            tag = " [STALE — archive or reschedule]" if is_past else ""
+            print(f"  {day_dir.name}: {len(items)} candidates{tag}")
+            for item_dir in items:
+                if not (item_dir / "product.json").exists():
+                    orphans.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
+                elif is_past:
+                    stale.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
+        if stale:
+            print("  Stale:")
+            for s in stale:
+                print(f"    {s}")
+        if orphans:
+            print("  Orphan stubs (no product.json — safe to delete):")
+            for o in orphans:
+                print(f"    {o}")
     else:
         print("  (none)")
 
