@@ -45,8 +45,28 @@ READY_DIR = Path("output/ready-to-post")
 SCHEDULED_DIR = Path("output/scheduled")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
+PUBLISHED_INDEX = Path("output/published_index.json")
 POST_TIMES = ["07:00", "12:00", "18:00"]
 ALBUM_SIZE = 4
+
+
+def _load_published_index() -> list[dict]:
+    """โหลด published_index.json — single authoritative source สำหรับ dedup"""
+    if not PUBLISHED_INDEX.exists():
+        return []
+    try:
+        return json.loads(PUBLISHED_INDEX.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _get_published_product_types() -> set[str]:
+    """ดึง product_type ทั้งหมดจาก published_index.json (lowercase)"""
+    return {
+        str(e.get("product_type", "")).lower().strip()
+        for e in _load_published_index()
+        if e.get("product_type")
+    }
 
 
 def _scan_item_ids(dirs: tuple) -> set[str]:
@@ -67,9 +87,14 @@ def _scan_item_ids(dirs: tuple) -> set[str]:
 
 
 def _get_posted_item_ids() -> set[str]:
-    """รวม item_id ที่โพสต์จริงแล้วหรือ commit แล้ว (PUBLISHED + READY + ARCHIVE + DB)
+    """รวม item_id ที่โพสต์จริงแล้วหรือ commit แล้ว (PUBLISHED + READY + ARCHIVE + DB + published_index)
     ไม่รวม candidates และ qa-pending — ใช้ตรวจว่าสินค้าโพสต์ไปจริงหรือยัง"""
     ids = _scan_item_ids((READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR))
+    # published_index.json เป็น authoritative source — เพิ่มเข้า set เสมอ
+    for entry in _load_published_index():
+        iid = str(entry.get("item_id", ""))
+        if iid:
+            ids.add(iid)
     try:
         from scripts.db.sqlite_repo import SQLiteProductRepository
         repo = SQLiteProductRepository()
@@ -84,6 +109,11 @@ def _get_in_use_item_ids() -> set[str]:
     """รวม item_id ทุก stage รวม candidates และ qa-pending
     ใช้ใน prepare() เพื่อไม่ให้ pool หยิบสินค้าที่กำลังทำอยู่ซ้ำ"""
     ids = _scan_item_ids((READY_DIR, SCHEDULED_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR))
+    # published_index.json เป็น authoritative source — เพิ่มเข้า set เสมอ
+    for entry in _load_published_index():
+        iid = str(entry.get("item_id", ""))
+        if iid:
+            ids.add(iid)
     try:
         from scripts.db.sqlite_repo import SQLiteProductRepository
         repo = SQLiteProductRepository()
@@ -269,8 +299,21 @@ def prepare(target_date: str, count: int = 3, mode: str = "normal"):
         risk_filtered.append(p)
     filtered = risk_filtered
 
+    # product_type dedup — ตัดสินค้าที่มี product_type ซ้ำกับ published_index.json
+    published_types = _get_published_product_types()
+    type_filtered = []
+    for p in filtered:
+        ptype = str(getattr(p, "product_type", "") or "").lower().strip()
+        if ptype and ptype in published_types:
+            print(f"  SKIP (product_type ซ้ำ '{ptype}'): {p.item_id} {p.name[:50]}")
+            continue
+        type_filtered.append(p)
+    filtered = type_filtered
+
     # name similarity dedup — ตัดสินค้าที่ชื่อคล้ายกับที่โพสต์/ready แล้ว
+    # รวม product_type จาก published_index เข้า posted_names ด้วย (เป็น fallback)
     posted_names = _get_posted_names()
+    posted_names += list(published_types)
     name_filtered = []
     for p in filtered:
         if any(_names_similar(p.name, pn) for pn in posted_names):
@@ -567,6 +610,34 @@ def run_qa(
 
 
 # ---------------------------------------------------------------------------
+# check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
+# ---------------------------------------------------------------------------
+
+def check_candidate(item_id: str, product_type: str) -> bool:
+    """ตรวจ item_id และ product_type กับ published_index + ทุก pipeline stage
+    คืนค่า True ถ้าผ่าน (ไม่ซ้ำ), False ถ้าซ้ำ
+    """
+    ok = True
+
+    # 1. item_id conflict
+    in_use = _get_in_use_item_ids()
+    if item_id in in_use:
+        print(f"CONFLICT item_id: {item_id} พบแล้วใน pipeline")
+        ok = False
+
+    # 2. product_type exact match กับ published_index (product_type เป็น slug สั้น — exact match เพียงพอ)
+    pub_types = _get_published_product_types()
+    ptype = product_type.lower().strip()
+    if ptype and ptype in pub_types:
+        print(f"CONFLICT product_type: '{product_type}' ซ้ำกับ published")
+        ok = False
+
+    if ok:
+        print(f"OK: {item_id} / {product_type} — ไม่ซ้ำ")
+    return ok
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -605,6 +676,11 @@ def main():
     # status
     sub.add_parser("status", help="Show current pipeline status")
 
+    # check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
+    chk = sub.add_parser("check-candidate", help="ตรวจ item_id + product_type ว่าซ้ำหรือไม่")
+    chk.add_argument("--item-id", required=True, help="Shopee item ID")
+    chk.add_argument("--product-type", required=True, help="product_type สั้นๆ เช่น tumbler, parcel_basket")
+
     # qa — deterministic offline QA and isolated package assembly
     qa_parser = sub.add_parser(
         "qa",
@@ -622,7 +698,10 @@ def main():
 
     args = parser.parse_args()
 
-    if args.command == "prepare":
+    if args.command == "check-candidate":
+        passed = check_candidate(args.item_id, args.product_type)
+        raise SystemExit(0 if passed else 1)
+    elif args.command == "prepare":
         prepare(args.date, args.count, mode=args.mode)
     elif args.command == "assemble":
         assemble(args.handoff)
