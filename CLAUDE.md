@@ -87,11 +87,17 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - Codex: เรียก `image_gen` โดยแนบรูปอ้างอิงที่ resize แล้ว แล้ว copy ภาพจาก generated output เข้า `output/`
 - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีครบ 3 ส่วน:
   1. **Scene authenticity** — ฉากบ้านจริงที่สะอาด น่าเชื่อ มีของประกอบเท่าที่ช่วยบอกการใช้งาน
-  2. **Camera and physical plausibility** — `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light`; ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
-  3. **Negative block** — `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text`; รักษาโลโก้และรายละเอียดจริงจาก reference
+  2. **Camera and physical plausibility** — `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light, product resting firmly on surface with soft shadow underneath`; ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
+  3. **Negative block** — `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text, NOT floating, NOT hovering above surface, NOT unrealistic scale`; รักษาโลโก้และรายละเอียดจริงจาก reference; ห้ามบังคับ % ขนาดสินค้าตายตัว ใช้ `clearly visible, medium shot` แทน
 - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
+- **อ่าน `image-generation.md` ของ candidate ก่อน gen ทุกครั้ง (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ต้องใช้สร้าง prompt: Product shape, Grounding, Scene, 4 shot descriptions; และ (2) provenance log ที่บันทึกหลัง gen; ถ้าไม่มี shot brief ให้ใช้ default จาก `templates/image_generation.md`
+- **บทบาทแต่ละ shot (ต้องต่างกันอย่างเห็นได้ชัด):**
+  - `01-hero`: เห็นสินค้าเต็มตัว ทั้งรูปร่าง สี และโลโก้ — medium shot กราวด์สินค้าบนพื้นผิว
+  - `02-close-up`: กล้อง **ใกล้กว่า hero อย่างชัดเจน** โฟกัสรายละเอียดชิ้นเดียว เช่น หน้าปัด โลโก้ พื้นผิว หรือส่วนประกอบที่เห็นใน ref — ห้ามใช้มุมเดิมกับ hero
+  - `03-wide-angle`: กล้อง **ห่างกว่า hero** เห็นฉากรอบข้าง (เฟอร์นิเจอร์ หน้าต่าง พื้น) สินค้ายังเด่น ไม่ใช่ภาพห้องที่มีสินค้าเล็กอยู่ในมุม
+  - `04-context`: เห็น **การใช้งานจริง** — อาหารในหม้อ, คนอยู่ใกล้พัดลม, มือกำลังฉีดสเปรย์, กระเป๋ามีของข้างใน — ต้องต่างจาก hero มากที่สุดในชุด
 - บันทึก provider, prompt, source image, เวลาสร้าง และชื่อไฟล์ใน `image-generation.md`
-- ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เป็นมุมหรือรายละเอียดที่มีหลักฐานของสินค้าเดียวกัน
+- ใช้อัลบั้ม 4 รูป UGC ต่อ 1 โพสต์เสมอ โดยรูปแรกเป็น Hero เห็นสินค้าชัด และรูปที่ 2–4 เล่นบทบาทต่างกัน (close-up / wide-angle / context) ตาม brief
 - สร้างภาพหลักเป็นไฟล์เดี่ยวแยกกัน 4 ไฟล์ ห้ามใช้ collage แทนภาพอัลบั้ม
 - หลังได้ภาพหลัก ให้สร้างภาพรวม QA 1 ไฟล์:
   - `combined-preview.png` — ตาราง 2×2 ไม่ใส่ข้อความ ใช้ `scripts/combined_preview.py` (local script ไม่เสีย token)

@@ -42,8 +42,14 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - เมื่อเทียบ candidate ให้แสดงราคาจาก offer, ยอดขาย, อัตราค่าคอมช่องทางโซเชียลมีเดีย และค่าคอมโดยประมาณต่อ 1 ออเดอร์ (`ราคา × อัตราค่าคอม`) คู่กัน; พิจารณาทั้งโอกาสขายและผลตอบแทนต่อออเดอร์ ไม่เลือกจากเปอร์เซ็นต์ค่าคอมสูงสุดหรือยอดขายสูงสุดเพียงค่าเดียว
    - ถ้าราคาเป็นช่วงหรือขึ้นกับตัวเลือกสินค้า ให้คำนวณเป็นช่วงเฉพาะเมื่อราคากับอัตราค่าคอมตรงกันทุกตัวเลือกที่ใช้; ถ้ายืนยันไม่ได้ให้ระบุว่าไม่ทราบ ห้ามใช้ราคาเดียวแทนทุกตัวเลือกหรืออ้างว่าค่าคอมที่คำนวณได้เป็นรายได้จริง
    - ก่อนย้ายไป `ready-to-post` ต้องสร้างและตรวจ Affiliate link พร้อม Sub ID ของ item ID ที่เลือก รวมถึงเก็บภาพ listing จริงไว้ใน `original/` และตรวจภาพที่สร้างใหม่กับภาพอ้างอิง
-4. สร้างรูป UGC style (ถ่ายมือถือ casual, ไม่ดู AI) อัลบั้ม 4 รูปต่อโพสต์เสมอ โดยรูปที่ 1 เป็น Hero ที่เห็นสินค้าชัดและตรงกับภาพอ้างอิง
+4. สร้างรูป UGC style (ถ่ายมือถือ casual, ไม่ดู AI) อัลบั้ม 4 รูปต่อโพสต์เสมอ:
    - **ชื่อไฟล์ canonical (บังคับสำหรับทุก package ใหม่):** `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` — ใช้ชื่อนี้ใน `generated/`, `annotated/`, `image_paths` และ `image_callouts` เสมอ
+   - **อ่าน `image-generation.md` ของ candidate ก่อน gen ทุกครั้ง (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ต้องใช้สร้าง prompt: Product shape, Grounding, Scene, 4 shot descriptions; และ (2) provenance log ที่บันทึกหลัง gen; ถ้าไม่มี shot brief ให้ใช้ default จาก `templates/image_generation.md`
+   - **บทบาทแต่ละ shot (ต้องต่างกันอย่างเห็นได้ชัด):**
+     - `01-hero`: เห็นสินค้าเต็มตัว ทั้งรูปร่าง สี และโลโก้ — medium shot กราวด์สินค้าบนพื้นผิว
+     - `02-close-up`: กล้อง **ใกล้กว่า hero อย่างชัดเจน** โฟกัสรายละเอียดชิ้นเดียว เช่น หน้าปัด โลโก้ พื้นผิว หรือส่วนประกอบที่เห็นใน ref — ห้ามใช้มุมเดิมกับ hero
+     - `03-wide-angle`: กล้อง **ห่างกว่า hero** เห็นฉากรอบข้าง (เฟอร์นิเจอร์ หน้าต่าง พื้น) สินค้ายังเด่น ไม่ใช่ภาพห้องที่มีสินค้าเล็กอยู่ในมุม
+     - `04-context`: เห็น **การใช้งานจริง** — อาหารในหม้อ, คนอยู่ใกล้พัดลม, มือกำลังฉีดสเปรย์, กระเป๋ามีของข้างใน — ต้องต่างจาก hero มากที่สุดในชุด
    - **Package schema ที่ต้องมีตั้งแต่สร้าง post.json:**
      - `package_type`: `"production_qa_pending"` สำหรับ package สินค้าจริง
      - `publish_allowed`: `false` (ระบุ false เสมอ; STP ควบคุมการเผยแพร่ผ่าน Facebook)
@@ -60,8 +66,8 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - **ฉากเดียวกันทั้งอัลบั้ม:** ระบุจุดสังเกตของห้อง แสง โทนสี และของประกอบหลักชุดเดียวกันใน prompt ทั้ง 4 ภาพ; เปลี่ยนมุมกล้อง ระยะ หรือรายละเอียดสินค้า ไม่เปลี่ยนห้องหรือสร้างของประกอบใหม่ที่ทำให้ดูเป็นคนละสถานที่
    - **UGC prompt template (บังคับทุก call):** ทุก prompt ต้องมีองค์ประกอบครบ 3 ส่วน:
      1. **Scene authenticity** — ระบุฉากบ้านจริงที่สะอาด น่าเชื่อ และมีของประกอบเฉพาะที่ช่วยบอกการใช้งาน; ไม่จงใจเพิ่มความรก คราบ หรือของไม่เกี่ยวข้อง
-     2. **Camera and physical plausibility** — ใส่ทุก call: `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light`; ภาพคมในจุดสำคัญ ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
-     3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text`; รักษาโลโก้และตัวอักษรจริงที่เห็นบนสินค้าอ้างอิง
+     2. **Camera and physical plausibility** — ใส่ทุก call: `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light, product resting firmly on surface with soft shadow underneath`; ภาพคมในจุดสำคัญ ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
+     3. **Negative block** — ใส่ทุก call: `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text, NOT floating, NOT hovering above surface, NOT unrealistic scale`; รักษาโลโก้และตัวอักษรจริงที่เห็นบนสินค้าอ้างอิง; ห้ามบังคับ % ขนาดสินค้าตายตัว ใช้ `clearly visible, medium shot` แทน
    - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
    - ตัวอย่าง prompt: `"Authentic Commercial UGC smartphone photo of [verified product] in [clean believable home scene], [coherent light], clear product and natural perspective, quiet space for later callout. Preserve genuine product marks. NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented details, NOT fake logos or promotional text"`
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น

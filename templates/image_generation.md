@@ -2,9 +2,36 @@
 
 Use one visual direction across the set, while keeping each deliverable a separate full-frame image.
 
+## Per-product shot brief — read before generating
+
+Every candidate folder contains `image-generation.md` with two purposes:
+1. **Input spec** — must be read *before* calling `image_gen`
+2. **Provenance log** — filled *after* generating
+
+Before building any prompt, open `image-generation.md` and extract:
+- **Product shape** — exact visible features, colors, logo placement
+- **Grounding** — required positive phrase (`resting firmly on…, casting soft shadow`) and negative block to prevent floating/scale issues
+- **Scene** — the one consistent room/setting to use across all 4 images
+- **4 shots** — specific description of what each image must distinctly show
+
+Build each prompt from those fields. Do not use a generic product name alone.
+
+If the candidate has no per-product brief yet, apply the default roles below.
+
+### Default shot roles (when no per-product brief exists)
+
+| File | Role | What it must distinctly show |
+|------|------|------------------------------|
+| `01-hero` | Full product view | Complete product in scene — full shape, all key colors, logo visible. Medium shot. Product grounded on surface. |
+| `02-close-up` | Tight detail | Camera significantly **closer** than hero. Focus on one specific feature: a dial, logo, texture, button, or joint visible in the reference. Must look clearly different from hero. |
+| `03-wide-angle` | Room context | Wider frame than hero — room elements (furniture, window, floor) visible alongside product. Product still dominant; not a room photo with a tiny product in the corner. |
+| `04-context` | Use in action | Product being used or showing what it does: food inside a cooker, a person near a fan, spray being applied, a bag being packed. Must be the most different shot from hero. |
+
+---
+
 ## Four-image UGC album
 
-Create exactly four separate square 1:1 Authentic Commercial UGC images for every post. Image 1 is the Hero: a clear view of the exact product in a clean believable real-home setting. Images 2–4 show other verified angles or visible details of the same product, in one consistent room. Record each image's role, prompt, source image and QA result in `image-generation.md`. Never add an unsupported feature just to fill the set.
+Create exactly four separate square 1:1 Authentic Commercial UGC images for every post. Image 1 is the Hero: a clear view of the exact product in a clean believable real-home setting. Images 2–4 each play a distinct role (close-up / wide-angle / context) as defined in the per-product brief or default roles above — they must be visually different from each other and from the hero. Record each image's role, prompt, source image and QA result in `image-generation.md`. Never add an unsupported feature just to fill the set.
 
 Keep the product or intended product detail as the clear subject of every frame, including the wide-angle image. Use the room and a few everyday objects for context without letting them dominate. Describe the same room landmarks, light, palette, and key props in all four prompts; change the camera angle or distance to vary the shots. Avoid rigid product-size percentages that could make real-world proportions look wrong.
 
@@ -22,11 +49,13 @@ When source evidence is ambiguous, keep selected post work under `output/researc
 
 ## Codex
 
-1. Select the original product image from the research or post package.
-2. Call the `image_gen` tool with that image as the reference and the shared visual direction in the prompt.
-3. Review the generated output. The image is created by Codex and does not appear in ChatGPT web history.
-4. Copy the generated file from the tool's output location (commonly `~/.codex/generated_images/<session>/`) into `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/generated/` for a selected candidate (date = target post date in Asia/Bangkok). Use `output/research/image-tests/` for isolated tests. Move the package to `ready-to-post` only after its required checks pass.
-5. Record `Codex image_gen`, prompt, reference path, generation time, tool-returned model/version if available, and filenames in `image-generation.md`. Do not invent a model/version value if the tool does not report one.
+1. **Read `image-generation.md` in the candidate folder first.** Extract Product shape, Grounding (positive phrase + negative block), Scene, and 4 shot descriptions. If the file has no shot brief section yet, use the default shot roles table above.
+2. Select `original/ref-512.webp` as the reference image (must be max 512×512; resize with `sips` or PIL if only a larger file exists).
+3. Build a prompt for each shot using the brief + 3-part UGC template: (1) scene authenticity, (2) `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light, product resting firmly on surface with soft shadow underneath`, (3) negative block `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text, NOT floating, NOT hovering above surface, NOT unrealistic scale`. Include the surface-specific grounding phrase from the brief in every prompt (e.g. `fan base resting firmly on floor` or `pot resting firmly on counter`). Do not force a product size percentage; use `clearly visible, medium shot` instead.
+4. Generate 01-hero first (1 call), then 02/03/04 together in parallel (3 calls). All 4 use ref-512 as reference — do not use the hero image as reference for 02-04.
+5. Review each output: product shape/color/logo matches reference; each shot is visually distinct from the others; no floating/scale issues.
+6. Copy accepted files into `generated/`.
+7. Record `Codex image_gen`, prompt used for each shot, reference path, generation time, model/version if reported by the tool, and output filenames in `image-generation.md`. Do not invent a model/version value.
 
 ## Shared rules
 
