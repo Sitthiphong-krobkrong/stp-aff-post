@@ -103,11 +103,11 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - package ที่โพสต์แล้ว: `output/published/`
    - งานทดลองภาพ: `output/research/image-tests/`
    - หลัง STP แจ้งว่าโพสต์เผยแพร่จริงแล้ว ให้อัปเดต DB/posting log และย้าย package จาก `scheduled/` ไป `published/`; ถ้ายังไม่มี URL/ID ให้บันทึกว่าได้รับแจ้งจาก STP และเว้นค่าที่ไม่ทราบไว้
-8. เมื่อ package ของวันครบ 3 รอบและผ่าน QA ให้ Agent ส่ง package พร้อมลำดับภาพ 4 รูปแก่ STP; STP ตั้งเวลาใน Facebook สำหรับ 07:00, 12:00 และ 18:00 (`Asia/Bangkok`) แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันทีที่ STP แจ้ง
+8. เมื่อ package ของวันครบ 3 รอบและผ่าน QA ให้ Agent ส่ง package พร้อมลำดับภาพ 4 รูปแก่ STP; STP ตั้งเวลาใน Facebook สำหรับ 07:00, 12:00 และ 21:00 (`Asia/Bangkok`) แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันทีที่ STP แจ้ง
 9. STP ตรวจ scheduled post ใน Facebook ก่อนแต่ละเวลาที่เผยแพร่ หากพบผิดให้แก้หรือยกเลิกใน Facebook; หลัง STP แจ้งผลว่าโพสต์จริงแล้ว Agent ย้าย package จาก `scheduled/` → `published/` และบันทึก URL/เวลา/สถานะ
 
 ## Daily posting cadence
-- เตรียมสินค้าไม่ซ้ำกัน 3 รายการต่อวัน เพื่อทำ post package ให้ครบ 3 รอบ: 07:00, 12:00 และ 18:00 ตามเวลาไทย (`Asia/Bangkok`)
+- เตรียมสินค้าไม่ซ้ำกัน 3 รายการต่อวัน เพื่อทำ post package ให้ครบ 3 รอบ: 07:00, 12:00 และ 21:00 ตามเวลาไทย (`Asia/Bangkok`)
 - จัดสินค้า 1 รายการต่อ 1 รอบ และระบุรอบที่ตั้งใจไว้ใน package/ข้อมูลโพสต์ เพื่อให้ STP ตรวจ scheduled post ได้ง่าย
 - เลือกจาก listing ที่ตรวจสอบข้อมูลและ affiliate link/commission ได้จริง; หลีกเลี่ยงสินค้าซ้ำกันในวันเดียวกัน และตรวจสถานะก่อนนำสินค้าที่เคยอยู่ในคิวกลับมาใช้
 - Agent เตรียม package ที่ผ่าน QA ให้ครบ 3 รอบ; STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook
@@ -131,7 +131,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
 - **Input**: 4 ภาพจาก `annotated/` ตามลำดับ (01-hero, 02-close-up, 03-wide-angle, 04-context) อัปโหลดเข้า Google Flow ด้วยตนเอง
 - **Prompt**: ใช้ Universal Master Prompt จาก `videos/UNIVERSAL_VIDEO_PROMPT.md` ทั้งชุดโดยไม่แก้ไข — ห้ามเขียน prompt แยกต่อสินค้าโดยไม่ได้รับอนุญาต
 - **Settings**: Aspect Ratio 9:16, single generation, output 1
-- **Publishing schedule**: 18:00 Photo Post, 20:00 Facebook Reels; ยังทดลองอยู่
+- **Publishing schedule**: 21:00 Photo Post, 22:00 Facebook Reels; ยังทดลองอยู่
 - **Platforms**: Facebook Reels, TikTok, Shopee Video
 - **Credits**: ~12–24 credits/generation; ตรวจก่อน generate; ห้าม generate ซ้ำโดยไม่จำเป็น
 - ห้าม implement video automation เว้นแต่ STP สั่งชัดเจน; ห้าม modify Universal Master Prompt โดยไม่ได้รับอนุมัติ

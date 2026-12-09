@@ -20,12 +20,12 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 5. IMAGE    — **Claude เขียน `image-generation.md` input spec (Product shape, Grounding, Scene, 4 shots พร้อม camera distance keyword) ก่อนเสมอ** → Codex รับ brief แล้วรัน `image_gen`; ถ้าไม่มี brief ให้หยุดและแจ้ง STP; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
 6. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
 7. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
-8. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันที
+8. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันที
 9. HM REVIEW — STP ตรวจโพสต์และเวลาใน Facebook และแก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา; หลัง post เผยแพร่จริง Agent ย้าย package จาก `scheduled/` → `published/`
 ```
 
 ## Daily posting cadence
-- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:00, 12:00 และ 18:00 เวลาไทย (`Asia/Bangkok`)
+- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน เป็น 3 packages สำหรับรอบ 07:00, 12:00 และ 21:00 เวลาไทย (`Asia/Bangkok`)
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package/ข้อมูลโพสต์
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก และตรวจสถานะก่อนนำสินค้าที่เคยอยู่ในคิวกลับมาใช้
 - Agent ส่ง package ที่ผ่าน gates ให้ STP ตั้งเวลาและตรวจ scheduled posts ใน Facebook
@@ -136,7 +136,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - **Input**: 4 ภาพจาก `annotated/` ตามลำดับ (01-hero, 02-close-up, 03-wide-angle, 04-context) อัปโหลดเข้า Google Flow ด้วยตนเอง
 - **Prompt**: ใช้ Universal Master Prompt จาก `videos/UNIVERSAL_VIDEO_PROMPT.md` ทั้งชุดโดยไม่แก้ไข — ห้ามเขียน prompt แยกต่อสินค้าโดยไม่ได้รับอนุญาต
 - **Settings**: Aspect Ratio 9:16, single generation, output 1
-- **Publishing schedule**: 18:00 Photo Post, 20:00 Facebook Reels; ยังทดลองอยู่
+- **Publishing schedule**: 21:00 Photo Post, 22:00 Facebook Reels; ยังทดลองอยู่
 - **Platforms**: Facebook Reels, TikTok, Shopee Video
 - **Credits**: ~12–24 credits/generation; ตรวจก่อน generate; ห้าม generate ซ้ำโดยไม่จำเป็น
 - ห้าม implement video automation เว้นแต่ STP สั่งชัดเจน; ห้าม modify Universal Master Prompt โดยไม่ได้รับอนุมัติ
