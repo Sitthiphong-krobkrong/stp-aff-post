@@ -42,6 +42,7 @@ CANDIDATES_DIR = Path("output/research/02-candidates")
 QA_PENDING_DIR = Path("output/research/03-qa-pending")
 SCRAPES_DIR = Path("output/research/01-scrapes")
 READY_DIR = Path("output/ready-to-post")
+SCHEDULED_DIR = Path("output/scheduled")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
 POST_TIMES = ["07:00", "12:00", "18:00"]
@@ -82,7 +83,7 @@ def _get_posted_item_ids() -> set[str]:
 def _get_in_use_item_ids() -> set[str]:
     """รวม item_id ทุก stage รวม candidates และ qa-pending
     ใช้ใน prepare() เพื่อไม่ให้ pool หยิบสินค้าที่กำลังทำอยู่ซ้ำ"""
-    ids = _scan_item_ids((READY_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR))
+    ids = _scan_item_ids((READY_DIR, SCHEDULED_DIR, PUBLISHED_DIR, ARCHIVE_DIR, CANDIDATES_DIR, QA_PENDING_DIR))
     try:
         from scripts.db.sqlite_repo import SQLiteProductRepository
         repo = SQLiteProductRepository()
@@ -487,6 +488,20 @@ def status():
                 has_caption = (pkg / "caption.txt").exists()
                 status_icon = "ready" if (has_images and has_caption) else "incomplete"
                 print(f"  {pkg.name}: {status_icon}")
+    else:
+        print("  (none)")
+
+    # Scheduled
+    print(f"\n=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===")
+    if SCHEDULED_DIR.exists():
+        pkgs = sorted(p for p in SCHEDULED_DIR.iterdir() if p.is_dir() and not p.name.startswith("."))
+        if pkgs:
+            for pkg in pkgs:
+                is_past = pkg.name[:10] < today if len(pkg.name) >= 10 else False
+                tag = " [PAST — confirm published or move back]" if is_past else ""
+                print(f"  {pkg.name}{tag}")
+        else:
+            print("  (none)")
     else:
         print("  (none)")
 

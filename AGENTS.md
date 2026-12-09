@@ -74,7 +74,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - หลังได้ภาพเดี่ยว 4 รูป ให้ทำ `combined-preview.png` เป็นตาราง 2×2 ไม่ใส่ข้อความด้วย `scripts/combined_preview.py` สำหรับ QA เท่านั้น
    - **ห้ามสร้าง `combined-preview-with-callouts.png` โดยเด็ดขาด** — เปลือง token image_gen โดยไม่จำเป็น ไม่โพสต์ Facebook และเลิกใช้แล้ว; ถ้า session ก่อนหน้าสร้างไว้ให้ข้ามและไม่ต้องลบ
    - หลัง QA ภาพผ่าน ให้วาง text callout บนรูปทั้ง 4:
-     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น **3-6 คำ ต้องคั่นด้วย space**; ใช้เพียง `x`, `y` สำหรับตำแหน่งข้อความ ค่าอยู่ใน [0, 1]
+     1. เขียน `image_callouts` ลง `post.json`: `{"01-hero.png": [{"text": "คำ1 คำ2 คำ3", "x": 0.5, "y": 0.3}], ...}`; callout 1 ตัวต่อรูป สั้น **2-6 กลุ่มคำ คั่นด้วย space** — เขียนให้ธรรมชาติ ห้ามตัด compound word ด้วย space เพื่อให้ครบ min; ใช้เพียง `x`, `y` สำหรับตำแหน่งข้อความ ค่าอยู่ใน [0, 1]
      2. รัน `python scripts/overlay.py --package <dir>` → ผลลัพธ์ใน `annotated/`
      3. อัปเดต `image_paths` ใน `post.json` ให้ชี้ไปที่ `annotated/` (รูปที่ STP upload ขึ้น Facebook)
    - font ที่ใช้: Sriracha-Regular (`assets/fonts/`); style: pill — พื้นขาวกึ่งโปร่งใส มุมมน text สีเข้ม; ไม่มีเส้นหรือลูกศร
@@ -95,12 +95,13 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - เมื่อเลือก candidate ไปทำ package แล้ว ให้ย้ายบันทึก candidate ไป `research/00-archive/` พร้อมเหตุผล ไม่เก็บสำเนาซ้ำใน candidates; สินค้าที่ทำเสร็จแล้วหรือใช้ต่อไม่ได้ให้ archive พร้อมเหตุผลเช่นกัน
    - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/`
    - package ที่ทำแล้วแต่รอ QA ของภาพหรือ variant: `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/`; ห้ามส่งให้ STP ตั้งเวลา และย้ายไป `ready-to-post` เฉพาะเมื่อผ่านทุกข้อ
-   - package ที่ผ่าน QA และพร้อมตั้งเวลา: `output/ready-to-post/`
+   - package ที่ผ่าน QA รอ STP ตั้งเวลาใน Facebook: `output/ready-to-post/`
+   - package ที่ STP ตั้งเวลาใน Facebook แล้ว รอโพสต์จริง: `output/scheduled/` — Agent ย้ายจาก ready-to-post → scheduled เมื่อ STP แจ้งว่าตั้งแล้ว
    - package ที่โพสต์แล้ว: `output/published/`
    - งานทดลองภาพ: `output/research/image-tests/`
-   - หลัง STP แจ้งว่าโพสต์แล้ว ให้อัปเดต DB/posting log และย้าย package จาก `ready-to-post/` ไป `published/`; ถ้ายังไม่มี URL/ID ให้บันทึกว่าได้รับแจ้งจาก STP และเว้นค่าที่ไม่ทราบไว้
-8. เมื่อ package ของวันครบ 3 รอบและผ่าน QA ให้ Agent ส่ง package พร้อมลำดับภาพ 4 รูปแก่ STP; STP ตั้งเวลาใน Facebook สำหรับ 07:00, 12:00 และ 18:00 (`Asia/Bangkok`) โดยไม่ตั้งซ้ำในรอบเดิม
-9. STP ตรวจ scheduled post ใน Facebook ก่อนแต่ละเวลาที่เผยแพร่ หากพบผิดให้แก้หรือยกเลิกใน Facebook; หลัง STP แจ้งผล Agent จึงบันทึก URL/เวลา/สถานะที่ทราบจริง และอัปเดต DB/posting log
+   - หลัง STP แจ้งว่าโพสต์เผยแพร่จริงแล้ว ให้อัปเดต DB/posting log และย้าย package จาก `scheduled/` ไป `published/`; ถ้ายังไม่มี URL/ID ให้บันทึกว่าได้รับแจ้งจาก STP และเว้นค่าที่ไม่ทราบไว้
+8. เมื่อ package ของวันครบ 3 รอบและผ่าน QA ให้ Agent ส่ง package พร้อมลำดับภาพ 4 รูปแก่ STP; STP ตั้งเวลาใน Facebook สำหรับ 07:00, 12:00 และ 18:00 (`Asia/Bangkok`) แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันทีที่ STP แจ้ง
+9. STP ตรวจ scheduled post ใน Facebook ก่อนแต่ละเวลาที่เผยแพร่ หากพบผิดให้แก้หรือยกเลิกใน Facebook; หลัง STP แจ้งผลว่าโพสต์จริงแล้ว Agent ย้าย package จาก `scheduled/` → `published/` และบันทึก URL/เวลา/สถานะ
 
 ## Daily posting cadence
 - เตรียมสินค้าไม่ซ้ำกัน 3 รายการต่อวัน เพื่อทำ post package ให้ครบ 3 รอบ: 07:00, 12:00 และ 18:00 ตามเวลาไทย (`Asia/Bangkok`)

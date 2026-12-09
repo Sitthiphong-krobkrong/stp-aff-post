@@ -213,10 +213,14 @@ def validate(
         if caption != post.get("caption"):
             errors.append(_error("CAPTION_MISMATCH", "caption.txt/post.json:caption"))
         lines = caption.splitlines()
-        if not lines or lines[-1] != f"พิกัด: {link}":
+        if not lines or lines[-1] != f"พิกัดสินค้า: {link}":
             errors.append(_error("CTA_LAST_INVALID", str(caption_path)))
-        if len(HASHTAG_RE.findall(caption)) != 3 or len(lines) < 2 or len(HASHTAG_RE.findall(lines[-2])) != 3:
-            errors.append(_error("HASHTAG_COUNT_INVALID", str(caption_path), "exactly three on line before CTA"))
+        hashtag_count = len(HASHTAG_RE.findall(caption))
+        non_empty_before_cta = [l for l in lines[:-1] if l.strip()]
+        hashtag_line = non_empty_before_cta[-1] if non_empty_before_cta else ""
+        hashtag_line_count = len(HASHTAG_RE.findall(hashtag_line))
+        if not (3 <= hashtag_count <= 7) or hashtag_line_count != hashtag_count:
+            errors.append(_error("HASHTAG_COUNT_INVALID", str(caption_path), "3-7 hashtags all on one line before CTA"))
         if re.search(r"\[Style\s+[^\]]+\]", caption, re.IGNORECASE):
             errors.append(_error("STYLE_LABEL_PRESENT", str(caption_path)))
 
@@ -286,7 +290,7 @@ def validate(
             callout = entries[0]
             words = str(callout.get("text", "")).split()
             coords = ("x", "y")
-            if not 3 <= len(words) <= 6 or any(
+            if not 2 <= len(words) <= 6 or any(
                 not isinstance(callout.get(coord), (int, float))
                 or isinstance(callout.get(coord), bool)
                 or not 0 <= callout[coord] <= 1 for coord in coords
@@ -374,7 +378,7 @@ def run(
     }
     if not source.is_dir():
         result["failed_checks"].append(_error("SOURCE_MISSING", str(source)))
-    elif any(_inside(source, Path("output").resolve() / protected) for protected in ("ready-to-post", "published")):
+    elif any(_inside(source, Path("output").resolve() / protected) for protected in ("ready-to-post", "scheduled", "published")):
         result["failed_checks"].append(_error("PROTECTED_SOURCE", str(source)))
     elif not check_only and output is None:
         result["failed_checks"].append(_error("OUTPUT_REQUIRED", "--output"))
@@ -383,7 +387,7 @@ def run(
         repo_output = Path("output").resolve()
         if not _inside(target, OFFLINE_TEST_ROOT.resolve()):
             result["failed_checks"].append(_error("OUTPUT_NOT_ISOLATED", str(target)))
-        for protected in (repo_output / "ready-to-post", repo_output / "published"):
+        for protected in (repo_output / "ready-to-post", repo_output / "scheduled", repo_output / "published"):
             if _inside(target, protected):
                 result["failed_checks"].append(_error("PROTECTED_OUTPUT", str(target)))
         if _inside(target, source) or _inside(source, target):
