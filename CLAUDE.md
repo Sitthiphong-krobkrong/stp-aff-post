@@ -17,7 +17,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 2. SELECT   — ตรวจ `output/published_index.json` (1 file) สำหรับ item_id + product_type ซ้ำ; เทียบราคา ยอดขาย ค่าคอมต่อออเดอร์ และภาพอ้างอิง; ประเมิน image_gen_risk ก่อน confirm
 3. LINK     — สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed — ก่อน caption และ image gen เสมอ
 4. CAPTION  — ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ จึงค่อยเขียน caption
-5. IMAGE    — Codex ใช้ `image_gen` โดยตรง; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
+5. IMAGE    — **Claude เขียน `image-generation.md` input spec (Product shape, Grounding, Scene, 4 shots พร้อม camera distance keyword) ก่อนเสมอ** → Codex รับ brief แล้วรัน `image_gen`; ถ้าไม่มี brief ให้หยุดและแจ้ง STP; Claude ใช้ ChatGPT web ได้เฉพาะเมื่อทำเบื้องหลังโดยไม่เปิดหรือสลับจอ
 6. STRUCTURAL QA — `python scripts/pipeline.py qa --source <dir> --check-only` (0 AI tokens) → ถ้าผ่านค่อยทำ AI visual/semantic QA
 7. PACKAGE  — รวมรูปใหม่ + caption + affiliate link และตรวจ item/sub ID ซ้ำ
 8. HM SCHEDULE — STP ตั้งเวลาโพสต์ที่ 07:00, 12:00, 18:00 ผ่าน Facebook แล้วแจ้ง Agent; Agent ย้าย package จาก `ready-to-post/` → `scheduled/` ทันที
@@ -90,7 +90,9 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
   2. **Camera and physical plausibility** — `natural smartphone photo, clear product, believable scale and perspective, realistic contact and light, product resting firmly on surface with soft shadow underneath, one-directional natural light from window or single ambient source creating realistic uneven shadows`; ไม่จงใจทำภาพสั่น เบลอ หรือครอปผิดพลาด
   3. **Negative block** — `NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, NOT invented product details, NOT fake logos or promotional text, NOT floating, NOT hovering above surface, NOT unrealistic scale, NOT showroom, NOT interior design magazine photo, NOT CGI, NOT 3D render, NOT perfectly even lighting, NOT symmetrical composition`; รักษาโลโก้และรายละเอียดจริงจาก reference; ห้ามบังคับ % ขนาดสินค้าตายตัว ใช้ `clearly visible, medium shot` แทน
 - **ฉากสินค้าทำความสะอาด:** ภาพรวมต้องสะอาดและน่าใช้ โดยเฉพาะภาพอุปกรณ์ขัดห้องน้ำ; ใช้ห้องน้ำที่ได้รับการดูแล กระเบื้องและยาแนวสะอาด พื้นแห้ง อ่างไม่มีคราบ ฉากรกได้เล็กน้อยแบบบ้านใช้งานจริง แต่ห้ามมีคราบรา คราบหนัก ขยะ หรือความเลอะที่ดูไม่ถูกสุขอนามัย; ให้ตัวสินค้าเด่นและไม่สื่อประสิทธิภาพเกินหลักฐาน
-- **อ่าน `image-generation.md` ของ candidate ก่อน gen ทุกครั้ง (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ต้องใช้สร้าง prompt: Product shape, Grounding, Scene, 4 shot descriptions; และ (2) provenance log ที่บันทึกหลัง gen; ถ้าไม่มี shot brief ให้ใช้ default จาก `templates/image_generation.md`
+- **Claude เขียน `image-generation.md` input spec ก่อนส่งให้ Codex gen (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ Claude เขียน: Product shape, Grounding, Scene, 4 shot descriptions รวมถึง camera distance keyword สำหรับ 02/03; และ (2) provenance log ที่ Codex บันทึกหลัง gen; **ถ้าไม่มี shot brief ให้หยุดและแจ้ง STP — ห้ามส่ง Codex gen โดยไม่มี brief จาก Claude และห้ามใช้ default แทน**
+- **Shot brief standard ที่ Claude ต้องเขียน:** brief ของ `02-close-up` ต้องมีคำว่า `camera SUBSTANTIALLY closer than 01-hero`; brief ของ `03-wide-angle` ต้องมีคำว่า `camera NOTICEABLY farther back than 01-hero`; shots ที่เสี่ยงสับสน (static vs. action, face-down vs. screen-side, upright vs. collapsed) ต้องมี explicit negatives
+- **เมื่อต้อง REGEN:** ก่อน overwrite ให้ rename ไฟล์เดิมใน `generated/` เพิ่ม suffix `_v1`, `_v2` เช่น `generated/01-hero_v1.png` เพื่อเก็บไว้เทียบ; ไฟล์ใหม่ใช้ชื่อ canonical ปกติ
 - **บทบาทแต่ละ shot (ต้องต่างกันอย่างเห็นได้ชัด):**
   - `01-hero`: เห็นสินค้าเต็มตัว ทั้งรูปร่าง สี และโลโก้ — medium shot กราวด์สินค้าบนพื้นผิว
   - `02-close-up`: กล้อง **ใกล้กว่า hero อย่างชัดเจน** โฟกัสรายละเอียดชิ้นเดียว เช่น หน้าปัด โลโก้ พื้นผิว หรือส่วนประกอบที่เห็นใน ref — ห้ามใช้มุมเดิมกับ hero

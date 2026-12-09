@@ -44,7 +44,9 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - ก่อนย้ายไป `ready-to-post` ต้องสร้างและตรวจ Affiliate link พร้อม Sub ID ของ item ID ที่เลือก รวมถึงเก็บภาพ listing จริงไว้ใน `original/` และตรวจภาพที่สร้างใหม่กับภาพอ้างอิง
 4. สร้างรูป UGC style (ถ่ายมือถือ casual, ไม่ดู AI) อัลบั้ม 4 รูปต่อโพสต์เสมอ:
    - **ชื่อไฟล์ canonical (บังคับสำหรับทุก package ใหม่):** `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` — ใช้ชื่อนี้ใน `generated/`, `annotated/`, `image_paths` และ `image_callouts` เสมอ
-   - **อ่าน `image-generation.md` ของ candidate ก่อน gen ทุกครั้ง (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ต้องใช้สร้าง prompt: Product shape, Grounding, Scene, 4 shot descriptions; และ (2) provenance log ที่บันทึกหลัง gen; ถ้าไม่มี shot brief ให้ใช้ default จาก `templates/image_generation.md`
+   - **อ่าน `image-generation.md` ของ candidate ก่อน gen ทุกครั้ง (บังคับ)** — ไฟล์นี้มีทั้ง (1) input spec ที่ **Claude เขียนไว้ก่อน**: Product shape, Grounding, Scene, 4 shot descriptions รวมถึง camera distance keyword สำหรับ 02/03; และ (2) provenance log ที่ Codex บันทึกหลัง gen; **ถ้าไม่มี shot brief ให้หยุดและแจ้ง STP — Codex ห้ามเขียน brief เอง และห้ามใช้ default แทน brief ที่ขาดหายไป**
+   - **Shot brief standard (Claude เขียน, Codex ห้ามแก้):** brief ของ `02-close-up` ต้องมีคำว่า `camera SUBSTANTIALLY closer than 01-hero`; brief ของ `03-wide-angle` ต้องมีคำว่า `camera NOTICEABLY farther back than 01-hero`; shots ที่เสี่ยงสับสน (เช่น static vs. action, face-down vs. screen-side, upright vs. collapsed) ต้องมี explicit negatives ใน brief
+   - **เมื่อต้อง REGEN:** ก่อน overwrite ให้ rename ไฟล์เดิมใน `generated/` เพิ่ม suffix `_v1`, `_v2` เช่น `generated/01-hero_v1.png` เพื่อเก็บไว้เทียบ; ไฟล์ใหม่ใช้ชื่อ canonical ปกติ (`01-hero.png` ฯลฯ)
    - **บทบาทแต่ละ shot (ต้องต่างกันอย่างเห็นได้ชัด):**
      - `01-hero`: เห็นสินค้าเต็มตัว ทั้งรูปร่าง สี และโลโก้ — medium shot กราวด์สินค้าบนพื้นผิว
      - `02-close-up`: กล้อง **ใกล้กว่า hero อย่างชัดเจน** โฟกัสรายละเอียดชิ้นเดียว เช่น หน้าปัด โลโก้ พื้นผิว หรือส่วนประกอบที่เห็นใน ref — ห้ามใช้มุมเดิมกับ hero
