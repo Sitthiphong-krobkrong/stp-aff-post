@@ -118,6 +118,7 @@ Agent เตรียม package ให้ครบสามรอบ; STP ต�
 - `output/research/` — JSON ข้อมูลสินค้าที่ค้นพบ เก็บไว้คัดเลือกภายหลัง
 - `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/` — candidate จัดตามวันโพสต์เป้าหมาย (Asia/Bangkok); ตรวจ item ID ซ้ำข้ามวันที่กับ ready/published
 - `output/research/00-archive/` — candidate ที่เลือกไปทำ package แล้ว, ซ้ำ, ใช้ต่อไม่ได้ หรือ package ที่ยังไม่มีรอบโพสต์ พร้อมเหตุผล
+- `output/research/spare/` — package ที่ gen รูปครบแล้วแต่ไม่ผ่าน mass market criteria (niche/ราคาเกิน); เก็บไว้ใช้ถ้ามีโอกาสหรือ STP ต้องการทดลอง niche
 - `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/` — package ที่มีรอบแล้วแต่ยังรอ QA ภาพหรือ variant; ยังไม่ส่งให้ STP ตั้งเวลา
 - `output/ready-to-post/pending-slot/<item-id>-<product>/` — package สำเร็จที่ยังรอรอบโพสต์
 - `output/ready-to-post/YYYY-MM-dd_HHmm-<product>/` — package ที่ผ่าน QA และมีรอบโพสต์ที่กำหนดแล้ว รอ STP ตั้งเวลาใน Facebook

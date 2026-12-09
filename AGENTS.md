@@ -96,6 +96,7 @@ Agent ทำงานตั้งแต่ค้นสินค้า ตรว�
    - `ready-to-post` ที่กำหนดรอบแล้วใช้ชื่อ `YYYY-MM-dd_HHmm-<product>` ตามเวลาโพสต์ (`Asia/Bangkok`); หาก package พร้อมแต่ยังรอรอบ ให้เก็บใน `ready-to-post/pending-slot/<item-id>-<product>/` แล้วค่อยย้ายเป็นชื่อแบบมีวัน/เวลาเมื่อจัดรอบสำเร็จ
    - `research/02-candidates` เก็บเฉพาะสินค้าที่ยังไม่เคยทำ package และไม่ซ้ำกับ item ID ใน candidate/ready/published; ก่อนเพิ่มต้องตรวจ DB และโฟลเดอร์เหล่านี้
    - เมื่อเลือก candidate ไปทำ package แล้ว ให้ย้ายบันทึก candidate ไป `research/00-archive/` พร้อมเหตุผล ไม่เก็บสำเนาซ้ำใน candidates; สินค้าที่ทำเสร็จแล้วหรือใช้ต่อไม่ได้ให้ archive พร้อมเหตุผลเช่นกัน
+   - `output/research/spare/` — package ที่ gen รูปครบแล้วแต่ไม่ผ่าน mass market criteria (niche/ราคาเกิน); เก็บไว้ใช้ถ้ามีโอกาสหรือ STP ต้องการทดลอง niche
    - สินค้าที่กำลังคัดเลือก/ยังยืนยัน listing หรือ affiliate link ไม่ครบ: `output/research/02-candidates/YYYY-MM-dd/<item-id>-<product>/`
    - package ที่ทำแล้วแต่รอ QA ของภาพหรือ variant: `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/`; ห้ามส่งให้ STP ตั้งเวลา และย้ายไป `ready-to-post` เฉพาะเมื่อผ่านทุกข้อ
    - package ที่ผ่าน QA รอ STP ตั้งเวลาใน Facebook: `output/ready-to-post/`
