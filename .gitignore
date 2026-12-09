@@ -5,6 +5,7 @@ output/
 .env
 config/local.toml
 *.key
+.shopee_session.json
 
 # Python
 __pycache__/

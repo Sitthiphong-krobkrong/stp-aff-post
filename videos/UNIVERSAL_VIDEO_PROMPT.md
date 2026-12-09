@@ -68,6 +68,8 @@ Photorealistic live-action cinematography.
 Natural and realistic camera motion.
 Vertical 9:16.
 
+video 10s - 15s only 
+
 ## 4. Generation Settings
 
 | Parameter | Recommended Value |
