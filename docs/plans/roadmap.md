@@ -30,6 +30,21 @@
 - scrape ผ่าน GraphQL แทน Chrome MCP (ตรวจ ToS ก่อน; cookie หมดอายุบ่อย)
 - วิเคราะห์ Conversion report แล้วปรับ gate / หมวดสินค้า
 
+### Batch mode A — เตรียมทีเดียว 3–4 วัน (เป้าหมายถัดไป)
+แนวคิด: นั่งทำรอบเดียวต่อครั้ง ได้ 6–8 โพสต์ + 3–4 Reels แล้วให้ Facebook ตั้งเวลาเอง → Mac ไม่ต้องเปิดค้าง
+
+```
+daily-shortlist (07:30, veto ได้) → prepare --date D1..D4 → caption/brief ทุก pack
+→ gen_images --run → QA → video-pick ทุกวัน
+→ fb_post.py photos/reel (Graph API, scheduled_publish_time) → mark-scheduled
+```
+
+- ข้อจำกัด: scheduled_publish_time ต้องอยู่ 10 นาที – 30 วัน; Reels API 30 โพสต์/24 ชม.
+- สิ่งที่ยังต้องมี Mac: Sub ID link (console snippet ใน Chrome ที่ login), codex image gen, QA
+- ทีหลัง: ย้าย job ที่ไม่ต้องใช้ browser (mark-published, check-ready, import-reports, notify) ไป VPS หรือ
+  Cloudflare Workers cron + แจ้งเตือนทาง LINE/Telegram แทน macOS notification
+- ทางระยะยาวของ link: Shopee Affiliate Open API (generateShortLink + subIds) — ขอ AppID/Secret
+
 ---
 
 ## 2. Web dashboard บน Cloudflare (ไอเดีย)
