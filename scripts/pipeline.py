@@ -14,6 +14,12 @@ Usage:
     # ดู status
     python scripts/pipeline.py status
 
+    # Lifecycle (0 AI tokens; launchd เรียกได้ — ดู ops/launchd/)
+    python scripts/pipeline.py mark-scheduled --date 2026-12-12
+    python scripts/pipeline.py mark-published --dry-run
+    python scripts/pipeline.py check-ready --days 2 --notify
+    python scripts/pipeline.py import-reports --notify
+
     # Deterministic offline QA + package assembly (opt-in; ไม่ modify production)
     python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --check-only
     python scripts/pipeline.py qa --source output/research/image-tests/T01-A-... --output output/research/image-tests/out
@@ -872,6 +878,59 @@ def check_candidate(item_id: str, product_type: str) -> bool:
 # CLI
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Lifecycle subcommands — delegates to scripts/lifecycle.py (0 AI tokens)
+# ---------------------------------------------------------------------------
+
+LIFECYCLE_COMMANDS = ("mark-scheduled", "mark-published", "check-ready", "import-reports")
+IMPORT_STATE_PATH = Path("output/.state/imported_reports.json")
+
+
+def run_lifecycle(args) -> int:
+    """คืน exit code: 0 = ปกติ, 1 = ต้องให้ STP ดู (ขาด package / มีรายการถูกข้าม)"""
+    from scripts import lifecycle
+
+    if args.command == "mark-scheduled":
+        res = lifecycle.mark_scheduled(args.date, READY_DIR, SCHEDULED_DIR, dry_run=args.dry_run)
+        print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+        return 1 if res.skipped else 0
+
+    if args.command == "mark-published":
+        res = lifecycle.mark_published(
+            SCHEDULED_DIR, PUBLISHED_DIR, PUBLISHED_INDEX,
+            grace_minutes=args.grace_minutes, dry_run=args.dry_run,
+        )
+        print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+        if args.notify and not args.dry_run and (res.moved or res.skipped):
+            parts = []
+            if res.moved:
+                parts.append(f"ย้ายไป published {len(res.moved)}: " + ", ".join(res.moved))
+            if res.skipped:
+                parts.append(f"ข้าม {len(res.skipped)} (ดู log)")
+            lifecycle.notify("STP Picks: mark-published", " | ".join(parts))
+        return 1 if res.skipped else 0
+
+    if args.command == "check-ready":
+        rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+        if args.notify and rep["missing"]:
+            lifecycle.notify(
+                "STP Picks: package ไม่ครบ",
+                f"ขาด {len(rep['missing'])} รอบ: " + ", ".join(rep["missing"]),
+            )
+        return 0 if rep["ok"] else 1
+
+    if args.command == "import-reports":
+        res = lifecycle.import_new_reports(Path(args.dir), IMPORT_STATE_PATH)
+        print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+        if args.notify and (res.moved or res.skipped):
+            msg = f"import {len(res.moved)} ไฟล์" + (f", error {len(res.skipped)}" if res.skipped else "")
+            lifecycle.notify("STP Picks: import report", msg)
+        return 1 if res.skipped else 0
+
+    raise ValueError(f"unknown lifecycle command: {args.command}")
+
+
 def main():
     import argparse
 
@@ -940,8 +999,28 @@ def main():
         help=f"Hamming distance threshold for near-duplicate warning (default: {_QA_DHASH_DEFAULT}; range 0-64)",
     )
 
+    # lifecycle — ย้าย package / เช็คความพร้อม / import report (scripts/lifecycle.py)
+    ms = sub.add_parser("mark-scheduled", help="ย้าย ready-to-post/<date>_* -> scheduled/ หลัง STP ตั้งเวลาแล้ว")
+    ms.add_argument("--date", required=True, help="วันโพสต์ YYYY-MM-DD")
+    ms.add_argument("--dry-run", action="store_true", help="แสดงผลอย่างเดียว ไม่ย้ายไฟล์")
+
+    mp = sub.add_parser("mark-published", help="ย้าย scheduled/ ที่เลยเวลาโพสต์ -> published/ + อัปเดต published_index.json")
+    mp.add_argument("--dry-run", action="store_true", help="แสดงผลอย่างเดียว ไม่ย้ายไฟล์")
+    mp.add_argument("--grace-minutes", type=int, default=10, help="รอหลังเวลาโพสต์กี่นาทีก่อนย้าย (default: 10)")
+    mp.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อมีการย้าย/ข้าม")
+
+    cr = sub.add_parser("check-ready", help="เช็คว่าทุกรอบโพสต์ N วันข้างหน้ามี package แล้ว")
+    cr.add_argument("--days", type=int, default=2, help="จำนวนวันข้างหน้าที่ตรวจ (default: 2)")
+    cr.add_argument("--notify", action="store_true", help="แจ้ง macOS notification ถ้าขาด")
+
+    ir = sub.add_parser("import-reports", help="import CSV ใหม่ใน click-reports/ (จำ hash ไฟล์ที่ import แล้ว)")
+    ir.add_argument("--dir", default="click-reports", help="โฟลเดอร์ report (default: click-reports)")
+    ir.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อ import")
+
     args = parser.parse_args()
 
+    if args.command in LIFECYCLE_COMMANDS:
+        raise SystemExit(run_lifecycle(args))
     if args.command == "check-candidate":
         passed = check_candidate(args.item_id, args.product_type)
         raise SystemExit(0 if passed else 1)
