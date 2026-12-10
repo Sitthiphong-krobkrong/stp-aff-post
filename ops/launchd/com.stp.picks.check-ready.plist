@@ -5,7 +5,7 @@
 <dict>
   <key>Label</key><string>com.stp.picks.check-ready</string>
   <key>ProgramArguments</key><array>
-    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>check-ready</string><string>--days</string><string>2</string><string>--notify</string><string>--check-cookie</string>
+    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>check-ready</string><string>--days</string><string>2</string><string>--notify</string>
   </array>
   <key>WorkingDirectory</key><string>__REPO__</string>
   <key>EnvironmentVariables</key><dict>
