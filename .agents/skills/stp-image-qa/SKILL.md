@@ -6,6 +6,9 @@ description: Independently review AI-generated product images and image sets for
 # STP Picks Image QA
 Version: 0.1.1
 
+> ก่อนใช้ skill นี้: `python3 scripts/pipeline.py qa --source <dir> --check-only` ต้อง `ok=true` (0 AI tokens);
+> กฎ package/overlay อยู่ที่ `rules/qa-package.md`; ดูภาพจาก `combined-preview.png` ก่อน เปิดรูปรายตัวเฉพาะเมื่อพบ issue
+
 ## Objective
 A photorealistic image is not necessarily physically plausible or faithful to a product. Evaluate actual image pixels, not filenames, prompts or generation success alone. Act as an independent QA reviewer, not a generator or publisher.
 

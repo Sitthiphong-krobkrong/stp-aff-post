@@ -30,6 +30,7 @@
 ## Generation (Codex)
 
 - ถ้าไม่มี `image-generation.md` ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เอง
+- Headless: `python3 scripts/gen_images.py --handoff <handoff.json> --run [--resume]` (`codex exec` ทีละ pack)
 - ส่ง final prompt ใน `image-generation.md` เข้า image_gen **ตามตัวอักษร** แนบ `ref-512.webp` ทุก call
 - ลำดับ: 01-hero ก่อน 1 call → 02/03/04 parallel ใน 1 ชุด; ไม่ส่ง hero เป็น reference
 - ชื่อไฟล์ canonical: `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` ใน `generated/`
