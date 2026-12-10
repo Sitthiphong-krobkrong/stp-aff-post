@@ -952,6 +952,9 @@ def run_lifecycle(args) -> int:
         from scripts.vss import video_candidate_for
         rep["video"] = {d: video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
         rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
+        # โพสต์ที่ตั้งผ่าน API แต่ STP ยังไม่ปักตะกร้า / ใส่ป้าย AI — เตือนอย่างเดียว
+        from scripts.fb_post import manual_pending
+        rep["fb_manual_pending"] = manual_pending([READY_DIR, SCHEDULED_DIR])
         if args.check_cookie:
             from scripts.prepare_assets import check_cookie, find_probe_item
             ok, reason = check_cookie(COOKIE_FILE, find_probe_item([SCHEDULED_DIR, PUBLISHED_DIR]))
@@ -965,6 +968,9 @@ def run_lifecycle(args) -> int:
             )
         if args.notify and not rep.get("cookie", {"ok": True})["ok"]:
             lifecycle.notify("STP Picks: cookie Shopee ใช้ไม่ได้", f"{rep['cookie']['reason']} — export .shopee_session.json ใหม่")
+        if args.notify and rep["fb_manual_pending"]:
+            lifecycle.notify("STP Picks: ยังไม่ปักตะกร้า/ป้าย AI",
+                             f"{len(rep['fb_manual_pending'])} โพสต์: " + ", ".join(rep["fb_manual_pending"]))
         if args.notify and rep["video_missing"]:
             lifecycle.notify("STP Picks: ยังไม่มี video candidate",
                              "รัน pipeline.py video-pick --date " + ", ".join(rep["video_missing"]))

@@ -71,6 +71,17 @@ class FbPostTest(unittest.TestCase):
         s.get.return_value = FakeResp({"error": {"message": "x"}}, 400)
         self.assertEqual(fb_post.resolve_page_token(s, "USER", "1", "v27.0"), "USER")
 
+    def test_image_order_from_post_json_and_manual_pending(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = _pkg(Path(d))
+            post = pkg / "post.json"
+            post.write_text(json.dumps({"caption": "hi", "image_paths": ["annotated/02-b.png", "annotated/01-a.png"]}))
+            plan = fb_post.photo_plan(pkg, "1", "v27.0", now=NOW)
+            self.assertEqual([Path(u["file"]).name for u in plan["uploads"]], ["02-b.png", "01-a.png"])
+            fb_post.record_scheduled(pkg, "photos", "1_2")
+            self.assertEqual(fb_post.manual_pending([Path(d)]), [pkg.name])
+            self.assertEqual(json.loads(post.read_text())["fb_scheduled"], {"photos": "1_2"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -82,8 +82,40 @@ def _caption(pkg: Path) -> str:
     return (pkg / "caption.txt").read_text(encoding="utf-8").strip()
 
 
+MANUAL_TODO = ["shopee_basket", "ai_label"]  # Graph API ทำไม่ได้ — STP เพิ่มเองใน Business Suite
+
+
+def _image_order(pkg: Path) -> list[Path]:
+    """ลำดับรูปตาม post.json image_paths (ลำดับที่ QA เลือก) ถ้าไม่มีใช้ชื่อไฟล์ใน annotated/"""
+    post = pkg / "post.json"
+    if post.exists():
+        paths = json.loads(post.read_text(encoding="utf-8")).get("image_paths") or []
+        files = [pkg / x for x in paths]
+        if files and all(f.exists() for f in files):
+            return files
+    return sorted((pkg / "annotated").glob("*.png")) + sorted((pkg / "annotated").glob("*.jpg"))
+
+
+def record_scheduled(pkg: Path, kind: str, fb_id: str) -> None:
+    """บันทึก id ลง post.json + รายการที่ STP ต้องทำเอง (check-ready จะเตือนจนกว่าจะ manual-done)"""
+    post = pkg / "post.json"
+    data = json.loads(post.read_text(encoding="utf-8")) if post.exists() else {}
+    data.setdefault("fb_scheduled", {})[kind] = fb_id
+    data["fb_manual_pending"] = list(MANUAL_TODO)
+    post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def manual_pending(dirs: list[Path]) -> list[str]:
+    out = []
+    for d in dirs:
+        for post in sorted(d.glob("*/post.json")) if d.exists() else []:
+            if json.loads(post.read_text(encoding="utf-8")).get("fb_manual_pending"):
+                out.append(post.parent.name)
+    return out
+
+
 def photo_plan(pkg: Path, page_id: str, version: str, now: datetime | None = None) -> dict:
-    images = sorted((pkg / "annotated").glob("*.png")) + sorted((pkg / "annotated").glob("*.jpg"))
+    images = _image_order(pkg)
     if not images:
         raise ValueError(f"ไม่มีรูปใน {pkg}/annotated")
     when = package_time(pkg)
@@ -181,7 +213,16 @@ def main() -> int:
     rl.add_argument("--time", default="22:00")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
+    md = sub.add_parser("manual-done", help="STP ปักตะกร้า + ป้าย AI แล้ว → ล้าง fb_manual_pending")
+    md.add_argument("--package", required=True)
     args = ap.parse_args()
+    if args.kind == "manual-done":
+        post = Path(args.package) / "post.json"
+        data = json.loads(post.read_text(encoding="utf-8"))
+        data.pop("fb_manual_pending", None)
+        post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"ok": True, "package": Path(args.package).name}, ensure_ascii=False))
+        return 0
 
     env = load_env()
     page_id = env.get("FB_PAGE_ID", "<FB_PAGE_ID>")
@@ -211,7 +252,11 @@ def main() -> int:
         except RuntimeError as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
             return 1
-    print(json.dumps({"ok": True, "result": res}, ensure_ascii=False, indent=2))
+    fb_id = res["post"]["id"] if args.kind == "photos" else res["video_id"]
+    record_scheduled(pkg, args.kind, fb_id)
+    print(json.dumps({"ok": True, "result": res,
+                      "todo_stp": "เปิดโพสต์ใน Business Suite: ปักตะกร้า Shopee + ใส่ป้าย AI แล้วรัน "
+                                  f"fb_post.py manual-done --package {pkg}"}, ensure_ascii=False, indent=2))
     return 0
 
 
