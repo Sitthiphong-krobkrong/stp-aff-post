@@ -39,7 +39,11 @@ SHOTS = (
     ("hero", "01-hero.png", "01-hero", "medium shot"),
     ("close_up", "02-close-up.png", "02-close-up", "camera SUBSTANTIALLY closer than 01-hero"),
     ("wide_angle", "03-wide-angle.png", "03-wide-angle", "camera NOTICEABLY farther back than 01-hero"),
-    ("context", "04-context.png", "04-context", "hand and forearm only, NO face, NO full person"),
+    ("context", "04-context.png", "04-context",
+     "hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
+     "product at TRUE real-life size relative to the hand (check against the reference), relaxed natural grip with "
+     "anatomically correct fingers, the motion exactly as the product is really used (correct angle, direction and contact "
+     "point), same light direction and color temperature as 01-hero, no posed or advertising-style hands"),
 )
 
 # โครง brief.json ที่ prepare สร้างให้ — AI เติมเฉพาะค่าว่าง
