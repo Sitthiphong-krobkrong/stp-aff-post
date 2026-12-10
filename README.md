@@ -2,29 +2,46 @@
 
 ระบบเตรียม Facebook post สำหรับ **STP Picks** affiliate — scrape Shopee → gen รูป UGC → เขียน caption → QA → ready-to-post
 
-> กฎการทำงานและ workflow รายละเอียดอยู่ใน `CLAUDE.md` (Claude) และ `AGENTS.md` (Codex)
+> กฎการทำงานและ workflow รายละเอียดอยู่ใน `RULES.md` (shared), `CLAUDE.md` (Claude), `AGENTS.md` (Codex)
 
 ---
 
 ## Flow
 
 ```
-SCRAPE     ดึงสินค้า + รูป + link จาก Shopee Affiliate (background)
-   ↓
-SELECT     ตรวจ dedup, commission gate ≥ ฿20, image_gen risk screen
-   ↓
-LINK       สร้าง Affiliate link + Sub ID ทันที (ก่อน caption)
-   ↓
-CAPTION    ดู ref image จริงก่อน → เขียน caption Thai casual pain-solution
-   ↓
-IMAGE      Codex image_gen — 4 UGC รูป (hero → 02/03/04 parallel)
-   ↓
-QA         pipeline.py qa --check-only (0 AI token) → overlay → annotated/
-   ↓
-READY      output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
-   ↓
-SCHEDULE   STP ตั้งเวลา 07:00 / 12:00 / 18:00 ใน Facebook
+① SCRAPE    scraper.py + Playwright headless — ดึง product / link / image จาก Shopee Affiliate
+    ↓
+② SELECT    mass market gate → commission gate (≥฿15) → image_gen risk → dedup → rank
+    ↓           download ref image → resize 512×512 → gen Sub ID → verify link redirect
+③ CAPTION   Claude อ่าน ref image + SKILL.md → เขียน caption.txt (Thai casual)
+    ↓
+④ BRIEF     Claude เขียน image-generation.md (4 shot descriptions + camera distance)
+    ↓
+⑤ IMAGE     Codex image_gen — 01-hero (1 call) → 02/03/04 parallel (3 calls), ทั้งหมดใช้ ref-512
+    ↓           combined_preview.py → combined-preview.png (QA เท่านั้น)
+⑥ QA        pipeline.py qa --check-only (structural, 0 AI token) → ถ้าผ่าน → AI visual QA
+    ↓
+⑦ OVERLAY   เขียน image_callouts ใน post.json → overlay.py → annotated/ → อัปเดต image_paths
+    ↓
+⑧ READY     output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
+    ↓
+⑨ SCHEDULE  STP ตั้งเวลา 12:00 / 21:00 ใน Facebook → agent ย้าย → scheduled/
+    ↓
+⑩ PUBLISH   หลัง post จริง → ย้าย scheduled/ → published/ → อัปเดต published_index.json
 ```
+
+**ใครทำอะไร:**
+
+| Step | Claude | Codex | STP |
+|---|---|---|---|
+| ① Scrape | Chrome MCP headless | ✓ | — |
+| ② Select | ✓ | ✓ | — |
+| ③ Caption | ✓ | ✓ | — |
+| ④ Brief | **เขียน brief** | — | — |
+| ⑤ Gen | — | **รัน image_gen** | — |
+| ⑥–⑦ QA + Overlay | ✓ | ✓ | — |
+| ⑨ Schedule | — | — | **ตั้งเวลา Facebook** |
+| ⑩ Publish | ย้าย folder | ย้าย folder | **กดโพสต์จริง** |
 
 ---
 
@@ -32,11 +49,10 @@ SCHEDULE   STP ตั้งเวลา 07:00 / 12:00 / 18:00 ใน Facebook
 
 | รอบ | เวลา (ICT) |
 |-----|-----------|
-| เช้า | 07:00 |
 | กลางวัน | 12:00 |
-| เย็น | 18:00 |
+| เย็น | 21:00 |
 
-3 package ต่อวัน ไม่ซ้ำ item_id และ product_type
+2 package ต่อวัน ไม่ซ้ำ item_id และ product_type
 
 ---
 
