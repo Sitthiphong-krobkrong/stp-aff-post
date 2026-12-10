@@ -15,6 +15,13 @@ _RISK_PATH = Path(__file__).resolve().parent.parent / "config" / "image_gen_risk
 MIN_COMMISSION_THB = 10.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก (Normal mode)
 MIN_COMMISSION_THB_FIRST_SALE = 5.0  # First Sale mode — ลดเพื่อเพิ่มโอกาสได้ order แรก
 
+# Normal mode hard filters — ตาม rules/select.md (฿100-400, ขาย >= 1,000)
+NORMAL_FILTERS = {
+    "min_price": 100.0,
+    "max_price": 400.0,
+    "min_sales": 1000,
+}
+
 FIRST_SALE_FILTERS = {
     "min_price": 49.0,
     "max_price": 299.0,  # ขยายจาก 199 (Dec 10) — pool 49-199 แคบเกิน
@@ -58,6 +65,21 @@ def commission_gate_pass(product: Product) -> tuple[bool, str]:
         return False, (
             f"commission_below_threshold (est={estimated:.1f} THB < {MIN_COMMISSION_THB:.0f})"
         )
+    return True, ""
+
+
+def normal_gate_pass(product: Product) -> tuple[bool, str]:
+    """ช่วงราคา + ยอดขายของ Normal mode (commission ตรวจแยกที่ commission_gate_pass)"""
+    f = NORMAL_FILTERS
+    min_price = _parse_min_price(product.price_range or "")
+    if min_price is None:
+        return False, "price_unknown"
+    if not f["min_price"] <= min_price <= f["max_price"]:
+        return False, "price_out_of_normal_range"
+    if product.sales_count is None:
+        return False, "sales_count_unknown"
+    if product.sales_count < f["min_sales"]:
+        return False, "sales_below_threshold"
     return True, ""
 
 

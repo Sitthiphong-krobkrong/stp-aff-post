@@ -40,7 +40,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.scrape import Product, download_images
 from scripts.product_type import infer_type_family, type_key
-from scripts.product_select import commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, rank_products
+from scripts.product_select import (
+    commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, normal_gate_pass, rank_products,
+)
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 from scripts.prepare_assets import (
@@ -353,6 +355,16 @@ class ShortlistResult:
         }
 
 
+VETO_PATH = Path("config/veto.json")
+
+
+def _load_veto() -> tuple[set[str], list[str]]:
+    if not VETO_PATH.exists():
+        return set(), []
+    v = json.loads(VETO_PATH.read_text(encoding="utf-8"))
+    return set(map(str, v.get("item_ids", {}))), [k.lower() for k in v.get("keywords", [])]
+
+
 def shortlist(
     count: int = 2,
     spares: int = 2,
@@ -372,6 +384,7 @@ def shortlist(
     published_types = _get_published_product_types()
     exclude_ids = exclude_ids or set()
     exclude_types = exclude_types or set()
+    veto_ids, veto_keywords = _load_veto()
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -388,6 +401,8 @@ def shortlist(
             _skip("in_use"); continue
         if p.item_id in exclude_ids:
             _skip("picked_other_day"); continue
+        if str(p.item_id) in veto_ids or any(k in (p.name or "").lower() for k in veto_keywords):
+            _skip("vetoed"); continue
         # product_type dedup (family) — ใช้ product_type จาก DB ถ้ามี ไม่งั้น infer จากชื่อ
         ptype = type_key(str(getattr(p, "product_type", "") or ""), p.name)
         if ptype and ptype in published_types:
@@ -402,6 +417,9 @@ def shortlist(
                 _skip(reason); continue
         else:
             ok, reason = commission_gate_pass(p)
+            if not ok:
+                _skip(reason); continue
+            ok, reason = normal_gate_pass(p)
             if not ok:
                 _skip(reason); continue
         # image_gen_risk
@@ -1061,6 +1079,9 @@ def run_daily_shortlist(args) -> int:
         data["primaries"], data["spares"] = picks[:args.count], picks[args.count:]
         data["insufficient"] = len(data["primaries"]) < args.count
         insufficient |= data["insufficient"]
+        if not data["primaries"]:
+            # ไม่เขียนไฟล์ว่าง — ไม่งั้นรอบถัดไปจะข้ามวันนี้ (shortlist_exists) ทั้งที่ยังไม่มีสินค้า
+            report.append({"date": d, "insufficient": True, "primaries": []}); continue
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         report.append({"date": d, "file": str(out), "insufficient": data["insufficient"],

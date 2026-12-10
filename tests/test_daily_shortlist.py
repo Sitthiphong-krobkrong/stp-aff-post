@@ -52,5 +52,27 @@ class DailyShortlistTest(unittest.TestCase):
                 self.assertEqual(sorted((root / "h").glob("shortlist-*.json")), files)
 
 
+class GateTest(unittest.TestCase):
+    def _p(self, price, sales):
+        from scripts.scrape import Product
+        p = mock.Mock(spec=Product)
+        p.price_range, p.sales_count = price, sales
+        return p
+
+    def test_normal_gate(self):
+        from scripts.product_select import normal_gate_pass
+        self.assertTrue(normal_gate_pass(self._p("฿126-129", 5000))[0])
+        self.assertFalse(normal_gate_pass(self._p("฿665-1235", 7000))[0])
+        self.assertFalse(normal_gate_pass(self._p("฿79", 5000))[0])
+        self.assertFalse(normal_gate_pass(self._p("฿390", 15))[0])
+
+    def test_veto_loaded(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "veto.json"
+            f.write_text(json.dumps({"item_ids": {"9": "x"}, "keywords": ["น้ำพริก"]}), encoding="utf-8")
+            with mock.patch.object(pipeline, "VETO_PATH", f):
+                self.assertEqual(pipeline._load_veto(), ({"9"}, ["น้ำพริก"]))
+
+
 if __name__ == "__main__":
     unittest.main()
