@@ -53,9 +53,12 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 8. SCHEDULE — STP ตั้งเวลาที่ 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent
               Agent ย้าย package จาก ready-to-post/ → scheduled/ ทันที
+              `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD`
 
 9. REVIEW   — STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
-              หลัง post เผยแพร่จริง Agent ย้าย scheduled/ → published/
+              หลังเวลาโพสต์ launchd รัน `pipeline.py mark-published` (12:15, 21:15)
+              ย้าย scheduled/ → published/ + อัปเดต published_index.json อัตโนมัติ
+              ถ้า STP ยกเลิกโพสต์ ให้ย้าย package ออกจาก scheduled/ ก่อนถึงเวลานั้น
 ```
 
 ---
@@ -136,6 +139,21 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 - import ซ้ำได้ (จำ click id / order id); แยก `clicks_facebook` กับ `clicks_other` (Others มักเป็น self-click)
 - Sub ID ใหม่ต้องเป็น 4 field เสมอ (`scripts/batch_link.py`); ห้ามพิมพ์ Sub ID เองแบบติดกัน
 - ถ้าคอลัมน์ Conversion report ไม่ตรง ให้รัน `--show-columns` แล้วเพิ่มชื่อ column ในสคริปต์
+- วาง CSV ใน `click-reports/` แล้ว launchd รัน `pipeline.py import-reports` ให้เอง (import เฉพาะไฟล์ใหม่/เปลี่ยน)
+
+---
+
+## Lifecycle automation (launchd, 0 AI tokens)
+
+| Job | เวลา | คำสั่ง |
+|---|---|---|
+| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` แจ้งเตือนถ้ารอบไหนยังไม่มี package |
+| `com.stp.picks.mark-published` | 12:15, 21:15 | `pipeline.py mark-published --notify` |
+| `com.stp.picks.import-reports` | ไฟล์ใหม่ใน `click-reports/` | `pipeline.py import-reports --notify` |
+
+- plist ต้นฉบับอยู่ที่ `ops/launchd/`; ติดตั้ง `scripts/install_launchd.sh` / ถอน `scripts/uninstall_launchd.sh`
+- log: `output/logs/<label>.log`
+- Agent ไม่ต้องย้าย scheduled → published หรือถามสถานะความพร้อมเอง ให้ดูผลจากคำสั่งด้านบน
 
 ---
 
