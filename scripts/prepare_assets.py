@@ -17,6 +17,7 @@ from PIL import Image
 
 from scripts.brief import BRIEF_TEMPLATE, validate_brief
 from scripts.caption_lint import lint_caption
+from scripts.offer_evidence import link_problem
 
 REF_MAX = 512
 REF_NAME = "ref-512.webp"
@@ -143,29 +144,33 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
 
 
 def offer_live_ok(product: dict) -> bool:
-    """offer ต้องมีหลักฐานสดของ item นี้ (ราคา variant/สต็อก/คอม) — URL item ID ตรงอย่างเดียวไม่พอ"""
-    iid = str(product.get("item_id", ""))
-    for key in ("offer_live_check", "social_commission_live_check"):
-        c = product.get(key)
-        if not isinstance(c, dict) or c.get("verified") is not True or str(c.get("item_id", "")) != iid:
-            return False
-    return True
+    """ใช้ตัวตรวจร่วมกับ gen_images และ qa --require-live (scripts/offer_evidence.py)"""
+    from scripts.offer_evidence import offer_problems
+    return not offer_problems(product)
 
 
-def record_offer_check(pkg: Path, *, variant_price: float, in_stock: bool, commission_rate: float,
-                       commission_thb: float, variant: str = "") -> dict:
-    """STP ตรวจ offer สดแล้วบันทึกหลักฐานลง product.json (รูปแบบเดียวกับที่ qa_assemble ตรวจ)"""
+def record_offer_check(pkg: Path, *, mode: str, variant: str, variant_price: float, in_stock: bool,
+                       commission_rate: float) -> dict:
+    """STP ตรวจ offer สดแล้วบันทึกหลักฐานลง product.json; ค่าคอมต่อออเดอร์คำนวณจากราคา x อัตราคอมสด"""
     from datetime import datetime
     from zoneinfo import ZoneInfo
+    from scripts.offer_evidence import MODES
+    if mode not in MODES:
+        raise ValueError(f"mode ต้องเป็น {MODES}")
     path = Path(pkg) / "product.json"
     product = json.loads(path.read_text(encoding="utf-8"))
+    if product.get("selection_mode") not in (None, "", mode):
+        raise ValueError(f"package นี้เลือกด้วย mode {product['selection_mode']} ไม่ตรงกับ {mode}")
+    if not variant.strip():
+        raise ValueError("ต้องระบุ variant ที่จะโปรโมต")
     now = datetime.now(ZoneInfo("Asia/Bangkok")).isoformat()
     iid = str(product.get("item_id", ""))
+    product["selection_mode"] = mode
     product["offer_live_check"] = {"verified": bool(in_stock), "checked_at": now, "item_id": iid,
                                    "variant": variant, "price": variant_price, "in_stock": bool(in_stock)}
-    product["social_commission_live_check"] = {"verified": commission_rate > 0, "checked_at": now,
-                                               "item_id": iid, "rate": commission_rate}
-    product["commission_estimate_at_offer_display_price_thb"] = commission_thb
+    product["social_commission_live_check"] = {"verified": commission_rate > 0, "checked_at": now, "item_id": iid,
+                                               "variant": variant, "rate": commission_rate}
+    product["commission_estimate_at_offer_display_price_thb"] = round(variant_price * commission_rate / 100.0, 2)
     path.write_text(json.dumps(product, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return product
 
@@ -188,7 +193,7 @@ def queue_state(pkg: Path) -> dict:
     gen = pkg / "generated"
     checks = {
         "ref_512": (pkg / "original" / REF_NAME).exists(),
-        "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and dest.get("matched") is True,
+        "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and link_problem(product) is None,
         "caption": caption_ok,
         "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief),
         "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in IMAGE_NAMES),
@@ -199,7 +204,7 @@ def queue_state(pkg: Path) -> dict:
         "sub_id_link": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ",
         "caption": "AI: เขียน caption.txt แล้ว `pipeline.py lint-caption --sync`",
         "brief": "AI: เติม brief.json แล้ว `pipeline.py render-brief`",
-        "offer_live": "STP: ตรวจ offer สด (ราคา variant/สต็อก/คอม) แล้วรัน `pipeline.py offer-verify --package <pack> ...`",
+        "offer_live": "STP: ตรวจ offer สด + mode (ราคา variant/สต็อก/คอม) แล้วรัน `pipeline.py offer-verify --package <pack> --mode ...`",
         "images": "Codex: image_gen ตาม image-generation.md",
     }
     next_step = next((k for k, ok in checks.items() if not ok), None)

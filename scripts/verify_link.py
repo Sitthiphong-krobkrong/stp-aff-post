@@ -13,6 +13,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from enum import Enum
@@ -45,6 +47,7 @@ class LinkCheckResult:
             "found_item_id": self.found_item_id,
             "error": self.error,
             "error_kind": self.error_kind.value,
+            "checked_at": datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(),
         }
 
 

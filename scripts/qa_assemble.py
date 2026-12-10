@@ -127,31 +127,10 @@ def _source_file(source: Path, relative: str, errors: list[dict]) -> Path | None
 
 
 def _check_live(product: dict, errors: list[dict], item_id: str) -> None:
-    today = datetime.now(ZoneInfo("Asia/Bangkok")).date()
-    for key, code in (
-        ("offer_live_check", "OFFER_UNVERIFIED"),
-        ("social_commission_live_check", "COMMISSION_UNVERIFIED"),
-        ("affiliate_link_destination_check", "LINK_UNVERIFIED"),
-    ):
-        check = product.get(key)
-        if not isinstance(check, dict):
-            errors.append(_error(code, f"product.json:{key}", "missing check"))
-            continue
-        raw_date = check.get("checked_at")
-        try:
-            checked_at = datetime.fromisoformat(str(raw_date))
-            check_date = checked_at.astimezone(ZoneInfo("Asia/Bangkok")).date() if checked_at.tzinfo else None
-        except ValueError:
-            check_date = None
-        verified = check.get("verified") is True if key != "affiliate_link_destination_check" else (
-            check.get("checked") is True and check.get("item_id_match") is True
-            and check.get("sub_id_match") is True
-        )
-        if not verified or check_date != today or str(check.get("item_id", "")) != item_id:
-            errors.append(_error(code, f"product.json:{key}", "requires same-day verified item evidence"))
-    estimate = product.get("commission_estimate_at_offer_display_price_thb")
-    if not isinstance(estimate, (int, float)) or isinstance(estimate, bool) or estimate < 20:
-        errors.append(_error("COMMISSION_GATE_FAILED", "product.json:commission_estimate_at_offer_display_price_thb"))
+    """ใช้ตัวตรวจเดียวกับ queue/gen_images (scripts/offer_evidence.py) — เกณฑ์ตาม selection_mode ของ package"""
+    from scripts.offer_evidence import offer_problems
+    for code, detail in offer_problems({**product, "item_id": product.get("item_id", item_id)}):
+        errors.append(_error(code, "product.json", detail))
 
 
 def validate(

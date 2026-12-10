@@ -691,6 +691,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
             "sub_id_3": s3,
             "sub_id_4": s4,
             "sub_id": f"{s1}-{s2}-{s3}-{s4}",
+            "selection_mode": mode,
             "ab_variant": assign_variant(product.item_id),  # caption A/B (sub id field 5)
             "reference_images": [],  # จะ populate หลัง download
             "output_dir": "",        # จะ populate หลัง download
@@ -1260,11 +1261,11 @@ def main():
     # AI work queue + deterministic helpers ของ caption/brief
     ov = sub.add_parser("offer-verify", help="บันทึกหลักฐาน offer สด (ราคา variant/สต็อก/คอม) ลง product.json ของ pack")
     ov.add_argument("--package", required=True)
+    ov.add_argument("--mode", required=True, choices=["normal", "first_sale"], help="selection mode ของ pack นี้")
     ov.add_argument("--price", type=float, required=True, help="ราคา variant ที่จะโปรโมต")
-    ov.add_argument("--variant", default="")
+    ov.add_argument("--variant", required=True, help="variant ที่จะโปรโมต (ชื่อ/ตัวเลือกบนหน้า offer)")
     ov.add_argument("--in-stock", action="store_true", help="ยืนยันว่ามีสต็อก")
     ov.add_argument("--commission-rate", type=float, required=True, help="อัตราคอม social สดจากหน้า offer (เปอร์เซ็นต์)")
-    ov.add_argument("--commission-thb", type=float, required=True, help="ค่าคอมต่อออเดอร์ที่ราคานี้ (บาท)")
 
     vf = sub.add_parser("video-flow", help="สร้าง video-flow.md (Flow prompt + shot list + ข้อความบนจอ) ใน pack")
     vf.add_argument("pack", help="path ของ pack (มี caption.txt + annotated/)")
@@ -1312,9 +1313,8 @@ def main():
         return 0
     if args.command == "offer-verify":
         from scripts.prepare_assets import record_offer_check
-        p = record_offer_check(Path(args.package), variant_price=args.price, in_stock=args.in_stock,
-                               commission_rate=args.commission_rate, commission_thb=args.commission_thb,
-                               variant=args.variant)
+        p = record_offer_check(Path(args.package), mode=args.mode, variant=args.variant, variant_price=args.price,
+                               in_stock=args.in_stock, commission_rate=args.commission_rate)
         print(json.dumps(p["offer_live_check"], ensure_ascii=False))
         return 0
 

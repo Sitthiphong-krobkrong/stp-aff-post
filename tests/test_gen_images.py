@@ -13,14 +13,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from unittest.mock import MagicMock
 
+from offer_fixture import valid_product
 from scripts import gen_images
 from scripts.gen_images import ALBUM_SIZE, CANONICAL_NAMES, build_all_prompts
 
 
-def _write_brief(output_dir: str) -> None:
+def _write_brief(output_dir: str, item_id: str = "111222333") -> None:
     """เขียน image-generation.md แบบ render แล้ว (prompt ละ 1 บรรทัด)"""
     body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in CANONICAL_NAMES)
     Path(output_dir, "image-generation.md").write_text("# Brief\n\n## Final prompts\n\n" + body, encoding="utf-8")
+    if not Path(output_dir, "product.json").exists():  # gen ต้องมีหลักฐาน offer ครบก่อน
+        Path(output_dir, "product.json").write_text(json.dumps(valid_product(item_id)), encoding="utf-8")
 
 _HANDOFF = {
     "products": [
@@ -197,6 +200,7 @@ class BriefSourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             handoff = json.loads(json.dumps(_HANDOFF))
             handoff["products"][0]["output_dir"] = d
+            Path(d, "product.json").write_text(json.dumps(valid_product()), encoding="utf-8")
             prompts = build_all_prompts(handoff)
         self.assertEqual(prompts, [{"item_id": "111222333", "output_dir": d, "error": "brief_missing"}])
 

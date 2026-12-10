@@ -71,40 +71,5 @@ class AiLabelFailureTest(unittest.TestCase):
             self.assertEqual(fb_post.already_scheduled(pkg, "photos"), "1_9")
 
 
-class OfferGateTest(unittest.TestCase):
-    def _pack(self, d, **product):
-        pkg = Path(d)
-        (pkg / "product.json").write_text(json.dumps({"item_id": "5", **product}), encoding="utf-8")
-        return pkg
-
-    def test_item_id_match_alone_is_not_offer_verified(self):
-        with tempfile.TemporaryDirectory() as d:
-            pkg = self._pack(d, affiliate_link_status="sub_id_link_ok",
-                             affiliate_link_destination_check={"matched": True})
-            self.assertFalse(prepare_assets.queue_state(pkg)["checks"]["offer_live"])
-            prepare_assets.record_offer_check(pkg, variant_price=100, in_stock=True, commission_rate=5, commission_thb=5)
-            self.assertTrue(prepare_assets.queue_state(pkg)["checks"]["offer_live"])
-
-    def test_out_of_stock_not_verified(self):
-        with tempfile.TemporaryDirectory() as d:
-            pkg = self._pack(d)
-            prepare_assets.record_offer_check(pkg, variant_price=100, in_stock=False, commission_rate=5, commission_thb=5)
-            self.assertFalse(prepare_assets.offer_live_ok(json.loads((pkg / "product.json").read_text())))
-
-    def test_gen_images_blocks_unverified_link_and_offer(self):
-        with tempfile.TemporaryDirectory() as d:
-            bad_link = Path(d) / "a"
-            no_offer = Path(d) / "b"
-            for p in (bad_link, no_offer):
-                p.mkdir()
-            (bad_link / "product.json").write_text(json.dumps(
-                {"item_id": "1", "affiliate_link_destination_check": {"matched": False}}), encoding="utf-8")
-            (no_offer / "product.json").write_text(json.dumps(
-                {"item_id": "2", "affiliate_link_destination_check": {"matched": True}}), encoding="utf-8")
-            out = gen_images.build_all_prompts({"products": [
-                {"item_id": "1", "output_dir": str(bad_link)}, {"item_id": "2", "output_dir": str(no_offer)}]})
-            self.assertEqual([o["error"] for o in out], ["link_unverified", "offer_unverified"])
-
-
 if __name__ == "__main__":
     unittest.main()

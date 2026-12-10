@@ -159,7 +159,9 @@ class PrepareAssetsTests(unittest.TestCase):
                   "target_post_date": "2026-12-12", "target_post_time": "12:00",
                   "image_urls": ["https://down-th.img.susercontent.com/x"],
                   "affiliate_link_status": "sub_id_link_ok",
-                  "affiliate_link_destination_check": {"matched": True}}
+                  "affiliate_link_destination_check": {
+                      "matched": True, "sub_id_match": True,
+                      "checked_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Bangkok")).isoformat()}}
             prepare_assets.write_skeleton(pkg, pd)
             post = json.loads((pkg / "post.json").read_text(encoding="utf-8"))
             self.assertIs(post["publish_allowed"], False)
@@ -183,8 +185,8 @@ class PrepareAssetsTests(unittest.TestCase):
             # item ID ตรงอย่างเดียวไม่พอ — ต้องมีหลักฐาน offer สดก่อนเข้าคิว Codex
             self.assertFalse(st["checks"]["offer_live"])
             self.assertIn("offer", st["next"])
-            prepare_assets.record_offer_check(pkg, variant_price=199, in_stock=True,
-                                              commission_rate=8, commission_thb=16)
+            prepare_assets.record_offer_check(pkg, mode="normal", variant="ดำ", variant_price=199,
+                                              in_stock=True, commission_rate=8)
             st = prepare_assets.queue_state(pkg)
             self.assertIn("Codex", st["next"])
 
