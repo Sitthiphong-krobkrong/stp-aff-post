@@ -27,7 +27,7 @@
     ↓
 ⑨ SCHEDULE  STP ตั้งเวลา 12:00 / 21:00 ใน Facebook → agent ย้าย → scheduled/
     ↓
-⑩ PUBLISH   หลัง post จริง → ย้าย scheduled/ → published/ → อัปเดต published_index.json
+⑩ PUBLISH   launchd 12:15/21:15 → mark-published ย้าย scheduled/ → published/ + อัปเดต published_index.json
 ```
 
 **ใครทำอะไร:**
@@ -41,7 +41,7 @@
 | ⑤ Gen | — | **รัน image_gen** | — |
 | ⑥–⑦ QA + Overlay | ✓ | ✓ | — |
 | ⑨ Schedule | — | — | **ตั้งเวลา Facebook** |
-| ⑩ Publish | ย้าย folder | ย้าย folder | **กดโพสต์จริง** |
+| ⑩ Publish | launchd ย้าย folder | launchd ย้าย folder | **กดโพสต์จริง** |
 
 ---
 
@@ -69,6 +69,10 @@
 | `combined_preview.py` | สร้าง 2×2 grid สำหรับ QA (ไม่โพสต์) |
 | `import_performance.py --csv <file>` | Import Shopee Affiliate report → data/performance.json |
 | `run_scrape.py` | Scrape สินค้าจาก Shopee Affiliate session |
+| `pipeline.py mark-scheduled --date YYYY-MM-DD` | ย้าย ready-to-post → scheduled หลัง STP ตั้งเวลา |
+| `pipeline.py mark-published [--dry-run]` | ย้าย scheduled ที่เลยเวลาโพสต์ → published + อัปเดต index |
+| `pipeline.py check-ready [--days 2]` | เช็คว่าทุกรอบ N วันข้างหน้ามี package แล้ว |
+| `pipeline.py import-reports` | import CSV ใหม่ใน `click-reports/` (จำ hash ไฟล์) |
 
 ---
 
@@ -121,6 +125,38 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 - image set ครบ 4 ไฟล์, ไม่ซ้ำ (SHA-256 + dHash)
 - listing_reference_img_path + ref-512.webp มีอยู่จริง
 - publish_allowed=false ทุก package
+
+---
+
+## Tech Stack (ใช้อะไร ตรงไหน)
+
+| Tech | ใช้ที่ไหน | ทำอะไร |
+|---|---|---|
+| **Python 3.15** (stdlib เป็นหลัก) | `scripts/*.py`, entry point `scripts/pipeline.py` | orchestrate ทุก step, gate, dedup, package |
+| **SQLite** | `scripts/db/sqlite_repo.py` → `output/stp_aff.db` | product pool จาก scrape |
+| **JSON files** | `output/published_index.json`, `data/performance.json`, `config/*.json` | dedup index, ผล click/order, keyword config |
+| **Playwright + playwright-stealth** | `scripts/scraper.py` (experimental) | headless scrape Shopee Affiliate dashboard |
+| **Bookmarklet / cookie export (JS)** | `scripts/js/bookmarklet.js`, `scripts/js/export_cookies.js` → `run_scrape.py --import` | ดึงข้อมูลจาก session ที่ login แล้ว |
+| **Shopee Affiliate GraphQL** (requests + cookie) | `scripts/batch_link.py`, `.shopee_session.json` (gitignored) | สร้าง short link + Sub ID 4 field |
+| **urllib redirect check** | `scripts/verify_link.py` + `output/link_verify_cache.json` | ตรวจ link ไปถึง item_id ถูกตัว (ไม่โหลดหน้า) |
+| **Pillow** | `scripts/overlay.py`, `scripts/combined_preview.py`, `scripts/qa_assemble.py` | callout บนรูป, grid 2×2, dHash ตรวจรูปซ้ำ |
+| **Fonts** Sriracha / Mali (OFL) | `assets/fonts/` | ตัวอักษร callout |
+| **sips** (macOS) | ขั้น resize ref → `original/ref-512.webp` | ลด input token ของ image_gen |
+| **Claude Code** + skills | `CLAUDE.md`, `.claude/skills/stp-*` | caption, image brief, visual QA + callout |
+| **Codex** `image_gen` | `AGENTS.md`, `scripts/gen_images.py` | gen รูป UGC 4 shot จาก brief |
+| **launchd** (macOS) | `ops/launchd/*.plist` → ติดตั้งที่ `~/Library/LaunchAgents/` ด้วย `scripts/install_launchd.sh` | รัน lifecycle job อัตโนมัติ (ตารางด้านล่าง) |
+| **osascript** | `scripts/lifecycle.py` `notify()` | macOS notification จาก launchd job |
+| **Shopee Affiliate CSV reports** | `click-reports/` → `scripts/import_performance.py` | click report + conversion report |
+| **Google Flow** (manual) | `videos/` | ทำ video Reels จาก annotated/ |
+| **unittest** | `tests/` → `python3 -m unittest discover -s tests` | test ทั้งหมด |
+
+**launchd jobs** (0 AI tokens, log ที่ `output/logs/<label>.log`, ถอนด้วย `scripts/uninstall_launchd.sh`):
+
+| Label | เวลา (ICT) | คำสั่ง |
+|---|---|---|
+| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` |
+| `com.stp.picks.mark-published` | 12:15, 21:15 | `pipeline.py mark-published --notify` |
+| `com.stp.picks.import-reports` | มีไฟล์ใหม่ใน `click-reports/` | `pipeline.py import-reports --notify` |
 
 ---
 
