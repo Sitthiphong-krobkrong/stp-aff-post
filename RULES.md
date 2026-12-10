@@ -115,6 +115,9 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง**
   เปิด short link ตรวจ redirect ไปถึง item ID ที่ถูก แล้วบันทึกใน `product.json`
+  ใช้ `scripts/verify_link.py` เท่านั้น: ไล่ redirect ทีละ hop หยุดทันทีที่เห็น item_id (ไม่โหลดหน้าสินค้า)
+  และ link ที่ผ่านแล้วถูก cache ใน `output/link_verify_cache.json` — ทุกการตรวจ = 1 click ใน report
+  **ห้ามเปิด/คลิก affiliate link เองใน browser หรือจากโพสต์ Facebook เพื่อทดสอบ** (ทำให้ click data ปนเปื้อน)
 
 ---
 

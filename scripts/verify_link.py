@@ -1,6 +1,7 @@
 """
 verify_link — ตรวจ affiliate link ด้วย CLI (ไม่ต้องเปิด browser)
-ใช้ urllib follow redirect แล้ว match item_id จาก final URL
+ไล่ redirect ทีละ hop แล้ว match item_id โดยไม่โหลดหน้าสินค้าปลายทาง
+ผลที่ผ่านแล้วเก็บใน output/link_verify_cache.json — ไม่ตรวจ link เดิมซ้ำ (ลด self-click)
 แยก error ประเภท: invalid (404/bad URL), transient (timeout/network),
 login_challenge (redirect ไป Shopee login/passport)
 """
@@ -10,6 +11,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -70,87 +72,104 @@ def extract_item_id_from_url(url: str) -> str:
     return ""
 
 
+MAX_HOPS = 5
+_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """ไม่ follow redirect อัตโนมัติ — 3xx จะถูก raise เป็น HTTPError ให้อ่าน Location เอง"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        return None
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _next_hop(url: str, timeout: int) -> str | None:
+    """ยิง 1 request แบบไม่ follow redirect
+    คืน absolute Location ถ้าเป็น 3xx, คืน None ถ้าเป็น 2xx (ถึงปลายทางแล้ว)
+    HTTPError 4xx/5xx และ network error ถูก raise ต่อให้ caller จัดการ
+    """
+    req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+    try:
+        with _NO_REDIRECT_OPENER.open(req, timeout=timeout):
+            return None
+    except urllib.error.HTTPError as e:
+        if 300 <= e.code < 400:
+            location = e.headers.get("Location", "") if e.headers else ""
+            if location:
+                return urllib.parse.urljoin(url, location)
+        raise
+
+
+def _resolve_without_landing(affiliate_link: str, timeout: int, retries: int) -> str:
+    """ไล่ redirect ทีละ hop และหยุดทันทีที่ URL มี item_id หรือเป็นหน้า login
+    ไม่โหลดหน้าสินค้าปลายทาง เพื่อลด self-click ที่ไปโผล่ใน Shopee click report
+    """
+    url = affiliate_link
+    for _ in range(MAX_HOPS):
+        if extract_item_id_from_url(url) or _is_login_challenge(url):
+            return url
+        last_exc: Exception | None = None
+        for attempt in range(retries + 1):
+            try:
+                nxt = _next_hop(url, timeout)
+                last_exc = None
+                break
+            except urllib.error.HTTPError as e:
+                if e.code < 500:
+                    raise
+                last_exc = e
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                last_exc = e
+            if attempt < retries:
+                time.sleep(1)
+        if last_exc is not None:
+            raise last_exc
+        if not nxt:
+            return url
+        url = nxt
+    return url
+
+
 def check_link(
     affiliate_link: str,
     expected_item_id: str,
     timeout: int = 15,
     retries: int = 2,
 ) -> LinkCheckResult:
-    """Follow redirect ของ affiliate link แล้ว match item_id
-    - retries: จำนวนครั้งลองซ้ำสำหรับ transient errors (default 2 ครั้ง, รวมครั้งแรก = 3 total)
+    """ตรวจว่า affiliate link redirect ไปที่ item_id ที่คาดไว้ โดยไม่โหลดหน้าสินค้าปลายทาง
+    - retries: จำนวนครั้งลองซ้ำสำหรับ transient errors ต่อ hop (default 2, รวมครั้งแรก = 3)
     """
-    if not affiliate_link:
-        return LinkCheckResult(
-            affiliate_link=affiliate_link,
-            expected_item_id=expected_item_id,
-            final_url="",
-            matched=False,
-            found_item_id="",
-            error="empty link",
-            error_kind=ErrorKind.INVALID,
-        )
 
-    last_error = ""
-    last_kind = ErrorKind.NONE
-
-    for attempt in range(retries + 1):
-        try:
-            req = urllib.request.Request(
-                affiliate_link,
-                headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"},
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                final_url = resp.url
-                break  # สำเร็จ
-        except urllib.error.HTTPError as e:
-            # HTTP 4xx/5xx — invalid หรือ server error
-            last_error = str(e)
-            last_kind = ErrorKind.INVALID if e.code < 500 else ErrorKind.TRANSIENT
-            if last_kind == ErrorKind.INVALID:
-                return LinkCheckResult(
-                    affiliate_link=affiliate_link,
-                    expected_item_id=expected_item_id,
-                    final_url="",
-                    matched=False,
-                    found_item_id="",
-                    error=last_error,
-                    error_kind=last_kind,
-                )
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            last_error = str(e)
-            last_kind = ErrorKind.TRANSIENT
-        except Exception as e:
-            last_error = str(e)
-            last_kind = ErrorKind.TRANSIENT
-
-        if attempt < retries:
-            time.sleep(1)
-    else:
-        return LinkCheckResult(
-            affiliate_link=affiliate_link,
-            expected_item_id=expected_item_id,
-            final_url="",
-            matched=False,
-            found_item_id="",
-            error=last_error,
-            error_kind=last_kind,
-        )
-
-    if _is_login_challenge(final_url):
+    def _fail(error: str, kind: ErrorKind, final_url: str = "") -> LinkCheckResult:
         return LinkCheckResult(
             affiliate_link=affiliate_link,
             expected_item_id=expected_item_id,
             final_url=final_url,
             matched=False,
             found_item_id="",
-            error="redirect to login/passport",
-            error_kind=ErrorKind.LOGIN_CHALLENGE,
+            error=error,
+            error_kind=kind,
         )
+
+    if not affiliate_link:
+        return _fail("empty link", ErrorKind.INVALID)
+
+    try:
+        final_url = _resolve_without_landing(affiliate_link, timeout, retries)
+    except urllib.error.HTTPError as e:
+        kind = ErrorKind.INVALID if e.code < 500 else ErrorKind.TRANSIENT
+        return _fail(str(e), kind)
+    except Exception as e:  # network/timeout/อื่นๆ
+        return _fail(str(e), ErrorKind.TRANSIENT)
+
+    if _is_login_challenge(final_url):
+        return _fail("redirect to login/passport", ErrorKind.LOGIN_CHALLENGE, final_url)
 
     found_id = extract_item_id_from_url(final_url)
     matched = bool(found_id and found_id == str(expected_item_id))
-    error_kind = ErrorKind.NONE if matched else ErrorKind.INVALID
-
     return LinkCheckResult(
         affiliate_link=affiliate_link,
         expected_item_id=expected_item_id,
@@ -158,22 +177,76 @@ def check_link(
         matched=matched,
         found_item_id=found_id,
         error="" if matched else f"item_id mismatch: found {found_id!r} expected {expected_item_id!r}",
-        error_kind=error_kind,
+        error_kind=ErrorKind.NONE if matched else ErrorKind.INVALID,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Verify cache — ตรวจแต่ละ link ที่ผ่านแล้วแค่ครั้งเดียว (ทุกครั้งที่ตรวจ = 1 click ใน report)
+# ---------------------------------------------------------------------------
+
+VERIFY_CACHE_PATH = Path(__file__).resolve().parent.parent / "output" / "link_verify_cache.json"
+
+
+def _load_verify_cache() -> dict[str, dict]:
+    try:
+        return json.loads(VERIFY_CACHE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_verify_cache(cache: dict[str, dict]) -> None:
+    VERIFY_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    VERIFY_CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _cached_result(cache: dict[str, dict], link: str, item_id: str) -> LinkCheckResult | None:
+    """คืนผลจาก cache เฉพาะที่ matched แล้ว และ item_id ตรงกัน"""
+    entry = cache.get(link)
+    if not entry or not entry.get("matched") or str(entry.get("expected_item_id")) != str(item_id):
+        return None
+    return LinkCheckResult(
+        affiliate_link=link,
+        expected_item_id=str(item_id),
+        final_url=entry.get("final_url", ""),
+        matched=True,
+        found_item_id=entry.get("found_item_id", ""),
+        error="",
+        error_kind=ErrorKind.NONE,
     )
 
 
 def check_links_parallel(
-    links: list[tuple[str, str]], max_workers: int = 5
+    links: list[tuple[str, str]], max_workers: int = 5, use_cache: bool = True
 ) -> list[LinkCheckResult]:
-    """ตรวจหลาย link พร้อมกัน — input: [(affiliate_link, expected_item_id), ...]"""
+    """ตรวจหลาย link พร้อมกัน — input: [(affiliate_link, expected_item_id), ...]
+    use_cache=True: link ที่เคย matched แล้วไม่ยิงซ้ำ และบันทึกผล matched ใหม่ลง cache
+    """
     results: list[LinkCheckResult | None] = [None] * len(links)
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = {
-            pool.submit(check_link, link, item_id): index
-            for index, (link, item_id) in enumerate(links)
-        }
-        for future in as_completed(futures):
-            results[futures[future]] = future.result()
+    cache = _load_verify_cache() if use_cache else {}
+    pending: list[tuple[int, str, str]] = []
+    for index, (link, item_id) in enumerate(links):
+        hit = _cached_result(cache, link, item_id) if use_cache else None
+        if hit is not None:
+            results[index] = hit
+        else:
+            pending.append((index, link, item_id))
+
+    if pending:
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(check_link, link, item_id): index for index, link, item_id in pending}
+            for future in as_completed(futures):
+                results[futures[future]] = future.result()
+
+    if use_cache:
+        changed = False
+        for index, _link, _item_id in pending:
+            r = results[index]
+            if r is not None and r.matched:
+                cache[r.affiliate_link] = r.to_dict()
+                changed = True
+        if changed:
+            _save_verify_cache(cache)
     return [result for result in results if result is not None]
 
 
@@ -186,7 +259,13 @@ def check_package_dir(package_dir: Path) -> LinkCheckResult:
     data = json.loads(product_json.read_text(encoding="utf-8"))
     link = data.get("affiliate_link", "")
     item_id = str(data.get("item_id", ""))
-    return check_link(link, item_id)
+    # ถ้า product.json มีผลที่ matched กับ link เดิมอยู่แล้ว ไม่ต้องยิงซ้ำ
+    prev = data.get("affiliate_link_destination_check")
+    if isinstance(prev, dict) and prev.get("matched") and prev.get("affiliate_link") == link:
+        hit = _cached_result({link: prev}, link, item_id)
+        if hit is not None:
+            return hit
+    return check_links_parallel([(link, item_id)])[0]
 
 
 # ---------------------------------------------------------------------------
