@@ -130,6 +130,14 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
     return "\n".join(lines) + "\n"
 
 
+_PROMPT_BLOCK_RE = re.compile(r"^### (\S+\.png)\s*\n+```text\n(.*?)\n```", re.M | re.S)
+
+
+def parse_final_prompts(markdown: str) -> dict[str, str]:
+    """อ่าน final prompt ต่อ shot จาก image-generation.md ที่ render แล้ว → {file_name: prompt}"""
+    return {m.group(1): m.group(2).strip() for m in _PROMPT_BLOCK_RE.finditer(markdown)}
+
+
 def render_package(pkg: Path) -> dict:
     """อ่าน brief.json + product.json → เขียน image-generation.md (เฉพาะเมื่อ validate ผ่าน)"""
     brief_path = pkg / "brief.json"

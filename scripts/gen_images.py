@@ -1,16 +1,15 @@
 """
-gen_images — Codex image generation helper
-อ่าน handoff JSON แล้ว gen 4 UGC images ต่อสินค้า
+gen_images — image generation จาก image-generation.md (render แล้วโดย scripts/brief.py)
 
-Usage (Codex):
-    python scripts/gen_images.py --handoff output/.handoff/handoff-20261202.json
+Prompt ทุก shot มาจาก image-generation.md เท่านั้น (ไม่สร้าง prompt เอง)
 
-ถ้ารันใน Claude Code (ไม่มี image_gen):
-    python scripts/gen_images.py --handoff ... --prompts-only
-    → output prompts + reference paths สำหรับ ChatGPT web
+Usage:
+    python scripts/gen_images.py --handoff output/.handoff/handoff-2026-12-12.json --json
+    python scripts/gen_images.py --handoff ... --run [--resume]   # สั่ง `codex exec` gen ทีละ pack (headless)
 """
 
 import json
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -18,11 +17,12 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.image import build_gen_prompt
+from scripts.brief import REF_PATH, parse_final_prompts
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
 CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
+CODEX_TIMEOUT_S = 900
 
 
 def load_handoff(path: Path) -> dict:
@@ -31,50 +31,77 @@ def load_handoff(path: Path) -> dict:
 
 
 def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
-    """สร้าง prompt ทุกรูปของทุกสินค้าจาก handoff
-    resume=True: ข้ามรูปที่มีไฟล์ canonical อยู่แล้ว (สำหรับ retry เฉพาะงานที่ล้มเหลว)
+    """อ่าน final prompt ของทุกสินค้าจาก <output_dir>/image-generation.md
+    pack ที่ยังไม่มี brief จะได้ entry error=brief_missing (ห้าม gen ด้วย prompt default)
+    resume=True: ข้ามรูปที่มีไฟล์ canonical อยู่แล้ว
     """
-    from scripts.scrape import Product
-
     all_prompts = []
     for product in handoff.get("products", []):
         item_id = product["item_id"]
-        name = product["name"]
-        category = product.get("category", "")
-        ref_images = product.get("reference_images", [])
-        output_dir = product.get("output_dir", "")
-
-        ref_image = ref_images[0] if ref_images else ""
-
-        p = Product(
-            name=name,
-            shop_name=product.get("shop_name", ""),
-            affiliate_link=product.get("affiliate_link", ""),
-            category=category,
-            item_id=item_id,
-        )
-
-        for idx in range(1, ALBUM_SIZE + 1):
-            output_path = f"{output_dir}/generated/{CANONICAL_NAMES[idx - 1]}"
-            if resume and Path(output_path).exists():
-                continue  # ข้ามรูปที่มีอยู่แล้ว
-
-            prompt = build_gen_prompt(p, image_index=idx)
+        output_dir = Path(product.get("output_dir", ""))
+        brief_md = output_dir / "image-generation.md"
+        prompts = parse_final_prompts(brief_md.read_text(encoding="utf-8")) if brief_md.exists() else {}
+        if len(prompts) < ALBUM_SIZE:
+            all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "brief_missing"})
+            continue
+        for idx, name in enumerate(CANONICAL_NAMES, 1):
+            output_path = output_dir / "generated" / name
+            if resume and output_path.exists():
+                continue
             all_prompts.append({
                 "item_id": item_id,
-                "product_name": name,
+                "product_name": product.get("name", ""),
                 "image_index": idx,
-                "prompt": prompt,
-                "reference_image": ref_image,
-                "output_path": output_path,
+                "prompt": prompts[name],
+                "reference_image": str(output_dir / REF_PATH),
+                "output_path": str(output_path),
             })
-
     return all_prompts
 
 
+def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
+    """argv ของ `codex exec` สำหรับ 1 pack: 01-hero ก่อน แล้ว 02-04 parallel; ref-512 แนบทุก call"""
+    ref = output_dir / REF_PATH
+    lines = [
+        "Generate product images with your image_gen tool. Use the attached reference image "
+        f"({REF_PATH}) for EVERY call. Send each prompt below verbatim; do not edit prompts. "
+        "Generate the 01-hero item first, then the remaining items in parallel. "
+        "Save each result to its exact output path (create folders if needed). "
+        "Do not modify any other files. Reply with one line per output path: OK or FAIL + reason.",
+    ]
+    for it in items:
+        lines += ["", f"OUTPUT: {it['output_path']}", "PROMPT:", it["prompt"]]
+    return [
+        "codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
+        "-i", str(ref), "-o", str(output_dir / "generated" / "codex-last-message.txt"),
+        "\n".join(lines),
+    ]
+
+
+def run_codex(prompts: list[dict], runner=subprocess.run) -> list[dict]:
+    """เรียก codex exec ทีละ pack (sequential กัน quota/rate limit) แล้วเช็คไฟล์ที่ได้จริง"""
+    results = []
+    packs: dict[str, list[dict]] = {}
+    for it in prompts:
+        if "error" not in it:
+            packs.setdefault(str(Path(it["output_path"]).parent.parent), []).append(it)
+    for out_dir, items in packs.items():
+        out = Path(out_dir)
+        (out / "generated").mkdir(parents=True, exist_ok=True)
+        try:
+            proc = runner(codex_command(out, items), capture_output=True, text=True, timeout=CODEX_TIMEOUT_S)
+            code = proc.returncode
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            code = f"{type(exc).__name__}"
+        for it in items:
+            results.append({"output_path": it["output_path"], "exists": Path(it["output_path"]).exists(),
+                            "codex_exit": code})
+    return results
+
+
 def print_prompts(handoff: dict):
-    """แสดง prompt ทั้งหมดสำหรับ manual gen (ChatGPT web)"""
-    prompts = build_all_prompts(handoff)
+    """แสดง prompt ทั้งหมดสำหรับ manual gen"""
+    prompts = [p for p in build_all_prompts(handoff) if "error" not in p]
     for i, p in enumerate(prompts, 1):
         print(f"\n{'='*60}")
         print(f"[{i}/{len(prompts)}] {p['product_name']} — image {p['image_index']}")
@@ -105,13 +132,12 @@ def save_gen_log(handoff_path: Path, prompts: list[dict], results: list[dict]):
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description="Generate UGC images from handoff")
+    parser = argparse.ArgumentParser(description="Generate UGC images from image-generation.md")
     parser.add_argument("--handoff", required=True, help="Path to handoff JSON")
-    parser.add_argument("--prompts-only", action="store_true",
-                        help="Output prompts only (for ChatGPT web / manual gen)")
+    parser.add_argument("--prompts-only", action="store_true", help="แสดง prompt สำหรับ gen แบบ manual")
     parser.add_argument("--json", action="store_true", help="Output prompt list as JSON")
-    parser.add_argument("--resume", action="store_true",
-                        help="Skip images that already exist (resume partial gen run)")
+    parser.add_argument("--run", action="store_true", help="สั่ง codex exec gen รูปทีละ pack (headless)")
+    parser.add_argument("--resume", action="store_true", help="Skip images that already exist")
     args = parser.parse_args()
 
     handoff_path = Path(args.handoff)
@@ -121,21 +147,20 @@ def main():
 
     handoff = load_handoff(handoff_path)
     prompts = build_all_prompts(handoff, resume=args.resume)
+    missing = [p for p in prompts if "error" in p]
+    if missing:
+        print(f"WARNING: brief_missing (รัน pipeline.py render-brief ก่อน): {[m['output_dir'] for m in missing]}",
+              file=sys.stderr)
 
-    if args.json:
-        print(json.dumps(prompts, ensure_ascii=False, indent=2))
+    if args.run:
+        results = run_codex(prompts)
+        log_path = save_gen_log(handoff_path, prompts, results)
+        print(json.dumps({"results": results, "log": str(log_path)}, ensure_ascii=False, indent=2))
+        sys.exit(0 if results and all(r["exists"] for r in results) and not missing else 1)
     elif args.prompts_only:
         print_prompts(handoff)
-        print(f"\nTotal: {len(prompts)} images to generate")
     else:
-        # Codex mode — agent จะเรียก image_gen เอง
-        # script output handoff data ให้ agent อ่าน
-        print(json.dumps({
-            "mode": "codex",
-            "prompts": prompts,
-            "total_images": len(prompts),
-            "products": len(handoff.get("products", [])),
-        }, ensure_ascii=False, indent=2))
+        print(json.dumps(prompts, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

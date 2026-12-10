@@ -38,7 +38,6 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
 from scripts.product_type import infer_type_family, type_key
 from scripts.product_select import commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, rank_products
@@ -613,7 +612,6 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     products_data = []
     for i, (product, _iid, _result) in enumerate(selected_entries):
         slot_time = POST_TIMES[i] if i < len(POST_TIMES) else POST_TIMES[-1]
-        caption = generate_caption(product)
         s1, s2, s3, s4 = generate_sub_id_fields(
             product.product_type or product.item_id, product.item_id, post_date=target,
         )
@@ -630,7 +628,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
             "price_range": product.price_range,
             "target_post_date": target_date,
             "target_post_time": slot_time,
-            "caption": caption,
+            "caption": "",  # AI เขียน caption.txt ใน package (lint-caption --sync)
             "sub_id_1": s1,
             "sub_id_2": s2,
             "sub_id_3": s3,

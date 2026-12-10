@@ -77,7 +77,6 @@ def _fake_download(product, output_dir):
 
 # mock ทั่วไปที่ทุก test ใช้
 _COMMON_PATCHES = {
-    "generate_caption": "mock caption",
     "generate_sub_id_fields": ("STPPicks", "MockProduct", "12345", "FB20261212"),
 }
 
@@ -198,7 +197,6 @@ class TestPrepareSparePromotion(unittest.TestCase):
                 patch.object(pipeline, "first_sale_gate_pass", return_value=(True, "")),
                 patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
                 patch.object(pipeline, "rank_products", return_value=scored),
-                patch.object(pipeline, "generate_caption", return_value="mock caption"),
                 patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "MockProduct", "12345", "FB20261212")),
                 patch.object(pipeline, "download_images", side_effect=_fake_download),
                 patch.object(pipeline, "check_links_parallel", side_effect=link_side_effects),
@@ -250,7 +248,6 @@ class TestPrepareAllPrimaryFail(unittest.TestCase):
                 patch.object(pipeline, "first_sale_gate_pass", return_value=(True, "")),
                 patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
                 patch.object(pipeline, "rank_products", return_value=scored),
-                patch.object(pipeline, "generate_caption", return_value="mock caption"),
                 patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "MockProduct", "12345", "FB20261212")),
                 patch.object(pipeline, "download_images", side_effect=_fake_download),
                 patch.object(pipeline, "check_links_parallel", return_value=link_results_all_fail),

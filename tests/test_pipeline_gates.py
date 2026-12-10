@@ -102,7 +102,6 @@ class PipelineGateTests(unittest.TestCase):
                 patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
                 # score ต้องมี — shortlist() ใช้ sp.score ใน _to_entry
                 patch.object(pipeline, "rank_products", return_value=[SimpleNamespace(product=product, score=0.5)]),
-                patch.object(pipeline, "generate_caption", return_value="draft"),
                 patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "TableSlug", "123456789", "FB20261204")),
                 patch.object(pipeline, "download_images", side_effect=fake_download),
                 patch.object(pipeline, "check_links_parallel", return_value=[

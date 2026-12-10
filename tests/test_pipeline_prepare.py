@@ -3,7 +3,7 @@ Unit tests สำหรับ pipeline.prepare() — POST_TIMES, count validatio
 
 ข้อกำหนด:
 - ใช้ tmp_path fixture (pytest) หรือ tempfile.TemporaryDirectory สำหรับ output/handoff dirs
-- Mock download_images, check_links_parallel, generate_caption เพื่อไม่ยิง network จริง
+- Mock download_images, check_links_parallel เพื่อไม่ยิง network จริง
 - ไม่แตะ output/research/, output/ready-to-post/ จริง
 """
 
@@ -87,7 +87,6 @@ def _run_prepare(root: Path, pool: list, count: int, mode: str = "first_sale") -
         patch.object(pipeline, "first_sale_gate_pass", return_value=(True, "")),
         patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
         patch.object(pipeline, "rank_products", return_value=scored_pool),
-        patch.object(pipeline, "generate_caption", return_value="caption draft"),
         patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "ProductSlug", "111", "FB20261212")),
         patch.object(pipeline, "download_images", side_effect=_fake_download),
         patch.object(pipeline, "check_links_parallel", return_value=link_results),

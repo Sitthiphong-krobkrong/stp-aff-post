@@ -14,13 +14,17 @@ import json
 import re
 from pathlib import Path
 
-from scripts.caption import BANNED_PHRASES
-
 CTA_PREFIX = "พิกัดสินค้า: "
 HASHTAG_MIN = 3
 HASHTAG_MAX = 6
 REQUIRED_HASHTAGS = ("#STPPicks", "#ShopeeAffiliate")
 EMOJI_MAX = 2
+# สำนวนต้องห้าม (claim เกินจริง)
+BANNED_PHRASES = (
+    "ห้ามพลาด", "ดีที่สุด", "อันดับ 1", "อันดับหนึ่ง",
+    "ขายดีที่สุด", "ถูกที่สุด", "คุ้มที่สุด", "ดีกว่าทุกตัว",
+    "เบอร์หนึ่ง", "ที่สุดในตลาด", "การันตี",
+)
 
 HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 STYLE_LABEL_RE = re.compile(r"\[Style\s+[^\]]+\]", re.IGNORECASE)

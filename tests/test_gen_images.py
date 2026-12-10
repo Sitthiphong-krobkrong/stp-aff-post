@@ -11,7 +11,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from unittest.mock import MagicMock
+
+from scripts import gen_images
 from scripts.gen_images import ALBUM_SIZE, CANONICAL_NAMES, build_all_prompts
+
+
+def _write_brief(output_dir: str) -> None:
+    """เขียน image-generation.md แบบ render แล้ว (prompt ละ 1 บรรทัด)"""
+    body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in CANONICAL_NAMES)
+    Path(output_dir, "image-generation.md").write_text("# Brief\n\n## Final prompts\n\n" + body, encoding="utf-8")
 
 _HANDOFF = {
     "products": [
@@ -31,6 +40,7 @@ _HANDOFF = {
 def _make_handoff(output_dir: str) -> dict:
     handoff = json.loads(json.dumps(_HANDOFF))
     handoff["products"][0]["output_dir"] = output_dir
+    _write_brief(output_dir)
     return handoff
 
 
@@ -157,6 +167,8 @@ class MultiProductTests(unittest.TestCase):
                     },
                 ]
             }
+            _write_brief(d1)
+            _write_brief(d2)
             # product1 ครบทั้ง 4
             gen1 = Path(d1) / "generated"
             gen1.mkdir()
@@ -172,3 +184,31 @@ class MultiProductTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BriefSourceTests(unittest.TestCase):
+    def test_prompt_comes_from_brief_and_ref_512(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))
+        self.assertEqual(prompts[1]["prompt"], "prompt for 02-close-up.png")
+        self.assertTrue(prompts[0]["reference_image"].endswith("original/ref-512.webp"))
+
+    def test_missing_brief_is_error_not_default_prompt(self):
+        with tempfile.TemporaryDirectory() as d:
+            handoff = json.loads(json.dumps(_HANDOFF))
+            handoff["products"][0]["output_dir"] = d
+            prompts = build_all_prompts(handoff)
+        self.assertEqual(prompts, [{"item_id": "111222333", "output_dir": d, "error": "brief_missing"}])
+
+    def test_codex_command_and_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))
+            argv = gen_images.codex_command(Path(d), prompts)
+            self.assertEqual(argv[:2], ["codex", "exec"])
+            self.assertIn(str(Path(d) / "original/ref-512.webp"), argv)
+            self.assertIn("prompt for 04-context.png", argv[-1])
+            runner = MagicMock(return_value=MagicMock(returncode=0))
+            results = gen_images.run_codex(prompts + [{"item_id": "x", "error": "brief_missing"}], runner=runner)
+        self.assertEqual(runner.call_count, 1)
+        self.assertEqual(len(results), ALBUM_SIZE)
+        self.assertFalse(any(r["exists"] for r in results))
