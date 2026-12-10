@@ -77,6 +77,7 @@ def _run_prepare(root: Path, pool: list, count: int, mode: str = "first_sale") -
         patch.object(pipeline, "SCRAPES_DIR", root / "scrapes"),
         patch.object(pipeline, "CANDIDATES_DIR", root / "candidates"),
         patch.object(pipeline, "PUBLISHED_INDEX", root / "published_index.json"),
+        patch.object(pipeline, "COOKIE_FILE", root / "no-cookie.json"),
         patch.object(pipeline, "_load_pool", return_value=pool),
         patch.object(pipeline, "_get_in_use_item_ids", return_value=set()),
         patch.object(pipeline, "_get_posted_item_ids", return_value=set()),

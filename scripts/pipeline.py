@@ -44,6 +44,9 @@ from scripts.product_type import infer_type_family, type_key
 from scripts.product_select import commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
+from scripts.prepare_assets import (
+    REF_NAME, generate_sub_id_link, make_ref_512, queue_state, shop_id_from_url, write_skeleton,
+)
 
 HANDOFF_DIR = Path("output/.handoff")
 CANDIDATES_DIR = Path("output/research/02-candidates")
@@ -55,6 +58,7 @@ PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
 PUBLISHED_INDEX = Path("output/published_index.json")
 POST_TIMES = ["12:00", "21:00"]
+COOKIE_FILE = Path(".shopee_session.json")  # gitignored; export จาก Affiliate Portal
 ALBUM_SIZE = 4
 
 
@@ -456,6 +460,28 @@ def shortlist(
     )
 
 
+def _attach_sub_id_link(pd: dict, verify_result) -> None:
+    """สร้าง link พร้อม Sub ID → verify → อัปเดต pd; ทำไม่ได้ให้เก็บ link เดิมพร้อมเหตุผล (ไม่ block prepare)"""
+    iid = pd["item_id"]
+    shop_id = shop_id_from_url(getattr(verify_result, "final_url", ""), iid)
+    if shop_id:
+        pd["shop_id"] = shop_id
+    fields = (pd["sub_id_1"], pd["sub_id_2"], pd["sub_id_3"], pd["sub_id_4"])
+    link, reason = generate_sub_id_link(iid, shop_id, fields, COOKIE_FILE)
+    if not link:
+        pd["affiliate_link_status"] = f"pending_sub_id_link: {reason}"
+        return
+    new_check = check_links_parallel([(link, iid)])
+    result = new_check[0] if new_check else None
+    if result is None or not result.matched:
+        pd["affiliate_link_status"] = "sub_id_link_verify_failed"
+        pd["sub_id_link_candidate"] = link
+        return
+    pd["affiliate_link"] = link
+    pd["affiliate_link_destination_check"] = result.to_dict()
+    pd["affiliate_link_status"] = "sub_id_link_ok"
+
+
 def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
     mode: 'normal' (default, commission >= ฿10) หรือ 'first_sale' (hard filters: price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)
@@ -636,11 +662,23 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
         pd["reference_images"] = [str(p) for p in saved]
         pd["output_dir"] = str(candidate_dir)
         pd["affiliate_link_destination_check"] = verify_result.to_dict()
-        (candidate_dir / "product.json").write_text(
-            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+
+        # ref-512.webp — input ของ image_gen (ลด token ~73%)
+        if saved:
+            try:
+                make_ref_512(saved[0], candidate_dir / "original" / REF_NAME)
+            except Exception as e:  # noqa: BLE001 — รูปเสีย: queue จะแสดง ref_512 pending
+                print(f"  [WARN] ref-512 failed for {product.item_id}: {e}")
+
+        # affiliate link + Sub ID 4 field แล้ว verify link ใหม่ (link เดิมใน DB ไม่มี Sub ID)
+        _attach_sub_id_link(pd, verify_result)
+
+        write_skeleton(candidate_dir, pd)
         status_label = "PASS" if verify_result.matched else "FAIL"
-        print(f"  Downloaded {len(saved)} reference images for {product.item_id} [link={status_label}]")
+        print(
+            f"  Downloaded {len(saved)} reference images for {product.item_id} "
+            f"[link={status_label}] [sub_id_link={pd['affiliate_link_status']}]"
+        )
     timing["download_ms"] = (_time.monotonic() - t0) * 1000
     timing["total_ms"] = (_time.monotonic() - t_total) * 1000
 
@@ -658,7 +696,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     handoff_path = HANDOFF_DIR / f"handoff-{target_date}.json"
     handoff_path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nHandoff saved: {handoff_path}")
-    print("Next: verify exact listing image, offer, social commission, Sub ID and link in the browser before creating candidates or images")
+    print(f"Next: python3 scripts/pipeline.py queue --date {target_date}  (AI เริ่มที่ caption/brief ที่ pending; เปิด ref-512 ยืนยันว่าตรง listing)")
     return handoff_path
 
 
@@ -931,6 +969,39 @@ def run_lifecycle(args) -> int:
     raise ValueError(f"unknown lifecycle command: {args.command}")
 
 
+# ---------------------------------------------------------------------------
+# AI work queue + caption/brief helpers (0 AI tokens)
+# ---------------------------------------------------------------------------
+
+def _queue_packages(target_date: str | None) -> list[Path]:
+    """package ที่อยู่ใน handoff (output_dir) — แหล่งเดียวกับที่ gen_images / assemble ใช้"""
+    pattern = f"handoff-{target_date}.json" if target_date else "handoff-*.json"
+    dirs: list[Path] = []
+    for f in sorted(HANDOFF_DIR.glob(pattern)) if HANDOFF_DIR.exists() else []:
+        for pd in json.loads(f.read_text(encoding="utf-8")).get("products", []):
+            if pd.get("output_dir") and Path(pd["output_dir"]).is_dir():
+                dirs.append(Path(pd["output_dir"]))
+    return dirs
+
+
+def run_ai_helpers(args) -> int:
+    from scripts.brief import render_package
+    from scripts.caption_lint import lint_package
+
+    if args.command == "queue":
+        states = [queue_state(p) for p in _queue_packages(args.date)]
+        print(json.dumps(states, ensure_ascii=False, indent=2))
+        return 0
+    results: dict[str, dict] = {}
+    for pkg in args.package:
+        if args.command == "lint-caption":
+            results[pkg] = lint_package(Path(pkg), sync=args.sync)
+        else:
+            results[pkg] = render_package(Path(pkg))
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0 if all(r["ok"] for r in results.values()) else 1
+
+
 def main():
     import argparse
 
@@ -1017,8 +1088,21 @@ def main():
     ir.add_argument("--dir", default="click-reports", help="โฟลเดอร์ report (default: click-reports)")
     ir.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อ import")
 
+    # AI work queue + deterministic helpers ของ caption/brief
+    q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
+    q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
+
+    lc = sub.add_parser("lint-caption", help="ตรวจ format caption.txt (CTA, hashtag, banned, emoji)")
+    lc.add_argument("--package", required=True, nargs="+", help="package dir(s)")
+    lc.add_argument("--sync", action="store_true", help="แก้บรรทัดพิกัดให้ตรง link ล่าสุด + เขียน caption เข้า post.json เมื่อผ่าน")
+
+    rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
+    rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
+
     args = parser.parse_args()
 
+    if args.command in ("queue", "lint-caption", "render-brief"):
+        raise SystemExit(run_ai_helpers(args))
     if args.command in LIFECYCLE_COMMANDS:
         raise SystemExit(run_lifecycle(args))
     if args.command == "check-candidate":
