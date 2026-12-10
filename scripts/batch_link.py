@@ -60,7 +60,10 @@ def find_product_info(item_id: str, candidates_root: Path) -> tuple[str | None, 
             data = json.loads(product_json.read_text())
             if str(data.get("item_id")) == item_id:
                 sid = data.get("shop_id")
-                ptype = data.get("product_type", "")
+                name = data.get("name") or data.get("product_name") or ""
+                # ไม่มี product_type → infer family จากชื่อ เพื่อให้ Sub_id2 เป็นชื่อประเภท ไม่ใช่ item_id ซ้ำ
+                from scripts.product_type import type_key
+                ptype = type_key(str(data.get("product_type") or ""), str(name))
                 return (str(sid) if sid else None), (ptype or None)
         except Exception:
             continue

@@ -128,6 +128,17 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 ---
 
+## Performance tracking
+
+- Export จาก Affiliate Portal ทั้ง **Click report** และ **Conversion report** (click report ไม่มี order)
+  วางใน `click-reports/` แล้วรัน
+  `python3 scripts/import_performance.py --rebuild --csv click-reports/<click>.csv click-reports/<conversion>.csv`
+- import ซ้ำได้ (จำ click id / order id); แยก `clicks_facebook` กับ `clicks_other` (Others มักเป็น self-click)
+- Sub ID ใหม่ต้องเป็น 4 field เสมอ (`scripts/batch_link.py`); ห้ามพิมพ์ Sub ID เองแบบติดกัน
+- ถ้าคอลัมน์ Conversion report ไม่ตรง ให้รัน `--show-columns` แล้วเพิ่มชื่อ column ในสคริปต์
+
+---
+
 ## Package schema (ต้องมีตั้งแต่สร้าง post.json)
 
 | Field | ค่า | หมายเหตุ |
