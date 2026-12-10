@@ -22,12 +22,13 @@ NORMAL_FILTERS = {
     "min_sales": 1000,
 }
 
+# Dec 10 (docs/analysis/2026-12-posts.md): โพสต์ราคา <= ฿150 ได้ 0 คลิก → ขยับเป็น ฿100-400, social proof เข้มขึ้น
 FIRST_SALE_FILTERS = {
-    "min_price": 49.0,
-    "max_price": 299.0,  # ขยายจาก 199 (Dec 10) — pool 49-199 แคบเกิน
+    "min_price": 100.0,
+    "max_price": 400.0,
     "min_commission_thb": MIN_COMMISSION_THB_FIRST_SALE,
-    "min_rating": 4.7,
-    "min_sales": 1000,  # เข้มขึ้นจาก 100 (Dec 10) — ต้องมี social proof ชัด
+    "min_rating": 4.8,
+    "min_sales": 5000,
 }
 
 WEIGHTS_FIRST_SALE = {

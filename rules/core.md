@@ -47,6 +47,8 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 
 - ตั้งเวลาโพสต์ล่วงหน้าหลัง package ผ่าน QA เท่านั้น (fb_post.py --live ต้องได้ OK จาก STP); ห้ามเผยแพร่ทันที
 - caption ต้องมี affiliate link เสมอ (fb_post.py ไม่ยิงถ้าไม่มี)
+- image post สูงสุด 2/วัน (12:00, 21:00 เท่านั้น; Reels 22:00 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
+  — fb_post.py บังคับทั้งจาก package ในเครื่องและคิว scheduled บน Page; check-ready แสดง over_limit
 - ลำดับต่อโพสต์: API ตั้งเวลา + ป้าย AI → STP กด "ปรับแต่ง" ปักตะกร้าเป็นขั้นสุดท้าย → **ห้ามแก้โพสต์นั้นผ่าน API อีก**
   (แก้หลังปักตะกร้าแล้วตะกร้าหาย — ทดสอบ 10 ธ.ค. 2026); check-ready เตือนจนกว่าจะรัน manual-done
 - ตะกร้าอาจไม่แสดงใน Business Suite บน desktop — เช็คในแอป Facebook บนมือถือก่อนสรุปว่าตะกร้าหาย

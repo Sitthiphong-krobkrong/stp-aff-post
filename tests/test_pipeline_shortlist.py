@@ -279,8 +279,8 @@ class TestFirstSaleCommissionGate(unittest.TestCase):
             name="Budget Gadget",
             price_range="129",
             commission_rate=5.0,   # 5% → est = 129 × 0.05 = 6.45 THB
-            sales_count=1200,
-            rating=4.8,
+            sales_count=6000,
+            rating=4.9,
         )
 
     def test_first_sale_accepts_6_45_thb_commission(self):

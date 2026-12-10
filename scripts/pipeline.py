@@ -982,6 +982,12 @@ def run_lifecycle(args) -> int:
         # โพสต์ที่ตั้งผ่าน API แต่ STP ยังไม่ปักตะกร้า / ใส่ป้าย AI — เตือนอย่างเดียว
         from scripts.fb_post import manual_pending
         rep["fb_manual_pending"] = manual_pending([READY_DIR, SCHEDULED_DIR])
+        # เกิน 2 image posts/วัน (นับ package ใน ready + scheduled)
+        rep["over_limit"] = {}
+        for d in rep["slots"]:
+            n = len([1 for x in (READY_DIR, SCHEDULED_DIR) if x.exists() for _ in x.glob(f"{d}_*")])
+            if n > len(POST_TIMES):
+                rep["over_limit"][d] = n
         if args.check_cookie:
             from scripts.prepare_assets import check_cookie, find_probe_item
             ok, reason = check_cookie(COOKIE_FILE, find_probe_item([SCHEDULED_DIR, PUBLISHED_DIR]))

@@ -109,3 +109,37 @@ class FbPostTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostingRulesTest(unittest.TestCase):
+    def _mk(self, root, name, item="1", cap="hello\n\nพิกัดสินค้า: x"):
+        p = root / name
+        p.mkdir(parents=True)
+        (p / "post.json").write_text(json.dumps({"item_id": item, "caption": cap}), encoding="utf-8")
+        return p
+
+    def test_rules(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            dirs = (root / "a",)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            me = self._mk(root / "a", "2026-12-15_1200-x", item="9", cap="new\n\nพิกัดสินค้า: y")
+            self.assertEqual(fb_post.check_posting_rules(me, dirs, idx), [])
+            self._mk(root / "a", "2026-12-15_2100-y", item="8", cap="other")
+            self._mk(root / "a", "2026-12-15_0700-z", item="7", cap="other2")
+            errs = fb_post.check_posting_rules(me, dirs, idx)
+            self.assertTrue(any("ครบ 2" in e for e in errs))
+            bad_time = self._mk(root / "b", "2026-12-20_1800-q", item="5", cap="q")
+            self.assertTrue(any("12:00/21:00" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+
+    def test_repost_within_14_days(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text(json.dumps([{"item_id": "9", "posted_date": "2026-12-05"}]))
+            self._mk(root / "a", "2026-12-10_1200-old", item="3", cap="same text\n\nพิกัดสินค้า: old")
+            me = self._mk(root / "b", "2026-12-15_1200-x", item="9", cap="same text\n\nพิกัดสินค้า: new")
+            errs = fb_post.check_posting_rules(me, (root / "a", root / "b"), idx)
+            self.assertTrue(any("published_index" in e for e in errs))
+            self.assertTrue(any("caption ซ้ำ" in e for e in errs))

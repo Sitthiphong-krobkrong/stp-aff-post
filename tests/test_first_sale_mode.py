@@ -20,11 +20,11 @@ from scripts.product_select import (
 
 
 def _product(
-    price_range: str = "99",
+    price_range: str = "150",
     commission_rate: float | None = 8.0,
-    rating: float | None = 4.8,
+    rating: float | None = 4.9,
     review_count: int | None = 50,
-    sales_count: int | None = 1500,
+    sales_count: int | None = 6000,
 ) -> Product:
     return Product(
         name="Test Product",
@@ -48,86 +48,86 @@ class FirstSaleConstantsTests(unittest.TestCase):
         self.assertEqual(MIN_COMMISSION_THB_FIRST_SALE, 5.0)
 
     def test_first_sale_price_range(self):
-        self.assertEqual(FIRST_SALE_FILTERS["min_price"], 49.0)
-        self.assertEqual(FIRST_SALE_FILTERS["max_price"], 299.0)
+        self.assertEqual(FIRST_SALE_FILTERS["min_price"], 100.0)
+        self.assertEqual(FIRST_SALE_FILTERS["max_price"], 400.0)
 
     def test_first_sale_min_rating(self):
-        self.assertEqual(FIRST_SALE_FILTERS["min_rating"], 4.7)
+        self.assertEqual(FIRST_SALE_FILTERS["min_rating"], 4.8)
 
     def test_first_sale_min_sales(self):
-        self.assertEqual(FIRST_SALE_FILTERS["min_sales"], 1000)
+        self.assertEqual(FIRST_SALE_FILTERS["min_sales"], 5000)
 
 
 class FirstSaleGateTests(unittest.TestCase):
     def test_valid_product_passes(self):
-        p = _product("99", 8.0, 4.8, 50, 1500)
+        p = _product("150", 8.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
         self.assertEqual(reason, "")
 
     def test_price_below_min_fails(self):
-        p = _product("40", 15.0, 4.8, 50, 1500)
+        p = _product("99", 15.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("price_below_first_sale_min", reason)
 
     def test_price_above_max_fails(self):
-        p = _product("350", 8.0, 4.8, 50, 1500)
+        p = _product("450", 8.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("price_above_first_sale_max", reason)
 
     def test_commission_below_5_thb_fails(self):
-        # 99 × 4% = 3.96 THB < 5
-        p = _product("99", 4.0, 4.8, 50, 1500)
+        # 120 × 4% = 4.8 THB < 5
+        p = _product("120", 4.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("commission_below_first_sale_threshold", reason)
 
     def test_commission_exactly_5_thb_passes(self):
         # 100 × 5% = 5.0 THB >= 5
-        p = _product("100", 5.0, 4.8, 50, 1500)
+        p = _product("100", 5.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
 
     def test_missing_rating_fails(self):
-        p = _product("99", 8.0, None, 50, 1500)
+        p = _product("150", 8.0, None, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertEqual(reason, "rating_unknown")
 
     def test_rating_below_threshold_fails(self):
-        p = _product("99", 8.0, 4.5, 50, 1500)
+        p = _product("150", 8.0, 4.7, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("rating_below_threshold", reason)
 
-    def test_rating_exactly_47_passes(self):
-        p = _product("99", 8.0, 4.7, 50, 1500)
+    def test_rating_exactly_48_passes(self):
+        p = _product("150", 8.0, 4.8, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
 
     def test_missing_sales_count_fails(self):
-        p = _product("99", 8.0, 4.8, 50, None)
+        p = _product("150", 8.0, 4.9, 50, None)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertEqual(reason, "sales_count_unknown")
 
-    def test_sales_below_1000_fails(self):
-        p = _product("99", 8.0, 4.8, 50, 999)
+    def test_sales_below_5000_fails(self):
+        p = _product("150", 8.0, 4.9, 50, 4999)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("sales_below_threshold", reason)
 
-    def test_sales_exactly_1000_passes(self):
-        p = _product("99", 8.0, 4.8, 50, 1000)
-
-    def test_price_299_passes(self):
-        p = _product("299", 8.0, 4.8, 50, 1500)
-        passed, reason = first_sale_gate_pass(p)
-        self.assertTrue(passed, reason)
+    def test_sales_exactly_5000_passes(self):
+        p = _product("150", 8.0, 4.9, 50, 5000)
         passed, reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
+
+    def test_price_400_passes(self):
+        p = _product("400", 8.0, 4.9, 50, 6000)
+        passed, reason = first_sale_gate_pass(p)
+        self.assertTrue(passed, reason)
 
     def test_missing_price_fails(self):
         p = _product("", 8.0, 4.8, 50, 1500)
@@ -220,9 +220,9 @@ class BackwardCompatibilityTests(unittest.TestCase):
             name="Old Product",
             shop_name="shop",
             affiliate_link="",
-            price_range="99",
+            price_range="150",
             commission_rate=8.0,
-            sales_count=500,
+            sales_count=6000,
             rating=None,
         )
         passed, reason = first_sale_gate_pass(p)
@@ -268,7 +268,7 @@ class PipelineModeIntegrationTests(unittest.TestCase):
     """Gap 2: pipeline prepare() ต้องใช้ gate ที่ถูกต้องตาม mode"""
 
     def test_first_sale_gate_rejects_high_price(self):
-        """สินค้าราคา >299 ต้องตก first_sale gate"""
+        """สินค้าราคา >400 ต้องตก first_sale gate"""
         p = _product("500", 10.0, 4.8, 50, 1500)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
@@ -282,15 +282,15 @@ class PipelineModeIntegrationTests(unittest.TestCase):
         self.assertTrue(passed)
 
     def test_first_sale_gate_rejects_low_commission(self):
-        """comm 4% × ฿99 = ฿3.96 < ฿5 ต้องตก first_sale gate"""
-        p = _product("99", 4.0, 4.8, 50, 1500)
+        """comm 4% × ฿120 = ฿4.8 < ฿5 ต้องตก first_sale gate"""
+        p = _product("120", 4.0, 4.9, 50, 6000)
         passed, reason = first_sale_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("commission_below_first_sale_threshold", reason)
 
     def test_rank_products_first_sale_excludes_ineligible_via_gate(self):
-        """rank_products ใน first_sale mode ต้องไม่ return สินค้าราคา >299 ถ้าผ่าน gate ก่อน rank"""
-        eligible = _product("99", 8.0, 4.8, 50, 1500)
+        """rank_products ใน first_sale mode ต้องไม่ return สินค้าราคา >400 ถ้าผ่าน gate ก่อน rank"""
+        eligible = _product("150", 8.0, 4.9, 50, 6000)
         ineligible = _product("500", 10.0, 4.8, 50, 1500)
         # pre-filter ด้วย first_sale_gate_pass ก่อน rank_products (เหมือนที่ pipeline ทำ)
         candidates = [p for p in [eligible, ineligible] if first_sale_gate_pass(p)[0]]

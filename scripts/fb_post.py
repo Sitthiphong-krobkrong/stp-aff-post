@@ -127,6 +127,70 @@ def _require_link(pkg: Path) -> None:
         raise ValueError(f"caption ไม่มี affiliate link {link} — รัน pipeline.py lint-caption --sync ก่อน")
 
 
+POST_TIMES = ("12:00", "21:00")   # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
+REPOST_DAYS = 14                  # ห้ามโพสต์สินค้าเดิม / caption เดิมซ้ำภายใน 14 วัน
+_PKG_DIRS = (Path("output/ready-to-post"), Path("output/scheduled"), Path("output/published"))
+_PUBLISHED_INDEX = Path("output/published_index.json")
+
+
+def _norm_caption(text: str) -> str:
+    """เทียบ caption โดยตัดบรรทัดพิกัด/ช่องว่าง (link ต่างกันแต่เนื้อเดิม = ซ้ำ)"""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip() and not l.strip().startswith("พิกัด")]
+    return "\n".join(lines)
+
+
+def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
+                        published_index: Path = _PUBLISHED_INDEX) -> list[str]:
+    """คืนรายการ error: เวลาไม่ใช่ 12:00/21:00, วันนั้นมี image post ครบ 2 แล้ว, สินค้า/caption ซ้ำใน 14 วัน"""
+    errors: list[str] = []
+    m = _PKG_RE.match(pkg.name)
+    if not m:
+        return [f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}"]
+    day, hhmm = m.group(1), f"{m.group(2)}:{m.group(3)}"
+    if hhmm not in POST_TIMES:
+        errors.append(f"image post ต้องเป็น {'/'.join(POST_TIMES)} (ได้ {hhmm})")
+    me = json.loads((pkg / "post.json").read_text(encoding="utf-8")) if (pkg / "post.json").exists() else {}
+    my_item, my_cap = str(me.get("item_id") or ""), _norm_caption(_caption(pkg))
+    target = datetime.fromisoformat(day).date()
+    same_day = 0
+    for d in dirs:
+        for other in sorted(d.glob("*")) if d.exists() else []:
+            om = _PKG_RE.match(other.name)
+            if other.resolve() == pkg.resolve() or not om or not (other / "post.json").exists():
+                continue
+            od = datetime.fromisoformat(om.group(1)).date()
+            if od == target:
+                same_day += 1
+            if abs((od - target).days) < REPOST_DAYS:
+                o = json.loads((other / "post.json").read_text(encoding="utf-8"))
+                if my_item and str(o.get("item_id") or "") == my_item:
+                    errors.append(f"สินค้าเดียวกันโพสต์ไปแล้วใน {REPOST_DAYS} วัน: {other.name}")
+                if my_cap and _norm_caption(o.get("caption") or "") == my_cap:
+                    errors.append(f"caption ซ้ำกับ {other.name} ภายใน {REPOST_DAYS} วัน")
+    if same_day >= len(POST_TIMES):
+        errors.append(f"{day} มี image post ครบ {len(POST_TIMES)} แล้ว")
+    if published_index.exists() and my_item:
+        for e in json.loads(published_index.read_text(encoding="utf-8")):
+            pd = e.get("posted_date")
+            if str(e.get("item_id")) == my_item and pd and abs((datetime.fromisoformat(pd).date() - target).days) < REPOST_DAYS:
+                errors.append(f"สินค้าเดียวกันโพสต์ไปแล้ว {pd} (published_index)")
+    return sorted(set(errors))
+
+
+def page_day_count(session, token: str, page_id: str, version: str, when: datetime) -> int:
+    """นับโพสต์รูป (ไม่นับ video/Reels) ที่ตั้งเวลาไว้บน Page วันเดียวกัน — กันเกิน 2/วันจากที่ตั้งมือ"""
+    r = session.get(f"{GRAPH}/{version}/{page_id}/scheduled_posts",
+                    params={"fields": "scheduled_publish_time,attachments{type}", "limit": 100, "access_token": token},
+                    timeout=30).json()
+    n = 0
+    for p in r.get("data", []):
+        t = p.get("scheduled_publish_time")
+        types = [a.get("type") for a in (p.get("attachments") or {}).get("data", [])]
+        if t and datetime.fromtimestamp(int(t), TZ).date() == when.date() and "video_inline" not in types:
+            n += 1
+    return n
+
+
 def photo_plan(pkg: Path, page_id: str, version: str, now: datetime | None = None) -> dict:
     images = _image_order(pkg)
     if not images:
@@ -249,6 +313,10 @@ def main() -> int:
     try:
         plan = (photo_plan(pkg, page_id, version) if args.kind == "photos"
                 else reel_plan(pkg, Path(args.video), page_id, version, args.time))
+        if args.kind == "photos":
+            rule_errors = check_posting_rules(pkg)
+            if rule_errors:
+                raise ValueError("; ".join(rule_errors))
     except ValueError as e:
         print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         return 1
@@ -266,6 +334,11 @@ def main() -> int:
     with requests.Session() as s:
         try:
             token = resolve_page_token(s, token, page_id, version)
+            if args.kind == "photos":
+                when = datetime.fromtimestamp(plan["scheduled_publish_time"], TZ)
+                n = page_day_count(s, token, page_id, version, when)
+                if n >= len(POST_TIMES):
+                    raise RuntimeError(f"Page มีโพสต์รูปตั้งเวลาวันที่ {when.date()} แล้ว {n} โพสต์ (สูงสุด {len(POST_TIMES)})")
             res = run_photos(plan, token, s) if args.kind == "photos" else run_reel(plan, token, s)
         except RuntimeError as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
