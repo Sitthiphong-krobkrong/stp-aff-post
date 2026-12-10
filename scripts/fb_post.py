@@ -116,6 +116,23 @@ def already_scheduled(pkg: Path, kind: str) -> str | None:
     return (json.loads(post.read_text(encoding="utf-8")).get("fb_scheduled") or {}).get(kind)
 
 
+def mark_ai_label(pkg: Path, done: bool) -> None:
+    """ป้าย AI ค้าง = อยู่ใน fb_manual_pending + fb_ai_label_pending; ติดแล้วถอดออก"""
+    post = pkg / "post.json"
+    data = json.loads(post.read_text(encoding="utf-8"))
+    pending = [x for x in data.get("fb_manual_pending", []) if x != "ai_label"]
+    if done:
+        data.pop("fb_ai_label_pending", None)
+    else:
+        data["fb_ai_label_pending"] = True
+        pending.append("ai_label")
+    if pending:
+        data["fb_manual_pending"] = pending
+    else:
+        data.pop("fb_manual_pending", None)
+    post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def manual_pending(dirs: list[Path]) -> list[str]:
     out = []
     for d in dirs:
@@ -266,7 +283,20 @@ def resolve_page_token(session, token: str, page_id: str, version: str) -> str:
     return body.get("access_token") or token
 
 
-def run_photos(plan: dict, token: str, session) -> dict:
+def _ai_label_url(plan: dict, post_id: str) -> str:
+    return plan["feed"]["url"].rsplit("/", 2)[0] + "/" + post_id
+
+
+def set_ai_label(session, url: str, token: str) -> dict:
+    """ใส่ป้าย AI ให้โพสต์ที่มี id แล้ว; error/timeout คืน {"ai_label": False, "ai_label_error": ...} ไม่ raise"""
+    try:
+        ai = _post(session, url, token, data={"is_ai_generated": "true"})
+        return {"ai_label": bool(ai.get("success", False))}
+    except (RuntimeError, OSError) as e:  # OSError = requests timeout/connection
+        return {"ai_label": False, "ai_label_error": str(e).replace(token, "***")}
+
+
+def run_photos(plan: dict, token: str, session, on_created=None) -> dict:
     ids = []
     for up in plan["uploads"]:
         with open(up["file"], "rb") as f:
@@ -274,14 +304,10 @@ def run_photos(plan: dict, token: str, session) -> dict:
     data = dict(plan["feed"]["data"])
     data["attached_media"] = json.dumps([{"media_fbid": i} for i in ids])
     post = _post(session, plan["feed"]["url"], token, data=data)
-    # ใส่ป้าย AI ทันที ก่อน STP ปักตะกร้า (ยืนยันจาก Business Suite 10 ธ.ค. ว่าป้ายขึ้น; API อ่านค่ากลับไม่ได้)
-    url = plan["feed"]["url"].rsplit("/", 2)[0] + "/" + post["id"]
-    try:
-        ai = _post(session, url, token, data={"is_ai_generated": "true"})
-        return {"photo_ids": ids, "post": post, "ai_label": ai.get("success", False)}
-    except RuntimeError as e:
-        # โพสต์สร้างแล้ว — ห้ามทำ id หาย (retry จะโพสต์ซ้ำ); ให้ caller บันทึก id แล้วให้ STP ใส่ป้ายเอง
-        return {"photo_ids": ids, "post": post, "ai_label": False, "ai_label_error": str(e)}
+    if on_created:  # บันทึก post id ทันที ก่อนติดป้าย AI (retry ต้องไม่สร้างโพสต์ซ้ำ)
+        on_created(post["id"])
+    # ป้าย AI: ยืนยันจาก Business Suite 10 ธ.ค. ว่าป้ายขึ้น; API อ่านค่ากลับไม่ได้
+    return {"photo_ids": ids, "post": post, **set_ai_label(session, _ai_label_url(plan, post["id"]), token)}
 
 
 def run_reel(plan: dict, token: str, session) -> dict:
@@ -307,6 +333,9 @@ def main() -> int:
     rl.add_argument("--time", default="22:00")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
+    al = sub.add_parser("ai-label", help="ติดป้าย AI ซ้ำเฉพาะโพสต์ที่สร้างแล้ว (ใช้ id เดิมใน post.json ไม่สร้างโพสต์ใหม่)")
+    al.add_argument("--package", required=True)
+    al.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
     md = sub.add_parser("manual-done", help="STP ปักตะกร้าแล้ว → ล้าง fb_manual_pending")
     md.add_argument("--package", required=True)
     args = ap.parse_args()
@@ -322,12 +351,15 @@ def main() -> int:
     page_id = env.get("FB_PAGE_ID", "<FB_PAGE_ID>")
     version = env.get("FB_GRAPH_VERSION", "v27.0")
     pkg = Path(args.package)
+    if args.kind == "ai-label":
+        return _retry_ai_label(pkg, env, page_id, version, args.live)
     try:
         plan = (photo_plan(pkg, page_id, version) if args.kind == "photos"
                 else reel_plan(pkg, Path(args.video), page_id, version, args.time))
         prev = already_scheduled(pkg, args.kind)
         if prev:
-            raise ValueError(f"pack นี้ตั้งเวลา {args.kind} แล้ว (fb id {prev}) ห้ามโพสต์ซ้ำ")
+            hint = f" — ป้าย AI ค้าง ใช้ ai-label --package {pkg} --live" if _label_pending(pkg) else ""
+            raise ValueError(f"pack นี้ตั้งเวลา {args.kind} แล้ว (fb id {prev}) ห้ามโพสต์ซ้ำ{hint}")
         if args.kind == "photos":
             rule_errors = check_posting_rules(pkg)
             if rule_errors:
@@ -354,21 +386,50 @@ def main() -> int:
                 n = page_day_count(s, token, page_id, version, when)
                 if n >= len(POST_TIMES):
                     raise RuntimeError(f"Page มีโพสต์รูปตั้งเวลาวันที่ {when.date()} แล้ว {n} โพสต์ (สูงสุด {len(POST_TIMES)})")
-            res = run_photos(plan, token, s) if args.kind == "photos" else run_reel(plan, token, s)
+            res = (run_photos(plan, token, s, on_created=lambda i: record_scheduled(pkg, "photos", i))
+                   if args.kind == "photos" else run_reel(plan, token, s))
         except RuntimeError as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
             return 1
     fb_id = res["post"]["id"] if args.kind == "photos" else res["video_id"]
-    record_scheduled(pkg, args.kind, fb_id)
-    if args.kind == "photos" and not res.get("ai_label"):
-        post = pkg / "post.json"
-        data = json.loads(post.read_text(encoding="utf-8"))
-        data["fb_manual_pending"] = list(dict.fromkeys(data.get("fb_manual_pending", []) + ["ai_label"]))
-        post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.kind != "photos":
+        record_scheduled(pkg, args.kind, fb_id)  # photos บันทึกไปแล้วใน on_created
+    elif not res.get("ai_label"):
+        mark_ai_label(pkg, done=False)
+        print(json.dumps({"ok": True, "post_id": fb_id, "ai_label": False, "error": res.get("ai_label_error"),
+                          "todo": f"โพสต์สร้างแล้ว ห้ามสร้างซ้ำ; ติดป้าย AI ใหม่: fb_post.py ai-label --package {pkg} --live"},
+                         ensure_ascii=False, indent=2))
+        return 2
     print(json.dumps({"ok": True, "result": res,
                       "todo_stp": "เปิดโพสต์ใน Business Suite แล้วกด ปรับแต่ง (ปักตะกร้า) — ทำรวดเดียวทุกโพสต์ที่ค้าง แล้วรัน "
                                   f"fb_post.py manual-done --package {pkg}"}, ensure_ascii=False, indent=2))
     return 0
+
+
+def _label_pending(pkg: Path) -> bool:
+    post = pkg / "post.json"
+    return bool(post.exists() and json.loads(post.read_text(encoding="utf-8")).get("fb_ai_label_pending"))
+
+
+def _retry_ai_label(pkg: Path, env: dict, page_id: str, version: str, live: bool) -> int:
+    post_id = already_scheduled(pkg, "photos")
+    if not post_id:
+        print(json.dumps({"ok": False, "error": "ไม่มี fb_scheduled.photos ใน post.json — ไม่มีโพสต์ให้ติดป้าย"}, ensure_ascii=False))
+        return 1
+    url = f"{GRAPH}/{version}/{post_id}"
+    if not live:
+        print(json.dumps({"ok": True, "dry_run": True, "post_id": post_id, "url": url}, ensure_ascii=False))
+        return 0
+    token = env.get("FB_PAGE_TOKEN")
+    if not token or "FB_PAGE_ID" not in env:
+        print(json.dumps({"ok": False, "error": "ต้องมี FB_PAGE_ID และ FB_PAGE_TOKEN ใน .env"}, ensure_ascii=False))
+        return 1
+    import requests
+    with requests.Session() as s:
+        res = set_ai_label(s, url, resolve_page_token(s, token, page_id, version))
+    mark_ai_label(pkg, done=res["ai_label"])
+    print(json.dumps({"ok": res["ai_label"], "post_id": post_id, **res}, ensure_ascii=False))
+    return 0 if res["ai_label"] else 2
 
 
 def _entry() -> None:
