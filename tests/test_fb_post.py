@@ -1,0 +1,69 @@
+import json
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+from scripts import fb_post
+
+NOW = datetime(2026, 12, 10, 20, 0, tzinfo=fb_post.TZ)
+
+
+def _pkg(root: Path, name="2026-12-14_1200-x") -> Path:
+    p = root / name
+    (p / "annotated").mkdir(parents=True)
+    for n in ("02-b.png", "01-a.png"):
+        (p / "annotated" / n).write_bytes(b"x")
+    (p / "post.json").write_text(json.dumps({"caption": "hi"}), encoding="utf-8")
+    return p
+
+
+class FakeResp:
+    def __init__(self, body, status=200):
+        self._b, self.status_code, self.content = body, status, b"1"
+
+    def json(self):
+        return self._b
+
+
+class FbPostTest(unittest.TestCase):
+    def test_photo_plan(self):
+        with tempfile.TemporaryDirectory() as d:
+            plan = fb_post.photo_plan(_pkg(Path(d)), "111", "v27.0", now=NOW)
+            self.assertEqual([Path(u["file"]).name for u in plan["uploads"]], ["01-a.png", "02-b.png"])
+            self.assertEqual(plan["feed"]["data"]["unpublished_content_type"], "SCHEDULED")
+            self.assertEqual(plan["scheduled_local"], "2026-12-14T12:00:00+07:00")
+            self.assertIn("/v27.0/111/feed", plan["feed"]["url"])
+
+    def test_window(self):
+        with self.assertRaises(ValueError):
+            fb_post.check_window(NOW, now=NOW)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):
+                fb_post.photo_plan(_pkg(Path(d), "2027-02-14_1200-x"), "1", "v27.0", now=NOW)
+
+    def test_reel_plan_time_override(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = _pkg(Path(d))
+            v = pkg / "v.mp4"
+            v.write_bytes(b"abc")
+            plan = fb_post.reel_plan(pkg, v, "1", "v27.0", "22:00", now=NOW)
+            self.assertEqual(plan["scheduled_local"], "2026-12-14T22:00:00+07:00")
+            self.assertEqual(plan["finish"]["data"]["video_state"], "SCHEDULED")
+
+    def test_run_photos_masks_token_in_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            plan = fb_post.photo_plan(_pkg(Path(d)), "1", "v27.0", now=NOW)
+            s = mock.Mock()
+            s.post.side_effect = [FakeResp({"id": "p1"}), FakeResp({"id": "p2"}),
+                                  FakeResp({"error": {"message": "bad SECRETTOKEN"}}, 400)]
+            with self.assertRaises(RuntimeError) as cm:
+                fb_post.run_photos(plan, "SECRETTOKEN", s)
+            self.assertNotIn("SECRETTOKEN", str(cm.exception))
+            feed_data = s.post.call_args_list[2].kwargs["data"]
+            self.assertEqual(json.loads(feed_data["attached_media"]), [{"media_fbid": "p1"}, {"media_fbid": "p2"}])
+
+
+if __name__ == "__main__":
+    unittest.main()
