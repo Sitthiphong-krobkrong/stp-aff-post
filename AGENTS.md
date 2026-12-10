@@ -25,6 +25,7 @@
   ส่ง prompt ตามตัวอักษร ห้ามแต่งเพิ่ม; ถ้าไม่มีไฟล์ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เองหรือใช้ default แทน
 - Caption: อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` โดยตรงด้วย Read tool
   (ไม่มี Skill system ใน Codex) แล้วรัน `pipeline.py lint-caption --package <dir> --sync`
+- เตรียม batch หลายวันรวด: อ่าน `.claude/skills/batch-prep/SKILL.md` (flow + guardrails)
 - รัน `python3 scripts/gen_images.py --handoff <file> --run` (headless) หรือส่ง prompt เอง พร้อมแนบ ref-512 → `generated/`
 
 ### QA

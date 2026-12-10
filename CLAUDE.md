@@ -17,6 +17,7 @@
 | เขียน caption | `.claude/skills/stp-affiliate-caption/SKILL.md` |
 | เขียน image brief | `.claude/skills/stp-image-brief/SKILL.md` |
 | Visual QA + callout | `.claude/skills/stp-qa-review/SKILL.md` |
+| เตรียม batch N วัน (scrape → pack → ตั้งเวลา) | `.claude/skills/batch-prep/SKILL.md` |
 
 ### Batch per stage (ลด handoff)
 เขียน caption **ทุก pack** (`lint-caption --sync`) → เติม brief.json **ทุก pack** (`render-brief`) → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**

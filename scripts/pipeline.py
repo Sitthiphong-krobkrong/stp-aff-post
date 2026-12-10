@@ -364,11 +364,15 @@ VETO_PATH = Path("config/veto.json")
 OVERRIDE_PATH = Path("config/gate_override.json")
 
 
-def _load_commission_override() -> set[str]:
-    """item_id ที่ STP สั่งให้ข้าม commission gate (ตัดสินใจเป็นรายตัว มีเหตุผลกำกับในไฟล์)"""
+def _load_override(section: str) -> set[str]:
+    """item_id ที่ STP สั่งให้ข้าม gate รายตัว (section: commission / name_similar) มีเหตุผลกำกับในไฟล์"""
     if not OVERRIDE_PATH.exists():
         return set()
-    return set(map(str, json.loads(OVERRIDE_PATH.read_text(encoding="utf-8")).get("commission", {})))
+    return set(map(str, json.loads(OVERRIDE_PATH.read_text(encoding="utf-8")).get(section, {})))
+
+
+def _load_commission_override() -> set[str]:
+    return _load_override("commission")
 
 
 def _load_veto() -> tuple[set[str], list[str]]:
@@ -385,6 +389,7 @@ def shortlist(
     target_date: str | None = None,
     exclude_ids: set[str] | None = None,
     exclude_types: set[str] | None = None,
+    only_ids: set[str] | None = None,
 ) -> ShortlistResult:
     """คัดสินค้าจาก SQLite pool offline — ไม่เปิด browser ไม่โหลดรูป ไม่สร้างลิงก์ ไม่เรียก AI
     exclude_ids / exclude_types: สินค้า/ประเภทที่ shortlist วันอื่นจองไว้แล้ว (กันซ้ำข้ามวัน)"""
@@ -399,6 +404,7 @@ def shortlist(
     exclude_types = exclude_types or set()
     veto_ids, veto_keywords = _load_veto()
     commission_override = _load_commission_override()
+    name_override = _load_override("name_similar")
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -408,6 +414,8 @@ def shortlist(
         skip_summary[reason] = skip_summary.get(reason, 0) + 1
 
     eligible: list[Product] = []
+    if only_ids:  # STP เลือกตัวเองแล้ว (prepare --items) — gate อื่นยังทำงานครบ
+        pool = [p for p in pool if str(p.item_id) in only_ids]
     for p in pool:
         if p.item_id in published_ids:
             _skip("already_published"); continue
@@ -456,7 +464,7 @@ def shortlist(
                 return False
             return _names_similar(p.name, pn)
 
-        if any(_similar(pn, fam) for pn, fam in posted_keys):
+        if str(p.item_id) not in name_override and any(_similar(pn, fam) for pn, fam in posted_keys):
             _skip("name_similar"); continue
         name_filtered.append(p)
 
@@ -527,7 +535,7 @@ def _attach_sub_id_link(pd: dict, verify_result) -> None:
     pd["affiliate_link_status"] = "sub_id_link_ok"
 
 
-def prepare(target_date: str, count: int = 2, mode: str = "normal"):
+def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[str] | None = None):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
     mode: 'normal' (default, commission >= ฿10) หรือ 'first_sale' (hard filters: price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)
     ค่า gate จริงอยู่ที่ scripts/product_select.py (FIRST_SALE_FILTERS, MIN_COMMISSION_THB)
@@ -558,7 +566,8 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
 
     # Phase 1 (offline): shortlist primaries + spares
     t0 = _time.monotonic()
-    sl = shortlist(count=count, spares=min(count, 2), mode=mode, target_date=target_date)
+    sl = shortlist(count=count, spares=0 if items else min(count, 2), mode=mode, target_date=target_date,
+                   only_ids=set(items) if items else None)
     timing["shortlist_ms"] = (_time.monotonic() - t0) * 1000
     print(f"Pool: {sl.total_pool} products (shortlist: {len(sl.primaries)} primary, {len(sl.spares)} spare)")
     if sl.skip_summary:
@@ -696,7 +705,8 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
             item_id=pd["item_id"],
             price_range=pd["price_range"],
         )
-        slug = product.name[:40].replace(" ", "-").lower()
+        # ตัด path separator ออก (ชื่อแบบ "1/2 นิ้ว" เคยสร้าง folder ซ้อน)
+        slug = re.sub(r"[/\\:]+", "-", product.name[:40]).replace(" ", "-").lower()
         # DB image URLs are leads, not proof of the current exact-item listing.
         # Keep automated downloads outside candidates until a person checks them.
         candidate_dir = SCRAPES_DIR / f"prepare-{target_date}" / f"{product.item_id}-{slug}"
@@ -1176,6 +1186,7 @@ def main():
     # prepare
     prep = sub.add_parser("prepare", help="Pick + caption + verify + handoff")
     prep.add_argument("--date", required=True, help="Target post date (YYYY-MM-DD)")
+    prep.add_argument("--items", nargs="+", help="item_id ที่ STP เลือกแล้ว (จำกัด pool เฉพาะตัวนี้ gate ยังทำงาน)")
     prep.add_argument("--count", type=int, default=2, help="Number of packages (default: 2, max: len(POST_TIMES))")
     prep.add_argument(
         "--mode", choices=["normal", "first_sale"], default="normal",
@@ -1306,7 +1317,7 @@ def main():
                 file=_sys.stderr,
             )
     elif args.command == "prepare":
-        prepare(args.date, args.count, mode=args.mode)
+        prepare(args.date, args.count, mode=args.mode, items=args.items)
     elif args.command == "assemble":
         assemble(args.handoff)
     elif args.command == "status":
