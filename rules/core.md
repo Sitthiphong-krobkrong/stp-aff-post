@@ -30,7 +30,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 ```
 
 เลือกสินค้าล่วงหน้า: `pipeline.py daily-shortlist --days-ahead 3 --notify` บันทึก `output/.handoff/shortlist-<date>.json`
-ให้ STP veto ก่อน prepare (plist อยู่ `ops/launchd/pending/` ยังไม่ติดตั้ง)
+ให้ STP veto ก่อน prepare (launchd 07:30 ทุกวัน)
 
 ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (caption ทุก pack → brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack)
 

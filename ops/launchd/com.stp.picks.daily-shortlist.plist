@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- ยังไม่ติดตั้ง (อยู่ใน pending/): ย้ายไป ops/launchd/ เมื่อ STP อนุมัติ; template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.stp.picks.daily-shortlist</string>
