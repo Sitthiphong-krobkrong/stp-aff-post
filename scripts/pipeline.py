@@ -948,6 +948,10 @@ def run_lifecycle(args) -> int:
 
     if args.command == "check-ready":
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
+        # video candidate (Reels 22:00) — เตือนอย่างเดียว ไม่ทำให้ ok=false
+        from scripts.vss import video_candidate_for
+        rep["video"] = {d: video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
+        rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
         if args.check_cookie:
             from scripts.prepare_assets import check_cookie, find_probe_item
             ok, reason = check_cookie(COOKIE_FILE, find_probe_item([SCHEDULED_DIR, PUBLISHED_DIR]))
@@ -961,6 +965,9 @@ def run_lifecycle(args) -> int:
             )
         if args.notify and not rep.get("cookie", {"ok": True})["ok"]:
             lifecycle.notify("STP Picks: cookie Shopee ใช้ไม่ได้", f"{rep['cookie']['reason']} — export .shopee_session.json ใหม่")
+        if args.notify and rep["video_missing"]:
+            lifecycle.notify("STP Picks: ยังไม่มี video candidate",
+                             "รัน pipeline.py video-pick --date " + ", ".join(rep["video_missing"]))
         return 0 if rep["ok"] else 1
 
     if args.command == "import-reports":
@@ -972,6 +979,39 @@ def run_lifecycle(args) -> int:
         return 1 if res.skipped else 0
 
     raise ValueError(f"unknown lifecycle command: {args.command}")
+
+
+def run_video_pick(args) -> int:
+    from scripts import lifecycle
+    from scripts.vss import pick_daily
+    rep = pick_daily(args.date, [READY_DIR, SCHEDULED_DIR], dry_run=args.dry_run)
+    print(json.dumps(rep, ensure_ascii=False, indent=2))
+    if args.notify and rep["all_below_b"]:
+        lifecycle.notify("STP Picks: video", f"{args.date} ทุกตัว VSS < 60 — เลือกเองหรือข้าม Reels")
+    return 1 if rep["all_below_b"] or not rep["ranking"] else 0
+
+
+def run_daily_shortlist(args) -> int:
+    """auto-pick top N ของวัน today+days_ahead → บันทึก JSON + notify ให้ STP veto (ไม่ prepare เอง)"""
+    from datetime import timedelta
+    from scripts import lifecycle
+    target = (datetime.now(ZoneInfo("Asia/Bangkok")).date() + timedelta(days=args.days_ahead)).isoformat()
+    filled = [x for x in (READY_DIR, SCHEDULED_DIR) if x.exists() for _ in x.glob(f"{target}_*")]
+    if len(filled) >= len(POST_TIMES):
+        print(json.dumps({"date": target, "skipped": "already_filled"}, ensure_ascii=False))
+        return 0
+    res = shortlist(count=args.count, spares=args.spares, mode=args.mode, target_date=target)
+    data = res.to_dict()
+    out = HANDOFF_DIR / f"shortlist-{target}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    names = [e.get("name") or e.get("product_name") or e.get("item_id") for e in data.get("primaries", [])]
+    print(json.dumps({"date": target, "file": str(out), "primaries": names, "insufficient": res.insufficient},
+                     ensure_ascii=False, indent=2))
+    if args.notify:
+        msg = f"{target}: " + " | ".join(str(n)[:40] for n in names) if names else f"{target}: ไม่มี candidate"
+        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ถ้าโอเครัน prepare")
+    return 1 if res.insufficient else 0
 
 
 # ---------------------------------------------------------------------------
@@ -1105,8 +1145,24 @@ def main():
     rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
     rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
+    vp = sub.add_parser("video-pick", help="เลือก video candidate 1 ตัว/วันด้วย VSS → video-candidate.md")
+    vp.add_argument("--date", required=True, help="วันโพสต์ YYYY-MM-DD")
+    vp.add_argument("--dry-run", action="store_true")
+    vp.add_argument("--notify", action="store_true", help="แจ้งถ้าทุกตัว VSS < 60")
+
+    ds = sub.add_parser("daily-shortlist", help="shortlist วันที่ today+N → output/.handoff/shortlist-<date>.json + notify")
+    ds.add_argument("--days-ahead", type=int, default=3)
+    ds.add_argument("--count", type=int, default=2)
+    ds.add_argument("--spares", type=int, default=2)
+    ds.add_argument("--mode", choices=["normal", "first_sale"], default="normal")
+    ds.add_argument("--notify", action="store_true")
+
     args = parser.parse_args()
 
+    if args.command == "video-pick":
+        raise SystemExit(run_video_pick(args))
+    if args.command == "daily-shortlist":
+        raise SystemExit(run_daily_shortlist(args))
     if args.command in ("queue", "lint-caption", "render-brief"):
         raise SystemExit(run_ai_helpers(args))
     if args.command in LIFECYCLE_COMMANDS:
