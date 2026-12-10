@@ -1,0 +1,29 @@
+# Schedule / Publish / Performance
+
+## Schedule + publish
+
+- STP ตั้งเวลาที่ 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent
+  → `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
+- STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
+  ถ้ายกเลิกโพสต์ ให้ย้าย package ออกจาก scheduled/ ก่อนถึงเวลานั้น
+- หลังเวลาโพสต์ launchd รัน `mark-published` ย้าย scheduled/ → published/ + อัปเดต `published_index.json` ให้เอง
+  Agent ไม่ต้องย้ายเองหรือถามสถานะความพร้อม
+
+## Lifecycle automation (launchd, 0 AI tokens)
+
+| Job | เวลา | คำสั่ง |
+|---|---|---|
+| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` แจ้งเตือนถ้ารอบไหนยังไม่มี package |
+| `com.stp.picks.mark-published` | 12:15, 21:15 | `pipeline.py mark-published --notify` |
+| `com.stp.picks.import-reports` | ไฟล์ใหม่ใน `click-reports/` | `pipeline.py import-reports --notify` |
+
+- plist ต้นฉบับอยู่ที่ `ops/launchd/`; ติดตั้ง `scripts/install_launchd.sh` / ถอน `scripts/uninstall_launchd.sh`
+- log: `output/logs/<label>.log`
+
+## Performance tracking
+
+- Export จาก Affiliate Portal ทั้ง **Click report** และ **Conversion report** (click report ไม่มี order)
+  วางใน `click-reports/` → launchd import ให้เอง (เฉพาะไฟล์ใหม่/เปลี่ยน)
+  manual: `python3 scripts/import_performance.py --rebuild --csv click-reports/<click>.csv click-reports/<conversion>.csv`
+- import ซ้ำได้ (จำ click id / order id); แยก `clicks_facebook` กับ `clicks_other` (Others มักเป็น self-click)
+- ถ้าคอลัมน์ Conversion report ไม่ตรง ให้รัน `--show-columns` แล้วเพิ่มชื่อ column ในสคริปต์

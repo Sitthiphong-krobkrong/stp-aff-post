@@ -2,7 +2,7 @@
 
 ระบบเตรียม Facebook post สำหรับ **STP Picks** affiliate — scrape Shopee → gen รูป UGC → เขียน caption → QA → ready-to-post
 
-> กฎการทำงานและ workflow รายละเอียดอยู่ใน `RULES.md` (shared), `CLAUDE.md` (Claude), `AGENTS.md` (Codex)
+> กฎการทำงานอยู่ใน `RULES.md` (index) → `rules/*.md` แยกตาม stage (shared), `CLAUDE.md` (Claude), `AGENTS.md` (Codex)
 
 ---
 
@@ -60,7 +60,10 @@
 
 | Script | ใช้ทำอะไร |
 |--------|-----------|
-| `pipeline.py prepare --date YYYY-MM-DD` | เลือกสินค้า + caption + download ref + verify link |
+| `pipeline.py prepare --date YYYY-MM-DD` | เลือกสินค้า + verify link + download ref + ref-512 + Sub ID link + skeleton JSON |
+| `pipeline.py queue [--date YYYY-MM-DD]` | บอกว่า package ไหนรออะไร (AI caption/brief, Codex, STP) |
+| `pipeline.py lint-caption --package <dir> --sync` | ตรวจ format caption + sync เข้า post.json |
+| `pipeline.py render-brief --package <dir>` | render image-generation.md จาก brief.json |
 | `pipeline.py assemble --handoff <file>` | สร้าง package หลัง Codex gen เสร็จ |
 | `pipeline.py qa --source <dir> --check-only` | Structural QA (0 AI token) |
 | `pipeline.py status` | ดูสถานะ queue ทั้งหมด |

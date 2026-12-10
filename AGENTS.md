@@ -1,13 +1,13 @@
 # Agent Instructions — STP Affiliate Post Generator
 
-> **อ่าน `RULES.md`** — shared rules ทั้งหมดอยู่ที่นั่น; ไฟล์นี้มีเฉพาะ Codex-specific
+> **อ่าน `RULES.md` (index) → `rules/core.md` + เฉพาะไฟล์ของ stage ที่ทำ** — ไม่ต้องอ่านทุกไฟล์; ไฟล์นี้มีเฉพาะ Codex-specific
 
 ---
 
 ## Codex-specific
 
 ### เริ่ม session
-รัน `python3 scripts/pipeline.py status` และดู `output/research/` ก่อนใช้ browser เสมอ
+รัน `python3 scripts/pipeline.py status` และ `python3 scripts/pipeline.py queue` ก่อนใช้ browser เสมอ
 
 ### Session management
 - ก่อนใช้ browser ที่อาศัย Chrome session ให้ตรวจชื่อ profile พร้อมแท็บ/URL ปัจจุบัน **โดยไม่เปลี่ยนหน้าต่าง/แท็บที่ STP กำลังใช้** เพื่อยืนยันว่าเป็นโปรไฟล์ Affiliate (`STP Picks`)
@@ -21,10 +21,10 @@
   ห้าม walk สูงกว่านั้น (จะได้รูปการ์ดอื่น); ตรวจรูปด้วย Read tool ก่อน save product.json
 
 ### Image gen
-- **อ่าน `image-generation.md` ก่อน gen ทุกครั้ง (บังคับ)** — Claude เขียน brief ไว้แล้ว
-  ถ้าไม่มี brief ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เองหรือใช้ default แทน
+- **อ่าน `image-generation.md` ก่อน gen ทุกครั้ง (บังคับ)** — render จาก brief.json แล้ว มี final prompt 4 shot
+  ส่ง prompt ตามตัวอักษร ห้ามแต่งเพิ่ม; ถ้าไม่มีไฟล์ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เองหรือใช้ default แทน
 - Caption: อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` โดยตรงด้วย Read tool
-  (ไม่มี Skill system ใน Codex)
+  (ไม่มี Skill system ใน Codex) แล้วรัน `pipeline.py lint-caption --package <dir> --sync`
 - รัน `image_gen` พร้อมแนบ ref-512 → copy ผลลัพธ์เข้า `generated/` ของ package
 
 ### QA

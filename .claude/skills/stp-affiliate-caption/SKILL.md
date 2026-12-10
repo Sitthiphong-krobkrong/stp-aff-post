@@ -30,7 +30,8 @@ description: Write, review, score, and revise natural Thai Facebook affiliate ca
 6. ปิดด้วยประโยคธรรมชาติหรือ CTA เบา ๆ ไม่กดดันให้ซื้อ และไม่ซ้ำ Hook หรือจุดขาย
 7. เพิ่ม hashtag ที่เกี่ยวข้อง 3–6 รายการ รวม #STPPicks และ #ShopeeAffiliate ตามความเหมาะสม
 8. วางลิงก์เป็นบรรทัดสุดท้ายเสมอ ใช้รูปแบบ `พิกัดสินค้า: <URL>` โดยไม่มี emoji หรือคำอื่นนำหน้า
-9. ตรวจคุณภาพ ให้คะแนนหลังปรับ และแก้ข้อบกพร่องก่อนส่งออก
+9. ตรวจคุณภาพ ให้คะแนนหลังปรับ และแก้ข้อบกพร่องก่อนส่งออก — **format (CTA, hashtag, banned, emoji, bullet) ไม่ต้องตรวจเอง**:
+   save `caption.txt` แล้วรัน `python3 scripts/pipeline.py lint-caption --package <dir> --sync` แก้เฉพาะ error ที่แจ้ง
 
 ## Style rules
 - ภาษาไทยธรรมชาติ กระชับ เหมาะกับการอ่านบนมือถือ ใช้ย่อหน้าสั้น

@@ -1,0 +1,78 @@
+# Core rules (อ่านทุก session)
+
+## Mission
+
+Agent ทำงานตั้งแต่เลือกสินค้า ตรวจข้อมูล สร้างรูป/caption จนส่ง package ที่ผ่าน QA; STP ทำทั้งการตั้งเวลาและตรวจ scheduled posts ใน Facebook ก่อนเผยแพร่
+
+## Flow — ใครทำ (script = 0 AI tokens)
+
+```
+1. SCRAPE    script/browser  ดึงสินค้า+รูป+link เข้า DB            → rules/select.md
+2. PREPARE   script          pipeline.py prepare --date D [--mode first_sale]
+                             shortlist → gates → dedup → verify link → download ref
+                             → ref-512.webp → Sub ID link + verify → skeleton product/post/brief.json
+3. QUEUE     script          pipeline.py queue --date D  (บอกว่า pack ไหนรอใคร)
+4. CAPTION   AI              เขียน caption.txt → pipeline.py lint-caption --package <dir> --sync
+                                                                     → rules/caption.md
+5. BRIEF     AI              เติม brief.json → pipeline.py render-brief --package <dir>
+                                                                     → rules/image.md
+6. IMAGE     Codex           image_gen ตาม prompt ใน image-generation.md
+7. QA        script + AI     pipeline.py qa --check-only → AI visual QA + callout → overlay.py
+                                                                     → rules/qa-package.md
+8. SCHEDULE  STP             ตั้งเวลา Facebook → pipeline.py mark-scheduled --date D
+9. PUBLISH   launchd         mark-published 12:15/21:15, import-reports, check-ready 08:00
+                                                                     → rules/lifecycle.md
+```
+
+ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (caption ทุก pack → brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack)
+
+## Daily posting cadence
+
+- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 21:00 (Asia/Bangkok) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`
+- กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package
+- ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก
+
+## Hard boundaries
+
+- STP ตั้งเวลาโพสต์ล่วงหน้าผ่าน Facebook หลัง package ผ่าน QA; ห้ามเผยแพร่ทันที
+- ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลา
+- ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
+- ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
+- ห้ามใส่ secret / password ในโค้ดหรือ commit
+- **ห้ามเปิดหน้าเว็บให้เห็นบนจอหรือสลับหน้าต่าง/แท็บ Chrome ของ STP**
+  ใช้ CLI, API หรือ browser headless/background เท่านั้น
+  ถ้า session Affiliate ทำเบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending
+- งานที่มีคำสั่ง script แล้ว ให้รันคำสั่งแล้วอ่านผล JSON — ห้ามทำซ้ำด้วยการคิดเอง
+
+## File structure
+
+```
+output/
+├── published_index.json          ← dedup index (lifecycle อัปเดตให้)
+├── .handoff/handoff-<date>.json  ← output ของ prepare; queue อ่านจากที่นี่
+├── research/
+│   ├── 00-archive/               ← candidate ซ้ำ/ใช้ไม่ได้/archive แล้ว
+│   ├── 01-scrapes/               ← raw scrape data + prepare-<date>/<item-id>-<slug>/ (package ที่ prepare สร้าง)
+│   ├── 02-candidates/
+│   │   └── YYYY-MM-dd/           ← วันโพสต์เป้าหมาย (Asia/Bangkok)
+│   │       └── <item-id>-<product>/
+│   ├── 03-qa-pending/            ← รอ QA ภาพ/variant; ยังไม่ส่ง STP
+│   ├── image-tests/              ← งานทดลองภาพ
+│   └── spare/                    ← niche/ราคาเกิน เก็บไว้ถ้ามีโอกาส
+├── ready-to-post/
+│   ├── pending-slot/<item-id>-<product>/  ← ผ่าน QA แต่รอรอบ
+│   └── YYYY-MM-dd_HHmm-<product>/        ← กำหนดรอบแล้ว รอ STP ตั้งเวลา
+├── scheduled/                    ← STP ตั้งเวลาแล้ว รอโพสต์จริง
+├── published/<date>-<product>/
+└── logs/                         ← log ของ launchd jobs
+
+<package>/
+├── product.json
+├── post.json
+├── brief.json                    ← AI เติม (creative เท่านั้น)
+├── image-generation.md           ← render จาก brief.json
+├── caption.txt
+├── original/                     ← ref images (ห้ามโพสต์) + ref-512.webp
+├── generated/                    ← clean images (ไม่มี text)
+└── annotated/                    ← images + callout (ใช้โพสต์ Facebook)
+```

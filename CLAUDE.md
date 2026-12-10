@@ -1,13 +1,14 @@
 # stp-aff-post — Claude Code Instructions
 
-> **อ่าน `RULES.md`** — shared rules ทั้งหมดอยู่ที่นั่น; ไฟล์นี้มีเฉพาะ Claude-specific
+> **อ่าน `RULES.md` (index) → `rules/core.md` + เฉพาะไฟล์ของ stage ที่ทำ** — ไม่ต้องอ่านทุกไฟล์; ไฟล์นี้มีเฉพาะ Claude-specific
 
 ---
 
 ## Claude-specific
 
 ### เริ่ม session
-รัน `python3 scripts/pipeline.py status` และดู `output/research/` ก่อนใช้ browser เสมอ
+รัน `python3 scripts/pipeline.py status` และ `python3 scripts/pipeline.py queue` ก่อนใช้ browser เสมอ
+งานที่ queue บอกว่าเป็น script ให้รันคำสั่ง ไม่ต้องทำเอง; AI เริ่มที่ caption / brief.json ที่ pending
 
 ### Skills (ใช้ Read tool อ่านไฟล์โดยตรง — Skill tool ไม่รองรับ custom project skills)
 
@@ -18,7 +19,7 @@
 | Visual QA + callout | `.claude/skills/stp-qa-review/SKILL.md` |
 
 ### Batch per stage (ลด handoff)
-เขียน caption **ทุก pack** ก่อน → เขียน brief **ทุก pack** → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**
+เขียน caption **ทุก pack** (`lint-caption --sync`) → เติม brief.json **ทุก pack** (`render-brief`) → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**
 อย่าทำ pack A จบแล้วค่อยทำ pack B — handoff เสียเวลา
 
 ### Browser / Chrome MCP
