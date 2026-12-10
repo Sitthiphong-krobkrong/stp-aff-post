@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ยังไม่ติดตั้ง (อยู่ใน pending/): ย้ายไป ops/launchd/ เมื่อ STP อนุมัติ; template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stp.picks.daily-shortlist</string>
+  <key>ProgramArguments</key><array>
+    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>daily-shortlist</string><string>--days-ahead</string><string>3</string><string>--notify</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONIOENCODING</key><string>utf-8</string>
+  </dict>
+  <!-- 07:30 ทุกวัน: shortlist วัน today+3 ให้ STP veto ก่อน prepare -->
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+  <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.daily-shortlist.log</string>
+  <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.daily-shortlist.log</string>
+</dict>
+</plist>
