@@ -67,6 +67,23 @@ def parse_force(spec: str) -> list[str]:
     return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}"]
 
 
+def force_from_pick(alias: str, root: Path = Path("output")) -> list[str]:
+    """--pick <product_type> → หา product.json ของ pack ที่ยังไม่ตั้งเวลา (ready-to-post / prepare-*) แล้วคืน force spec
+    ใช้แทน item_id ยาวๆ ในคำสั่ง (แชทบาง client ซ่อนตัวเลขยาวเพราะดูเหมือนเลขบัตร)"""
+    dirs = list((root / "ready-to-post").glob("*/product.json")) + \
+        list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))
+    hits = {}
+    for f in dirs:
+        j = json.loads(f.read_text(encoding="utf-8"))
+        if j.get("product_type") == alias:
+            hits[str(j["item_id"])] = j
+    if len(hits) != 1:
+        raise SystemExit(f"--pick {alias}: เจอ {len(hits)} pack (ต้องเจอ 1)")
+    j = next(iter(hits.values()))
+    shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
+    return parse_force(f"{j['item_id']}:{shop}:{alias}:{j['target_post_date']}")
+
+
 def build_config(link_date: date | None, force: list[list[str]], keywords: list[list[str]],
                  backfill: list[list[str]], exclude: set[str], top_n: int) -> dict:
     link = None
@@ -100,15 +117,17 @@ def main() -> int:
     ap.add_argument("--top-n", type=int, default=6, help="จำนวน candidate ที่สร้าง link ให้")
     ap.add_argument("--backfill-limit", type=int, default=40)
     ap.add_argument("--keywords", nargs="*", help="keyword:Slug (default = DEFAULT_KEYWORDS)")
+    ap.add_argument("--pick", nargs="*", default=[], help="product_type ของ pack ที่เลือกแล้ว (แทน --force)")
     ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
+    force = [parse_force(f) for f in args.force] + [force_from_pick(a) for a in args.pick]
     if args.links_only:
-        cfg = build_config(None, [parse_force(f) for f in args.force], [], [], exclude, 0)
+        cfg = build_config(None, force, [], [], exclude, 0)
     else:
         cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
-                           [parse_force(f) for f in args.force], keywords,
+                           force, keywords,
                            _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
     sys.stdout.write(build_snippet(cfg))
     print(f"keywords={len(keywords)} backfill={len(cfg['backfill'])} force={len(cfg['force'])} "

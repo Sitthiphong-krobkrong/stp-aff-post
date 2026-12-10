@@ -13,12 +13,12 @@ description: เตรียมโพสต์ FB ล่วงหน้า N ว
 | # | ทำอะไร | คำสั่ง / ผลลัพธ์ |
 |---|---|---|
 | 1 | หาช่องว่าง | `python3 scripts/pipeline.py check-ready --days N` → ช่องที่ยังไม่มี pack (12:00 / 21:00) |
-| 2 | snippet ตัวเดียวให้ STP | `python3 scripts/offer_snippet.py --link-date <วันว่างแรก> [--force item:shop:type:date ...] [--keywords "คำ:Slug" ...] \| pbcopy` → STP เปิด affiliate.shopee.co.th → Console → Cmd+V → Enter (~40 วิ) |
+| 2 | snippet ตัวเดียวให้ STP | `python3 scripts/offer_snippet.py --link-date <วันว่างแรก> [--pick <product_type> ...] [--keywords "คำ:Slug" ...] \| pbcopy` → STP เปิด affiliate.shopee.co.th → Console → Cmd+V → Enter (~40 วิ) |
 | 3 | import | `python3 scripts/run_scrape.py --import "<~/Downloads/offer-scrape-*.json ล่าสุด>"` ดู `debug.requests` ถ้า count=0 |
 | 4 | gate + dedup + veto | `pipeline.shortlist(count=..., spares=0)` (veto = `config/veto.json`, override รายตัว = `config/gate_override.json` เมื่อ STP สั่งเท่านั้น) |
 | 5 | ให้ STP veto | ตาราง: ช่อง / สินค้า / ราคา / ขาย / ค่าคอม (฿) / rating / มี link ไหม — ห้ามซ้ำประเภทในวันเดียวกันและข้ามวัน; ถ้าผ่านไม่พอ เปลี่ยนหมวดแล้ววนกลับข้อ 2 |
 | 6 | prepare | `pipeline.py prepare --date <D> --count <≤2> --items <ids>` แล้วตั้ง `product_type`, `target_post_date/slot`, `sub_id_*` ใน product.json + post.json |
-| 7 | link | `.venv/bin/python scripts/browser_link.py --apply <offer-scrape.json> --package <dirs>` (ไม่มี link → snippet รอบถัดไปใส่ `--force`) |
+| 7 | link | `.venv/bin/python scripts/browser_link.py --apply <offer-scrape.json> --package <dirs>` (ไม่มี link → `offer_snippet.py --links-only --pick <product_type> \| pbcopy` เอง แล้วบอก STP แค่ paste; ห้ามส่งคำสั่งที่มีเลข id ยาวในแชท — ถูกซ่อนเป็นเลขบัตร) |
 | 8 | caption | skill caption → `caption.txt` → `pipeline.py lint-caption --package <dir> --sync` |
 | 9 | brief + gen | เติม `brief.json` → `pipeline.py render-brief --package <dir>` → `python3 scripts/gen_images.py --handoff output/.handoff/handoff-<D>.json --run` (background) |
 | 10 | QA + overlay | `scripts/combined_preview.py --images <dir>/generated/0*.png --output-dir <scratch>` ดู 1 call → callouts ใน post.json → `.venv/bin/python scripts/overlay.py --package <dir>` → `pipeline.py qa --source <dir> --check-only` ต้อง ok |
