@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.caption import generate_caption
 from scripts.scrape import Product, download_images
+from scripts.product_type import infer_type_family, type_key
 from scripts.product_select import commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, rank_products
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
@@ -62,12 +63,23 @@ def _load_published_index() -> list[dict]:
 
 
 def _get_published_product_types() -> set[str]:
-    """ดึง product_type ทั้งหมดจาก published_index.json (lowercase)"""
-    return {
-        str(e.get("product_type", "")).lower().strip()
-        for e in _load_published_index()
-        if e.get("product_type")
-    }
+    """ดึง type key (family) ที่ห้ามซ้ำ: published_index.json + package ที่ยังอยู่ใน pipeline
+    (ready-to-post, scheduled, candidates, qa-pending) — normalize ผ่าน scripts.product_type
+    เพื่อให้ portable_fan / standing_fan / "พัดลมตั้งโต๊ะ" นับเป็น fan เดียวกัน
+    """
+    keys = {type_key(str(e.get("product_type", ""))) for e in _load_published_index()}
+    for base in (READY_DIR, SCHEDULED_DIR, CANDIDATES_DIR, QA_PENDING_DIR):
+        if not base.exists():
+            continue
+        for pj in base.rglob("product.json"):
+            try:
+                data = json.loads(pj.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            name = data.get("name") or data.get("product_name") or ""
+            keys.add(type_key(str(data.get("product_type") or ""), str(name)))
+    keys.discard("")
+    return keys
 
 
 def _scan_item_ids(dirs: tuple) -> set[str]:
@@ -226,10 +238,10 @@ def _folder_name_to_product_name(folder_name: str) -> str:
 
 
 def _get_posted_names() -> list[str]:
-    """รวมชื่อสินค้าจาก published, ready-to-post และ qa-pending เพื่อ dedup ตามประเภท
+    """รวมชื่อสินค้าจากทุก stage (published, ready, scheduled, candidates, qa-pending) เพื่อ dedup ตามประเภท
     ถ้า product.json ไม่มีชื่อ ใช้ folder name แทน"""
     names: list[str] = []
-    for base in (READY_DIR, PUBLISHED_DIR, QA_PENDING_DIR):
+    for base in (READY_DIR, PUBLISHED_DIR, SCHEDULED_DIR, CANDIDATES_DIR, QA_PENDING_DIR):
         if not base.exists():
             continue
         for pj in base.rglob("product.json"):
@@ -360,8 +372,8 @@ def shortlist(
             _skip("already_published"); continue
         if p.item_id in in_use_ids:
             _skip("in_use"); continue
-        # product_type dedup
-        ptype = str(getattr(p, "product_type", "") or "").lower().strip()
+        # product_type dedup (family) — ใช้ product_type จาก DB ถ้ามี ไม่งั้น infer จากชื่อ
+        ptype = type_key(str(getattr(p, "product_type", "") or ""), p.name)
         if ptype and ptype in published_types:
             _skip("product_type_dup"); continue
         # commission / mode gate
@@ -384,8 +396,17 @@ def shortlist(
     posted_names = _get_posted_names()
     posted_names += list(published_types)
     name_filtered: list[Product] = []
+    posted_keys = [(pn, infer_type_family(pn)) for pn in posted_names]
     for p in eligible:
-        if any(_names_similar(p.name, pn) for pn in posted_names):
+        p_family = infer_type_family(p.name)
+
+        def _similar(pn: str, pn_family: str) -> bool:
+            # ทั้งคู่รู้ family และต่างกัน → ไม่ซ้ำ (กัน false positive เช่น "รองหม้อทอด" vs "หม้อไฟฟ้า")
+            if p_family and pn_family and p_family != pn_family:
+                return False
+            return _names_similar(p.name, pn)
+
+        if any(_similar(pn, fam) for pn, fam in posted_keys):
             _skip("name_similar"); continue
         name_filtered.append(p)
 
@@ -567,6 +588,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
         products_data.append({
             "item_id": product.item_id,
             "name": product.name,
+            "product_type": type_key(product.product_type or "", product.name),
             "shop_name": product.shop_name,
             "affiliate_link": product.affiliate_link,
             "image_urls": product.image_urls,
@@ -834,11 +856,11 @@ def check_candidate(item_id: str, product_type: str) -> bool:
         print(f"CONFLICT item_id: {item_id} พบแล้วใน pipeline")
         ok = False
 
-    # 2. product_type exact match กับ published_index (product_type เป็น slug สั้น — exact match เพียงพอ)
+    # 2. product_type family ซ้ำกับ published หรือ package ที่อยู่ใน pipeline
     pub_types = _get_published_product_types()
-    ptype = product_type.lower().strip()
+    ptype = type_key(product_type)
     if ptype and ptype in pub_types:
-        print(f"CONFLICT product_type: '{product_type}' ซ้ำกับ published")
+        print(f"CONFLICT product_type: '{product_type}' (family={ptype}) ซ้ำกับ published/in-pipeline")
         ok = False
 
     if ok:

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS products (
     price_range     TEXT    NOT NULL DEFAULT '',
     rating          REAL,
     review_count    INTEGER,
+    product_type    TEXT    NOT NULL DEFAULT '',
     scraped_at      TEXT    NOT NULL,
 
     UNIQUE(batch_id, item_id)

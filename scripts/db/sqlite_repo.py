@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.db.models import SCHEMA_SQL
+from scripts.product_type import infer_type_family
 from scripts.scrape import Post, PostStats, Product
 
 DEFAULT_DB_PATH = Path("output/stp_aff.db")
@@ -54,6 +55,7 @@ class SQLiteProductRepository:
         product_migrations = {
             "rating": "REAL",
             "review_count": "INTEGER",
+            "product_type": "TEXT NOT NULL DEFAULT ''",
         }
         for column, definition in product_migrations.items():
             if column not in product_columns:
@@ -80,8 +82,8 @@ class SQLiteProductRepository:
                 """INSERT OR REPLACE INTO products
                    (batch_id, item_id, name, shop_name, affiliate_link,
                     image_urls, commission_rate, sales_count, category,
-                    price_range, rating, review_count, scraped_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    price_range, rating, review_count, product_type, scraped_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     batch_id,
                     p.item_id,
@@ -95,6 +97,8 @@ class SQLiteProductRepository:
                     p.price_range,
                     p.rating,
                     p.review_count,
+                    # ไม่มี product_type จาก scrape → infer family จากชื่อ เพื่อให้ dedup ตามประเภททำงาน
+                    p.product_type or infer_type_family(p.name),
                     p.scraped_at,
                 ),
             )
@@ -350,5 +354,6 @@ class SQLiteProductRepository:
             price_range=row["price_range"],
             rating=row["rating"] if "rating" in keys else None,
             review_count=row["review_count"] if "review_count" in keys else None,
+            product_type=(row["product_type"] or "") if "product_type" in keys else "",
             scraped_at=row["scraped_at"],
         )
