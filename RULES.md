@@ -40,7 +40,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 7. PACKAGE  — รวมรูปใหม่ + caption + affiliate link; ตรวจ item/sub ID ซ้ำ
 
-8. SCHEDULE — STP ตั้งเวลาที่ 07:00, 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent
+8. SCHEDULE — STP ตั้งเวลาที่ 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent
               Agent ย้าย package จาก ready-to-post/ → scheduled/ ทันที
 
 9. REVIEW   — STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
@@ -51,7 +51,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 ## Daily posting cadence
 
-- เตรียม 3 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 07:00, 12:00 และ 21:00 (Asia/Bangkok)
+- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 21:00 (Asia/Bangkok)
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก
 
