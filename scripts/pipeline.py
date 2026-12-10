@@ -358,8 +358,11 @@ def shortlist(
     spares: int = 2,
     mode: str = "normal",
     target_date: str | None = None,
+    exclude_ids: set[str] | None = None,
+    exclude_types: set[str] | None = None,
 ) -> ShortlistResult:
-    """คัดสินค้าจาก SQLite pool offline — ไม่เปิด browser ไม่โหลดรูป ไม่สร้างลิงก์ ไม่เรียก AI"""
+    """คัดสินค้าจาก SQLite pool offline — ไม่เปิด browser ไม่โหลดรูป ไม่สร้างลิงก์ ไม่เรียก AI
+    exclude_ids / exclude_types: สินค้า/ประเภทที่ shortlist วันอื่นจองไว้แล้ว (กันซ้ำข้ามวัน)"""
     import time as _time
     t0 = _time.monotonic()
 
@@ -367,6 +370,8 @@ def shortlist(
     published_ids = _get_posted_item_ids()
     in_use_ids = _get_in_use_item_ids()
     published_types = _get_published_product_types()
+    exclude_ids = exclude_ids or set()
+    exclude_types = exclude_types or set()
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -381,10 +386,14 @@ def shortlist(
             _skip("already_published"); continue
         if p.item_id in in_use_ids:
             _skip("in_use"); continue
+        if p.item_id in exclude_ids:
+            _skip("picked_other_day"); continue
         # product_type dedup (family) — ใช้ product_type จาก DB ถ้ามี ไม่งั้น infer จากชื่อ
         ptype = type_key(str(getattr(p, "product_type", "") or ""), p.name)
         if ptype and ptype in published_types:
             _skip("product_type_dup"); continue
+        if ptype and ptype in exclude_types:
+            _skip("type_picked_other_day"); continue
         # commission / mode gate
         # first_sale ใช้ threshold ฿5 ของตัวเอง — ห้ามรัน commission_gate_pass (฿10) ก่อน
         if mode == "first_sale":
@@ -998,27 +1007,72 @@ def run_video_pick(args) -> int:
     return 1 if rep["all_below_b"] or not rep["ranking"] else 0
 
 
+def _entry_type(e: dict) -> str:
+    return type_key(str(e.get("product_type") or ""), e.get("name") or "")
+
+
+def _reserved_from_shortlists(today: date, skip_date: str | None = None) -> tuple[set[str], set[str]]:
+    """สินค้า/ประเภทที่ shortlist ของวันอื่น (วันนี้เป็นต้นไป) จองไว้แล้ว"""
+    ids: set[str] = set()
+    types: set[str] = set()
+    for f in sorted(HANDOFF_DIR.glob("shortlist-*.json")) if HANDOFF_DIR.exists() else []:
+        d = f.stem.removeprefix("shortlist-")
+        if d == skip_date or d < today.isoformat():
+            continue
+        for e in json.loads(f.read_text(encoding="utf-8")).get("primaries", []):
+            ids.add(str(e.get("item_id")))
+            t = _entry_type(e)
+            if t:
+                types.add(t)
+    return ids, types
+
+
+def _date_filled(d: str) -> bool:
+    return len([1 for x in (READY_DIR, SCHEDULED_DIR) if x.exists() for _ in x.glob(f"{d}_*")]) >= len(POST_TIMES)
+
+
 def run_daily_shortlist(args) -> int:
-    """auto-pick top N ของวัน today+days_ahead → บันทึก JSON + notify ให้ STP veto (ไม่ prepare เอง)"""
+    """shortlist ทุกวันที่ยังว่างใน today+1 .. today+days_ahead → shortlist-<date>.json + notify ให้ STP veto
+    สินค้า/ประเภทไม่ซ้ำข้ามวัน; วันที่มี shortlist อยู่แล้วข้าม (ยกเว้น --force); ไม่ prepare เอง"""
     from datetime import timedelta
     from scripts import lifecycle
-    target = (datetime.now(ZoneInfo("Asia/Bangkok")).date() + timedelta(days=args.days_ahead)).isoformat()
-    filled = [x for x in (READY_DIR, SCHEDULED_DIR) if x.exists() for _ in x.glob(f"{target}_*")]
-    if len(filled) >= len(POST_TIMES):
-        print(json.dumps({"date": target, "skipped": "already_filled"}, ensure_ascii=False))
-        return 0
-    res = shortlist(count=args.count, spares=args.spares, mode=args.mode, target_date=target)
-    data = res.to_dict()
-    out = HANDOFF_DIR / f"shortlist-{target}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    names = [e.get("name") or e.get("product_name") or e.get("item_id") for e in data.get("primaries", [])]
-    print(json.dumps({"date": target, "file": str(out), "primaries": names, "insufficient": res.insufficient},
-                     ensure_ascii=False, indent=2))
-    if args.notify:
-        msg = f"{target}: " + " | ".join(str(n)[:40] for n in names) if names else f"{target}: ไม่มี candidate"
+    today = datetime.now(ZoneInfo("Asia/Bangkok")).date()
+    dates = [(today + timedelta(days=o)).isoformat() for o in range(1, args.days_ahead + 1)]
+    report: list[dict] = []
+    insufficient = False
+    for d in dates:
+        out = HANDOFF_DIR / f"shortlist-{d}.json"
+        if _date_filled(d):
+            report.append({"date": d, "skipped": "already_filled"}); continue
+        if out.exists() and not args.force:
+            report.append({"date": d, "skipped": "shortlist_exists", "file": str(out)}); continue
+        ex_ids, ex_types = _reserved_from_shortlists(today, skip_date=d)
+        res = shortlist(count=args.count, spares=args.spares, mode=args.mode, target_date=d,
+                        exclude_ids=ex_ids, exclude_types=ex_types)
+        data = res.to_dict()
+        # กันประเภทซ้ำกันเองในวันเดียว: เลื่อน spare ขึ้นแทน
+        picks, seen = [], set()
+        for e in data["primaries"] + data["spares"]:
+            t = _entry_type(e)
+            if t and t in seen:
+                continue
+            seen.add(t)
+            picks.append(e)
+        data["primaries"], data["spares"] = picks[:args.count], picks[args.count:]
+        data["insufficient"] = len(data["primaries"]) < args.count
+        insufficient |= data["insufficient"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        report.append({"date": d, "file": str(out), "insufficient": data["insufficient"],
+                       "primaries": [{k: e.get(k) for k in ("item_id", "name", "product_type", "price_range",
+                                                            "commission_rate", "sales_count", "rating")}
+                                     for e in data["primaries"]]})
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    picked = [r for r in report if "primaries" in r]
+    if args.notify and picked:
+        msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
         lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ถ้าโอเครัน prepare")
-    return 1 if res.insufficient else 0
+    return 1 if insufficient else 0
 
 
 # ---------------------------------------------------------------------------
@@ -1157,7 +1211,8 @@ def main():
     vp.add_argument("--dry-run", action="store_true")
     vp.add_argument("--notify", action="store_true", help="แจ้งถ้าทุกตัว VSS < 60")
 
-    ds = sub.add_parser("daily-shortlist", help="shortlist วันที่ today+N → output/.handoff/shortlist-<date>.json + notify")
+    ds = sub.add_parser("daily-shortlist", help="shortlist ทุกวันที่ว่างถึง today+N → output/.handoff/shortlist-<date>.json + notify")
+    ds.add_argument("--force", action="store_true", help="ทำ shortlist ใหม่แม้มีไฟล์อยู่แล้ว")
     ds.add_argument("--days-ahead", type=int, default=3)
     ds.add_argument("--count", type=int, default=2)
     ds.add_argument("--spares", type=int, default=2)
