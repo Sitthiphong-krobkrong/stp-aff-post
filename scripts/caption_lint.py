@@ -1,0 +1,94 @@
+"""
+caption_lint — ตรวจ format ของ caption แบบ deterministic (0 AI tokens)
+
+ค่า/กฎ format ของ caption อยู่ที่ไฟล์นี้ที่เดียว — qa_assemble และ `pipeline.py lint-caption` ใช้ร่วมกัน
+AI ไม่ต้อง self-check เรื่อง format; เขียนเนื้อหาแล้วรัน lint แทน
+
+Usage:
+    python3 scripts/pipeline.py lint-caption --package <dir> [--sync]
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from scripts.caption import BANNED_PHRASES
+
+CTA_PREFIX = "พิกัดสินค้า: "
+HASHTAG_MIN = 3
+HASHTAG_MAX = 6
+REQUIRED_HASHTAGS = ("#STPPicks", "#ShopeeAffiliate")
+EMOJI_MAX = 2
+
+HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
+STYLE_LABEL_RE = re.compile(r"\[Style\s+[^\]]+\]", re.IGNORECASE)
+# ช่วง emoji ที่พบบ่อย (รวม ✨ U+2728, ✅ U+2705)
+EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF☀-➿⭐⭕]")
+
+
+def lint_caption(caption: str, affiliate_link: str | None) -> list[tuple[str, str]]:
+    """คืน list ของ (error_code, detail); ว่าง = ผ่าน"""
+    errors: list[tuple[str, str]] = []
+    lines = caption.splitlines()
+
+    if not lines or lines[-1] != f"{CTA_PREFIX}{affiliate_link}":
+        errors.append(("CTA_LAST_INVALID", f"บรรทัดสุดท้ายต้องเป็น '{CTA_PREFIX}<affiliate_link>' พอดี"))
+
+    hashtags = HASHTAG_RE.findall(caption)
+    non_empty_before_cta = [line for line in lines[:-1] if line.strip()]
+    hashtag_line = non_empty_before_cta[-1] if non_empty_before_cta else ""
+    if not (HASHTAG_MIN <= len(hashtags) <= HASHTAG_MAX) or len(HASHTAG_RE.findall(hashtag_line)) != len(hashtags):
+        errors.append((
+            "HASHTAG_COUNT_INVALID",
+            f"{HASHTAG_MIN}-{HASHTAG_MAX} hashtags all on one line before CTA (found {len(hashtags)})",
+        ))
+    missing = [tag for tag in REQUIRED_HASHTAGS if tag not in hashtags]
+    if missing:
+        errors.append(("HASHTAG_REQUIRED_MISSING", ", ".join(missing)))
+
+    if STYLE_LABEL_RE.search(caption):
+        errors.append(("STYLE_LABEL_PRESENT", "ลบ [Style ...] ออก"))
+
+    banned = [p for p in BANNED_PHRASES if p in caption]
+    if banned:
+        errors.append(("BANNED_PHRASE", ", ".join(banned)))
+
+    emojis = EMOJI_RE.findall(caption)
+    if len(emojis) > EMOJI_MAX:
+        errors.append(("EMOJI_TOO_MANY", f"max {EMOJI_MAX}, found {len(emojis)}"))
+    if "✅" in caption:
+        errors.append(("BULLET_INVALID", "ใช้ • แทน ✅"))
+
+    return errors
+
+
+def lint_package(pkg: Path, sync: bool = False) -> dict:
+    """lint caption.txt ของ package; sync=True เขียน caption เข้า post.json ให้ตรงกัน (เฉพาะเมื่อ lint ผ่าน)"""
+    caption_path = pkg / "caption.txt"
+    if not caption_path.exists():
+        return {"ok": False, "errors": [["CAPTION_MISSING", str(caption_path)]], "synced": False}
+    caption = caption_path.read_text(encoding="utf-8").rstrip("\r\n")
+    product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
+    link = product.get("affiliate_link")
+    lines = caption.splitlines()
+    if sync and link and lines and lines[-1].startswith(CTA_PREFIX) and lines[-1] != f"{CTA_PREFIX}{link}":
+        # link เปลี่ยน (เช่น ได้ Sub ID link ทีหลัง) -> แก้บรรทัดพิกัดอัตโนมัติ ไม่ต้องให้ AI เขียนใหม่
+        lines[-1] = f"{CTA_PREFIX}{link}"
+        caption = "\n".join(lines)
+        caption_path.write_text(caption + "\n", encoding="utf-8")
+    errors = lint_caption(caption, link)
+
+    post_path = pkg / "post.json"
+    synced = False
+    if post_path.exists():
+        post = json.loads(post_path.read_text(encoding="utf-8"))
+        if post.get("caption") != caption:
+            if sync and not errors:
+                post["caption"] = caption
+                post_path.write_text(json.dumps(post, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                synced = True
+            elif not sync:
+                errors.append(("CAPTION_MISMATCH", "caption.txt != post.json:caption (ใช้ --sync)"))
+    return {"ok": not errors, "errors": [list(e) for e in errors], "synced": synced}

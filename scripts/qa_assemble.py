@@ -11,7 +11,6 @@ import contextlib
 import hashlib
 import io
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -25,6 +24,7 @@ from PIL import Image, UnidentifiedImageError
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.caption_lint import lint_caption
 from scripts.combined_preview import build_grid
 from scripts.overlay import overlay_package
 
@@ -38,7 +38,6 @@ IMAGE_NAMES = (
 OFFLINE_TEST_ROOT = Path("output/research/image-tests")
 LIVE_PENDING = ("live_offer", "live_social_commission", "live_affiliate_link_destination")
 MANUAL_PENDING = ("visual_product_fidelity", "scene_and_callout_review")
-HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 
 # dHash default threshold: จำนวน bits ที่ต่างกันมากกว่านี้ถือว่าไม่ซ้ำ
 # 8 bits = ผิดพลาดได้ ~12.5% ของ 64 bits; ค่าเริ่มต้น conservative สำหรับ near-duplicate
@@ -212,17 +211,9 @@ def validate(
     if caption is not None:
         if caption != post.get("caption"):
             errors.append(_error("CAPTION_MISMATCH", "caption.txt/post.json:caption"))
-        lines = caption.splitlines()
-        if not lines or lines[-1] != f"พิกัดสินค้า: {link}":
-            errors.append(_error("CTA_LAST_INVALID", str(caption_path)))
-        hashtag_count = len(HASHTAG_RE.findall(caption))
-        non_empty_before_cta = [l for l in lines[:-1] if l.strip()]
-        hashtag_line = non_empty_before_cta[-1] if non_empty_before_cta else ""
-        hashtag_line_count = len(HASHTAG_RE.findall(hashtag_line))
-        if not (3 <= hashtag_count <= 7) or hashtag_line_count != hashtag_count:
-            errors.append(_error("HASHTAG_COUNT_INVALID", str(caption_path), "3-7 hashtags all on one line before CTA"))
-        if re.search(r"\[Style\s+[^\]]+\]", caption, re.IGNORECASE):
-            errors.append(_error("STYLE_LABEL_PRESENT", str(caption_path)))
+        # กฎ format caption อยู่ที่ scripts/caption_lint.py ที่เดียว
+        for code, detail in lint_caption(caption, link if isinstance(link, str) else None):
+            errors.append(_error(code, str(caption_path), detail))
 
     image_paths = post.get("image_paths")
     expected_paths = [f"annotated/{name}" for name in IMAGE_NAMES]
