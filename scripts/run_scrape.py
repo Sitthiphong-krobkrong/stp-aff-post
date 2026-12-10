@@ -171,6 +171,8 @@ def import_json(file_path: str, batch_name: str = ""):
             category=p.get("category", ""),
             item_id=item_id,
             price_range=p.get("price_range", ""),
+            rating=p.get("rating"),
+            review_count=p.get("review_count"),
             scraped_at=now,
         ))
 
