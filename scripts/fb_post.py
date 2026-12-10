@@ -82,7 +82,7 @@ def _caption(pkg: Path) -> str:
     return (pkg / "caption.txt").read_text(encoding="utf-8").strip()
 
 
-# Graph API ปักตะกร้าไม่ได้ — STP เพิ่มเองใน Business Suite
+# Graph API ปักตะกร้าไม่ได้ แต่ FB detect affiliate link ใน caption แล้วขึ้นปุ่ม "ปรับแต่ง" → STP กด 1 tap
 # ป้าย AI: photos ใส่ผ่าน API (is_ai_generated) ทันทีหลังสร้าง; reel ยังไม่ได้ทดสอบ → ให้ STP ใส่เอง
 # ห้ามแก้โพสต์ผ่าน API หลัง STP ปักตะกร้าแล้ว (ทดสอบ 10 ธ.ค.: ตะกร้าหายหลังแก้)
 MANUAL_TODO = {"photos": ["shopee_basket"], "reel": ["shopee_basket", "ai_label"]}
@@ -117,12 +117,23 @@ def manual_pending(dirs: list[Path]) -> list[str]:
     return out
 
 
+def _require_link(pkg: Path) -> None:
+    """caption ต้องมี affiliate link — FB detect link แล้วขึ้นปุ่ม "ปรับแต่ง" ให้ปักตะกร้าได้ 1 tap"""
+    post = pkg / "post.json"
+    link = json.loads(post.read_text(encoding="utf-8")).get("affiliate_link") if post.exists() else None
+    if not link:
+        raise ValueError(f"ไม่มี affiliate_link ใน {post}")
+    if link not in _caption(pkg):
+        raise ValueError(f"caption ไม่มี affiliate link {link} — รัน pipeline.py lint-caption --sync ก่อน")
+
+
 def photo_plan(pkg: Path, page_id: str, version: str, now: datetime | None = None) -> dict:
     images = _image_order(pkg)
     if not images:
         raise ValueError(f"ไม่มีรูปใน {pkg}/annotated")
     when = package_time(pkg)
     check_window(when, now)
+    _require_link(pkg)
     base = f"{GRAPH}/{version}/{page_id}"
     return {
         "kind": "photos",
@@ -262,7 +273,7 @@ def main() -> int:
     fb_id = res["post"]["id"] if args.kind == "photos" else res["video_id"]
     record_scheduled(pkg, args.kind, fb_id)
     print(json.dumps({"ok": True, "result": res,
-                      "todo_stp": "เปิดโพสต์ใน Business Suite: " + " + ".join(MANUAL_TODO[args.kind]) + " แล้วรัน "
+                      "todo_stp": "เปิดโพสต์ใน Business Suite แล้วกด ปรับแต่ง (ปักตะกร้า) — ทำรวดเดียวทุกโพสต์ที่ค้าง แล้วรัน "
                                   f"fb_post.py manual-done --package {pkg}"}, ensure_ascii=False, indent=2))
     return 0
 

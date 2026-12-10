@@ -15,7 +15,8 @@ def _pkg(root: Path, name="2026-12-14_1200-x") -> Path:
     (p / "annotated").mkdir(parents=True)
     for n in ("02-b.png", "01-a.png"):
         (p / "annotated" / n).write_bytes(b"x")
-    (p / "post.json").write_text(json.dumps({"caption": "hi"}), encoding="utf-8")
+    (p / "post.json").write_text(json.dumps({"caption": "hi https://s.shopee.co.th/x",
+                                             "affiliate_link": "https://s.shopee.co.th/x"}), encoding="utf-8")
     return p
 
 
@@ -35,6 +36,13 @@ class FbPostTest(unittest.TestCase):
             self.assertEqual(plan["feed"]["data"]["unpublished_content_type"], "SCHEDULED")
             self.assertEqual(plan["scheduled_local"], "2026-12-14T12:00:00+07:00")
             self.assertIn("/v27.0/111/feed", plan["feed"]["url"])
+
+    def test_requires_link_in_caption(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = _pkg(Path(d))
+            (pkg / "post.json").write_text(json.dumps({"caption": "no link", "affiliate_link": "https://s.shopee.co.th/x"}))
+            with self.assertRaises(ValueError):
+                fb_post.photo_plan(pkg, "1", "v27.0", now=NOW)
 
     def test_window(self):
         with self.assertRaises(ValueError):
@@ -75,7 +83,8 @@ class FbPostTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             pkg = _pkg(Path(d))
             post = pkg / "post.json"
-            post.write_text(json.dumps({"caption": "hi", "image_paths": ["annotated/02-b.png", "annotated/01-a.png"]}))
+            post.write_text(json.dumps({"caption": "hi https://s.shopee.co.th/x", "affiliate_link": "https://s.shopee.co.th/x",
+                                        "image_paths": ["annotated/02-b.png", "annotated/01-a.png"]}))
             plan = fb_post.photo_plan(pkg, "1", "v27.0", now=NOW)
             self.assertEqual([Path(u["file"]).name for u in plan["uploads"]], ["02-b.png", "01-a.png"])
             fb_post.record_scheduled(pkg, "photos", "1_2")

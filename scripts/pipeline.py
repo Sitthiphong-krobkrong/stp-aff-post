@@ -969,8 +969,9 @@ def run_lifecycle(args) -> int:
         if args.notify and not rep.get("cookie", {"ok": True})["ok"]:
             lifecycle.notify("STP Picks: cookie Shopee ใช้ไม่ได้", f"{rep['cookie']['reason']} — export .shopee_session.json ใหม่")
         if args.notify and rep["fb_manual_pending"]:
-            lifecycle.notify("STP Picks: ยังไม่ปักตะกร้า/ป้าย AI",
-                             f"{len(rep['fb_manual_pending'])} โพสต์: " + ", ".join(rep["fb_manual_pending"]))
+            lifecycle.notify("STP Picks: ยังไม่ปักตะกร้า",
+                             f"เปิด Business Suite กด ปรับแต่ง รวดเดียว {len(rep['fb_manual_pending'])} โพสต์: "
+                             + ", ".join(rep["fb_manual_pending"]))
         if args.notify and rep["video_missing"]:
             lifecycle.notify("STP Picks: ยังไม่มี video candidate",
                              "รัน pipeline.py video-pick --date " + ", ".join(rep["video_missing"]))
