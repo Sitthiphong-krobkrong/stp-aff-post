@@ -1253,6 +1253,9 @@ def main():
     ir.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อ import")
 
     # AI work queue + deterministic helpers ของ caption/brief
+    vf = sub.add_parser("video-flow", help="สร้าง video-flow.md (Flow prompt + shot list + ข้อความบนจอ) ใน pack")
+    vf.add_argument("pack", help="path ของ pack (มี caption.txt + annotated/)")
+
     q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
     q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
 
@@ -1291,6 +1294,11 @@ def main():
         raise SystemExit(run_daily_shortlist(args))
     if args.command in ("queue", "lint-caption", "render-brief"):
         raise SystemExit(run_ai_helpers(args))
+    if args.command == "video-flow":
+        from scripts.video_flow import write as write_video_flow
+        print(write_video_flow(Path(args.pack)))
+        return 0
+
     if args.command in LIFECYCLE_COMMANDS:
         raise SystemExit(run_lifecycle(args))
     if args.command == "check-candidate":

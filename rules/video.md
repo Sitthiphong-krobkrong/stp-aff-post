@@ -13,3 +13,4 @@
   ไม่มี `"vss"` ใน product.json = ใช้ category baseline (heuristic); ใส่ `"vss": {visual, reference, consistency,
   lifestyle, independence}` เมื่อต้องการคะแนนละเอียด
   ถ้าทุกตัว < 60 (ต่ำกว่า Tier B) script ไม่เลือกและ `--notify` แจ้ง STP
+- **video-flow.md (STP สั่งให้ทำ):** `pipeline.py video-flow <pack>` สร้าง video-flow.md ใน pack (ลำดับอัปโหลด, Universal prompt verbatim, shot list + ข้อความไทยบนจอ, hook, CTA) — template ล้วน 0 tokens; ยังต้องอัปโหลดและกด generate เอง
