@@ -73,12 +73,57 @@ def build_snippet(items: list[tuple[str, str, str]], post_date: date) -> str:
             .replace("__FILE__", f"links-{post_date.isoformat()}.json"))
 
 
+def apply_links(links_path: Path, packages: list[Path], verify=None) -> dict:
+    """ใส่ link จาก links-<date>.json ลง product.json ของ package ที่ item_id ตรงกัน (verify redirect ก่อน)
+    แล้ว lint-caption --sync จะแก้บรรทัดพิกัดให้เอง"""
+    if verify is None:
+        from scripts.verify_link import check_links_parallel as verify
+    links = json.loads(links_path.read_text(encoding="utf-8"))
+    out: dict[str, str] = {}
+    for pkg in packages:
+        pf = pkg / "product.json"
+        product = json.loads(pf.read_text(encoding="utf-8"))
+        entry = links.get(str(product.get("item_id")))
+        if not entry or not entry.get("link"):
+            out[pkg.name] = "no_link_in_file"
+            continue
+        link = entry["link"]
+        if not link.startswith("https://s.shopee.co.th/"):
+            out[pkg.name] = "not_short_link"
+            continue
+        res = verify([(link, str(product["item_id"]))])
+        if not res or not res[0].matched:
+            out[pkg.name] = "verify_failed"
+            continue
+        product["affiliate_link"] = link
+        product["affiliate_link_status"] = "sub_id_link_ok"
+        product["affiliate_link_destination_check"] = res[0].to_dict()
+        if entry.get("sub_id"):
+            product["sub_id"] = entry["sub_id"]
+        pf.write_text(json.dumps(product, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        post = pkg / "post.json"
+        if post.exists():
+            pd = json.loads(post.read_text(encoding="utf-8"))
+            pd["affiliate_link"] = link
+            post.write_text(json.dumps(pd, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        out[pkg.name] = "ok"
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build a DevTools console snippet that creates Sub ID links")
-    parser.add_argument("--item", required=True, nargs="+", help="item_id:shop_id:product_type")
-    parser.add_argument("--date", required=True, help="วันโพสต์ YYYY-MM-DD (Sub_id4)")
+    parser.add_argument("--item", nargs="+", help="item_id:shop_id:product_type")
+    parser.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (Sub_id4)")
     parser.add_argument("--out", help="เขียน snippet ลงไฟล์ (default: stdout)")
+    parser.add_argument("--apply", help="links-<date>.json ที่ได้จาก snippet → ใส่ลง product.json")
+    parser.add_argument("--package", nargs="+", help="package dir(s) สำหรับ --apply")
     args = parser.parse_args()
+    if args.apply:
+        print(json.dumps(apply_links(Path(args.apply), [Path(x) for x in args.package or []]),
+                         ensure_ascii=False, indent=2))
+        return 0
+    if not args.item or not args.date:
+        parser.error("ต้องมี --item และ --date (หรือใช้ --apply)")
     items = []
     for spec in args.item:
         parts = (spec.split(":") + ["", ""])[:3]

@@ -1,8 +1,11 @@
 import json
+import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
+from unittest import mock
 
-from scripts.browser_link import build_body, build_snippet
+from scripts.browser_link import apply_links, build_body, build_snippet
 
 
 class BrowserLinkTest(unittest.TestCase):
@@ -23,6 +26,21 @@ class BrowserLinkTest(unittest.TestCase):
         line = [l for l in js.splitlines() if "const items" in l][0]
         items = json.loads(line.split("=", 1)[1].strip().rstrip(";"))
         self.assertTrue(items[0]["sub_id"].endswith("FB20261214"))
+
+    def test_apply_links(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = Path(d) / "p"
+            pkg.mkdir()
+            (pkg / "product.json").write_text(json.dumps({"item_id": "1", "affiliate_link": "https://shopee.co.th/product/2/1"}))
+            (pkg / "post.json").write_text(json.dumps({"affiliate_link": "x"}))
+            links = Path(d) / "links.json"
+            links.write_text(json.dumps({"1": {"link": "https://s.shopee.co.th/AbC", "sub_id": "S", "status": 200}}))
+            ok = mock.Mock(matched=True)
+            ok.to_dict.return_value = {"matched": True}
+            self.assertEqual(apply_links(links, [pkg], verify=lambda pairs: [ok]), {"p": "ok"})
+            self.assertEqual(json.loads((pkg / "product.json").read_text())["affiliate_link"], "https://s.shopee.co.th/AbC")
+            bad = mock.Mock(matched=False)
+            self.assertEqual(apply_links(links, [pkg], verify=lambda pairs: [bad]), {"p": "verify_failed"})
 
 
 if __name__ == "__main__":
