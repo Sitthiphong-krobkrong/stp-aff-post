@@ -3,7 +3,7 @@ pipeline — orchestrate ทุก step ของ daily posting workflow
 
 Usage:
     # 1. Claude Code: เตรียม handoff (pick + caption + verify + download refs)
-    python scripts/pipeline.py prepare --date 2026-12-03 --count 3
+    python scripts/pipeline.py prepare --date 2026-12-03 --count 2
 
     # 2. Codex: gen images จาก handoff
     python scripts/gen_images.py --handoff output/.handoff/handoff-20261203.json
@@ -46,7 +46,7 @@ SCHEDULED_DIR = Path("output/scheduled")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
 PUBLISHED_INDEX = Path("output/published_index.json")
-POST_TIMES = ["07:00", "12:00", "18:00"]
+POST_TIMES = ["12:00", "21:00"]
 ALBUM_SIZE = 4
 
 
@@ -235,27 +235,51 @@ def _get_posted_names() -> list[str]:
 
 
 def _load_pool() -> list[Product]:
-    """โหลดสินค้าจาก DB เฉพาะที่มี real Shopee item_id"""
+    """โหลดสินค้าจาก DB เฉพาะที่มี real Shopee item_id
+    dedup โดยเก็บ snapshot ล่าสุดต่อ item_id:
+      - เปรียบ scraped_at (ISO string หรือ epoch float) ถ้ามี
+      - ถ้าไม่มี scraped_at ให้ยึดลำดับ batch ที่อ่านตาม glob sort (batch ล่าสุดอยู่ท้าย)
+    """
     from scripts.db.sqlite_repo import SQLiteProductRepository
     repo = SQLiteProductRepository()
     batches = repo.list_batches()
-    all_products: list[Product] = []
-    for b in batches:
+
+    # (batch_index, product) เพื่อ fallback เมื่อไม่มี scraped_at
+    indexed: list[tuple[int, Product]] = []
+    for batch_idx, b in enumerate(batches):
         for p in repo.get_batch(b["id"]):
             if _is_real_item_id(p.item_id):
-                all_products.append(p)
+                indexed.append((batch_idx, p))
     repo.close()
-    # dedup โดยเก็บ record ล่าสุดต่อ item_id
-    seen: dict[str, Product] = {}
-    for p in all_products:
-        seen[p.item_id] = p
-    return list(seen.values())
+
+    # dedup: เก็บ record ที่มี scraped_at ใหม่กว่า (หรือ batch_index ใหญ่กว่า ถ้าไม่มี timestamp)
+    seen: dict[str, tuple[int, str, Product]] = {}  # item_id → (batch_idx, scraped_at_str, product)
+    for batch_idx, p in indexed:
+        scraped_at = str(getattr(p, "scraped_at", "") or "")
+        if p.item_id not in seen:
+            seen[p.item_id] = (batch_idx, scraped_at, p)
+        else:
+            prev_idx, prev_ts, _ = seen[p.item_id]
+            # เปรียบ scraped_at ก่อน (lexicographic ISO string เทียบได้ตรง)
+            if scraped_at and prev_ts:
+                if scraped_at > prev_ts:
+                    seen[p.item_id] = (batch_idx, scraped_at, p)
+            else:
+                # fallback: batch_index ใหญ่กว่า = อ่านทีหลัง = ใหม่กว่า
+                if batch_idx > prev_idx:
+                    seen[p.item_id] = (batch_idx, scraped_at, p)
+    return [entry[2] for entry in seen.values()]
 
 
-def prepare(target_date: str, count: int = 3, mode: str = "normal"):
+def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
     mode: 'normal' (default, commission >= ฿20) หรือ 'first_sale' (hard filters: price 49-199 ฿, commission >= ฿5, rating >= 4.7, sales >= 100)
+    count ต้องอยู่ในช่วง [1, len(POST_TIMES)] — ไม่รับค่านอกช่วง
     """
+    if not (1 <= count <= len(POST_TIMES)):
+        raise ValueError(
+            f"--count {count} ไม่ถูกต้อง: ต้องอยู่ระหว่าง 1–{len(POST_TIMES)} (จำนวน POST_TIMES ที่มี)"
+        )
     target = date.fromisoformat(target_date)
     print(f"Preparing {count} packages for {target_date} [mode={mode}]")
 
@@ -324,8 +348,7 @@ def prepare(target_date: str, count: int = 3, mode: str = "normal"):
     print(f"After dedup + filter: {len(filtered)} candidates")
 
     if len(filtered) < count:
-        print(f"WARNING: only {len(filtered)} candidates available, need {count}")
-        count = min(count, len(filtered))
+        print(f"WARNING: only {len(filtered)} candidates available, need {count} — proceeding with {len(filtered)}")
 
     # 2. Score + rank
     ranked = rank_products(filtered, posted_ids, top_n=count * 2, mode=mode)
@@ -416,7 +439,7 @@ def prepare(target_date: str, count: int = 3, mode: str = "normal"):
         "created_at": datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(),
         "target_date": target_date,
         "product_count": len(products_data),
-        "post_times": POST_TIMES[:count],
+        "post_times": POST_TIMES[:len(products_data)],
         "products": products_data,
         "status": "research_pending_manual_verification",
     }
@@ -665,7 +688,7 @@ def main():
     # prepare
     prep = sub.add_parser("prepare", help="Pick + caption + verify + handoff")
     prep.add_argument("--date", required=True, help="Target post date (YYYY-MM-DD)")
-    prep.add_argument("--count", type=int, default=3, help="Number of packages (default: 3)")
+    prep.add_argument("--count", type=int, default=2, help="Number of packages (default: 2, max: len(POST_TIMES))")
     prep.add_argument(
         "--mode", choices=["normal", "first_sale"], default="normal",
         help="Selection mode: normal (commission >= ฿20) or first_sale (price 49-199 ฿, commission >= ฿5)",

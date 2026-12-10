@@ -11,6 +11,11 @@ from scripts.scrape import Product
 
 class PipelineGateTests(unittest.TestCase):
     def test_qa_pending_product_is_deduped(self):
+        from types import SimpleNamespace
+        fake_repo = SimpleNamespace(
+            get_posted_item_ids=lambda: set(),
+            close=lambda: None,
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             qa_package = root / "qa-pending" / "2026-12-05_0700-mirror"
@@ -24,6 +29,8 @@ class PipelineGateTests(unittest.TestCase):
                 patch.object(pipeline, "ARCHIVE_DIR", root / "archive"),
                 patch.object(pipeline, "CANDIDATES_DIR", root / "candidates"),
                 patch.object(pipeline, "QA_PENDING_DIR", root / "qa-pending"),
+                patch.object(pipeline, "PUBLISHED_INDEX", root / "published_index.json"),
+                patch("scripts.db.sqlite_repo.SQLiteProductRepository", return_value=fake_repo),
             ):
                 # qa-pending อยู่ใน "in use" (ไม่ให้ pool หยิบซ้ำ) แต่ไม่ใช่ "posted" จริง
                 self.assertIn("22642838494", pipeline._get_in_use_item_ids())
@@ -63,7 +70,7 @@ class PipelineGateTests(unittest.TestCase):
                 pipeline.assemble(str(handoff))
 
     def test_post_times_match_daily_cadence(self):
-        self.assertEqual(pipeline.POST_TIMES, ["07:00", "12:00", "18:00"])
+        self.assertEqual(pipeline.POST_TIMES, ["12:00", "21:00"])
 
     def test_prepare_keeps_unverified_lead_outside_candidates(self):
         product = Product(
@@ -89,7 +96,7 @@ class PipelineGateTests(unittest.TestCase):
                 patch.object(pipeline, "_get_posted_names", return_value=[]),
                 patch.object(pipeline, "rank_products", return_value=[SimpleNamespace(product=product)]),
                 patch.object(pipeline, "generate_caption", return_value="draft"),
-                patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "123FB")),
+                patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "TableSlug", "123456789", "FB20261204")),
                 patch.object(pipeline, "download_images", side_effect=fake_download),
                 patch.object(pipeline, "check_links_parallel", return_value=[
                     verify_link.LinkCheckResult("", "123456789", "", False, "", "empty link")
@@ -99,7 +106,7 @@ class PipelineGateTests(unittest.TestCase):
 
             handoff = json.loads(handoff_path.read_text())
             self.assertEqual(handoff["status"], "research_pending_manual_verification")
-            self.assertEqual(handoff["post_times"], ["07:00"])
+            self.assertEqual(handoff["post_times"], ["12:00"])
             self.assertTrue(handoff["products"][0]["output_dir"].startswith(str(root / "scrapes")))
             staged = Path(handoff["products"][0]["output_dir"]) / "product.json"
             self.assertEqual(json.loads(staged.read_text())["reference_images"], handoff["products"][0]["reference_images"])
