@@ -28,6 +28,7 @@ Usage:
 """
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -180,6 +181,8 @@ _STOP_TOKENS = {
     "ติดผนัง", "กันน้ำ",
     # คุณสมบัติการเชื่อมต่อ — ปรากฏในหลายประเภท (เช่น หูฟังแปลภาษา vs เครื่องบดสับ "ไร้สาย")
     "ไร้สาย", "wireless", "bluetooth", "บลูทูธ", "usb",
+    # คำทั่วไปในชื่อแบรนด์ (LUCKY HOME vs HOMEBERG)
+    "home",
 }
 
 # keyword ประเภทสินค้าที่ใช้ตรวจ similarity ระดับ substring
@@ -358,6 +361,14 @@ class ShortlistResult:
 
 
 VETO_PATH = Path("config/veto.json")
+OVERRIDE_PATH = Path("config/gate_override.json")
+
+
+def _load_commission_override() -> set[str]:
+    """item_id ที่ STP สั่งให้ข้าม commission gate (ตัดสินใจเป็นรายตัว มีเหตุผลกำกับในไฟล์)"""
+    if not OVERRIDE_PATH.exists():
+        return set()
+    return set(map(str, json.loads(OVERRIDE_PATH.read_text(encoding="utf-8")).get("commission", {})))
 
 
 def _load_veto() -> tuple[set[str], list[str]]:
@@ -387,6 +398,7 @@ def shortlist(
     exclude_ids = exclude_ids or set()
     exclude_types = exclude_types or set()
     veto_ids, veto_keywords = _load_veto()
+    commission_override = _load_commission_override()
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -419,7 +431,7 @@ def shortlist(
                 _skip(reason); continue
         else:
             ok, reason = commission_gate_pass(p)
-            if not ok:
+            if not ok and str(p.item_id) not in commission_override:
                 _skip(reason); continue
             ok, reason = normal_gate_pass(p)
             if not ok:
@@ -494,6 +506,11 @@ def _attach_sub_id_link(pd: dict, verify_result) -> None:
     shop_id = shop_id_from_url(getattr(verify_result, "final_url", ""), iid)
     if shop_id:
         pd["shop_id"] = shop_id
+    # cookie GraphQL โดน anti-bot 403 ทุกครั้ง และกระตุ้นการตรวจ bot → default ใช้ link จาก offer_snippet แทน
+    # (STP_COOKIE_LINK=1 เพื่อลองทางเดิม)
+    if os.environ.get("STP_COOKIE_LINK") != "1":
+        pd["affiliate_link_status"] = "pending_sub_id_link: use offer_snippet"
+        return
     fields = (pd["sub_id_1"], pd["sub_id_2"], pd["sub_id_3"], pd["sub_id_4"])
     link, reason = generate_sub_id_link(iid, shop_id, fields, COOKIE_FILE)
     if not link:

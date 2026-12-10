@@ -2,7 +2,13 @@
 
 ## Scrape
 
-- ใช้ Shopee Affiliate session แบบเบื้องหลัง ดึงสินค้า+รูป+link
+- **ทางหลัก (one paste):** `python3 scripts/offer_snippet.py --link-date <วันโพสต์ candidate> --force <item:shop:type:date ของ pack ที่เลือกแล้ว> | pbcopy`
+  → STP paste ใน Console ของ affiliate.shopee.co.th (~40 วิ) → `offer-scrape-<date>.json` มี products (รวม rating)
+  + backfill rating สินค้าเก่า + Sub ID link ของตัวที่ผ่าน gate เบื้องต้น
+  → `run_scrape.py --import <file>` แล้ว `browser_link.py --apply <file> --package <dir>`
+- ห้ามยิง GraphQL ด้วย cookie/headless (โดน anti-bot); prepare ข้ามขั้นนี้เป็น default (`STP_COOKIE_LINK=1` เพื่อลองทางเดิม)
+- ข้าม commission gate รายตัวได้เมื่อ STP สั่งเท่านั้น: `config/gate_override.json` (ใส่วันที่ + เหตุผล)
+- ทางเดิม: ใช้ Shopee Affiliate session แบบเบื้องหลัง ดึงสินค้า+รูป+link
 - affiliate link อ่านจาก textarea ใน modal (ไม่ใช่ input)
 - image URL: walk UP 3 ระดับจาก button → `img[src*="susercontent"]` ตัวแรก
 - follow redirect ด้วย Python เพื่อ item_id
@@ -36,8 +42,7 @@
 
 ## Link + Sub ID
 
-- prepare สร้าง link พร้อม Sub ID ให้เอง (ต้องมี `.shopee_session.json`; ถ้า queue แจ้ง `sub_id_link` pending
-  → STP export cookie ใหม่ด้วย `scripts/js/export_cookies.js` แล้วรัน prepare ซ้ำ)
+- link พร้อม Sub ID มาจาก offer_snippet (ดู Scrape) — queue ที่แจ้ง `sub_id_link` pending = รอ apply ไฟล์ scrape
 - **Sub ID format** (ขั้นกว่า, 4 fields — โค้ด `scripts/sub_id.py`):
 
   | Field | ค่า | ตัวอย่าง |

@@ -191,6 +191,20 @@ class PrepareAssetsTests(unittest.TestCase):
 
 
 class AttachSubIdLinkTests(unittest.TestCase):
+    def setUp(self):
+        # ทางเดิม (cookie GraphQL) เปิดด้วย STP_COOKIE_LINK=1 เท่านั้น
+        env = patch.dict("os.environ", {"STP_COOKIE_LINK": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_default_skips_cookie_graphql(self):
+        pd = self._pd()
+        with patch.dict("os.environ", {"STP_COOKIE_LINK": "0"}), \
+                patch.object(pipeline, "generate_sub_id_link") as gen:
+            pipeline._attach_sub_id_link(pd, SimpleNamespace(final_url=""))
+        gen.assert_not_called()
+        self.assertEqual(pd["affiliate_link_status"], "pending_sub_id_link: use offer_snippet")
+
     def _pd(self):
         return {"item_id": "123", "affiliate_link": "https://s.shopee.co.th/db",
                 "sub_id_1": "STPPicks", "sub_id_2": "Box", "sub_id_3": "123", "sub_id_4": "FB20261212"}

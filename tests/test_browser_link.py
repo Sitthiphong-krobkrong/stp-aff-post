@@ -41,6 +41,10 @@ class BrowserLinkTest(unittest.TestCase):
             self.assertEqual(json.loads((pkg / "product.json").read_text())["affiliate_link"], "https://s.shopee.co.th/AbC")
             bad = mock.Mock(matched=False)
             self.assertEqual(apply_links(links, [pkg], verify=lambda pairs: [bad]), {"p": "verify_failed"})
+            # ไฟล์จาก offer_snippet (products + links) ใช้ได้เหมือนกัน
+            scrape = Path(d) / "offer-scrape.json"
+            scrape.write_text(json.dumps({"products": [], "links": {"1": {"link": "https://s.shopee.co.th/XyZ"}}}))
+            self.assertEqual(apply_links(scrape, [pkg], verify=lambda pairs: [ok]), {"p": "ok"})
 
 
 if __name__ == "__main__":

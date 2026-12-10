@@ -1,16 +1,17 @@
 /**
- * STP Picks — Offer scrape (paste ใน DevTools Console บน https://affiliate.shopee.co.th ที่ login แล้ว)
+ * STP Picks — Offer scrape v3 (paste ใน DevTools Console บน https://affiliate.shopee.co.th ที่ login แล้ว)
  *
- * เรียก offer list API ของหน้าเว็บเอง (session จริงของ STP, ไม่มี cookie ในไฟล์) ทีละ keyword แบบช้าๆ
- * → ดาวน์โหลด offer-scrape-<date>.json → python3 scripts/run_scrape.py --import <file>
- * เก็บ rating ถ้า API ส่งมา; ถ้าโครงสร้าง response ไม่ตรงที่คาด จะเก็บ sample ไว้ใน debug ให้แก้ต่อ
+ * paste ครั้งเดียวได้ 3 อย่าง (session จริงของ STP, ไม่มี cookie ในไฟล์, ยิงทีละ request แบบช้าๆ):
+ *   1. scrape สินค้าตาม keyword
+ *   2. backfill rating ของสินค้าเก่าใน DB (ค้นด้วยชื่อแล้ว match item_id)
+ *   3. สร้าง Sub ID link ให้ตัวที่ผ่าน gate เบื้องต้นใน browser (top N) → ไม่ต้อง paste snippet link อีกรอบ
+ * ใช้ผ่าน generator: python3 scripts/offer_snippet.py | pbcopy (ใส่ CFG ให้)
+ * → offer-scrape-<date>.json → python3 scripts/run_scrape.py --import <file>
  */
 (async () => {
-  // v2: เลี่ยงประเภทที่โพสต์ไปแล้ว (สายชาร์จ กล่อง โคมไฟ ที่วางมือถือ ฯลฯ ติด dedup หมด)
-  const KEYWORDS = [
-    "ไขควง", "ชุดเครื่องมือช่าง", "หูฟังบลูทูธ", "ลำโพงบลูทูธ", "นาฬิกาปลุก",
-    "ถุงสุญญากาศ", "พรมเช็ดเท้า", "ที่แขวนผนัง", "กรรไกร", "อุปกรณ์รถยนต์",
-  ];
+  // CFG ถูกแทนที่โดย scripts/offer_snippet.py (ค่า default = scrape อย่างเดียว)
+  const CFG = /*CFG*/{"keywords": [["ที่จัดระเบียบ", "Organizer"]], "exclude_ids": [], "backfill": [], "force": [], "link": null}/*CFG*/;
+  const KEYWORDS = CFG.keywords;
   const FOOD = /อาหาร|ขนม|น้ำพริก|ซอส|เครื่องปรุง|เครื่องดื่ม|กาแฟ|ชา |วิตามิน|อาหารเสริม/;
   const PAGE_LIMIT = 50;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,24 +41,11 @@
   };
 
   const products = {};
-  const debug = { requests: [], sample: null };
-  for (const kw of KEYWORDS) {
-    const url = `/api/v3/offer/product/list?list_type=0&sort_type=1&page_offset=0&page_limit=${PAGE_LIMIT}` +
-      `&client_type=1&keyword=${encodeURIComponent(kw)}`;
-    let status = 0, count = 0, err = null;
-    try {
-      const r = await fetch(url, { credentials: "include" });
-      status = r.status;
-      const raw = await r.text();
-      let j = null;
-      try { j = JSON.parse(raw); } catch (e) { err = "not_json: " + raw.slice(0, 200); }
-      const list = (j && (find(j, ["list", "items", "nodes"]) || [])) || [];
-      if (!Array.isArray(list) || !list.length) err = err || ("empty: " + raw.slice(0, 300));
-      for (const it of Array.isArray(list) ? list : []) {
-        if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
+  const debug = { requests: [], sample: null, backfill: { asked: CFG.backfill.length, found: 0 }, links: [] };
+  const parse = (it, category) => {
         const itemId = String(find(it, ["itemid", "item_id", "itemId"]) || "");
         const name = find(it, ["name", "item_name", "title"]) || "";
-        if (!itemId || !name || FOOD.test(name) || products[itemId]) continue;
+        if (!itemId || !name) return null;
         const shopId = String(find(it, ["shopid", "shop_id", "shopId"]) || "");
         const pmin = money(find(it, ["price_min", "priceMin", "price"]));
         const pmax = money(find(it, ["price_max", "priceMax"])) || pmin;
@@ -65,7 +53,7 @@
         const rating = Number(find(ratingObj || it, ["rating_star", "ratingStar", "rating"])) || null;
         const rc = find(ratingObj || {}, ["rating_count"]);
         const img = find(it, ["image", "imageUrl", "image_url"]);
-        products[itemId] = {
+        return {
           item_id: itemId,
           shop_id: shopId,
           name,
@@ -76,19 +64,94 @@
           commission_rate: Math.max(0, ...["default_commission_rate", "seller_commission_rate", "max_commission_rate",
             "commission_rate", "commissionRate"].map((k) => pct(find(it, [k])) || 0)) || null,
           sales_count: Number(find(it, ["historical_sold", "sold", "sales", "historicalSold"])) || null,
-          category: kw,
+          category,
           price_range: pmin ? (pmax && pmax !== pmin ? `฿${Math.round(pmin)}-${Math.round(pmax)}` : `฿${Math.round(pmin)}`) : "",
           rating: rating && rating <= 5 ? Math.round(rating * 100) / 100 : null,
           review_count: Array.isArray(rc) ? Number(rc[0]) || null : Number(rc) || null,
         };
-        count++;
+  };
+  // เรียก offer list API (endpoint เดียวกับที่หน้าเว็บใช้) → array ของ item ดิบ
+  const offerList = async (keyword, limit) => {
+    const url = `/api/v3/offer/product/list?list_type=0&sort_type=1&page_offset=0&page_limit=${limit}` +
+      `&client_type=1&keyword=${encodeURIComponent(keyword)}`;
+    const r = await fetch(url, { credentials: "include" });
+    const raw = await r.text();
+    let j = null;
+    try { j = JSON.parse(raw); } catch (e) { return { status: r.status, list: [], err: "not_json: " + raw.slice(0, 200) }; }
+    const list = find(j, ["list", "items", "nodes"]);
+    if (!Array.isArray(list) || !list.length) return { status: r.status, list: [], err: "empty: " + raw.slice(0, 300) };
+    return { status: r.status, list, err: null };
+  };
+
+  // 1) scrape ตาม keyword
+  const slugOf = {};
+  for (const [kw, slug] of KEYWORDS) {
+    let status = 0, count = 0, err = null;
+    try {
+      const res = await offerList(kw, PAGE_LIMIT);
+      status = res.status; err = res.err;
+      for (const it of res.list) {
+        if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
+        const p = parse(it, kw);
+        if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
+        products[p.item_id] = p; slugOf[p.item_id] = slug; count++;
       }
     } catch (e) { err = String(e); }
     debug.requests.push({ kw, status, count, err });
     console.log("STP scrape:", kw, status, count, err || "");
     await sleep(1500);
   }
-  const out = { scraped_at: new Date().toISOString(), products: Object.values(products), debug };
+
+  // 2) backfill rating ของสินค้าเก่า: ค้นด้วยชื่อสั้นๆ แล้วเอาเฉพาะตัวที่ item_id ตรง
+  for (const [itemId, query] of CFG.backfill) {
+    if (products[itemId]) continue;
+    try {
+      const res = await offerList(query, 20);
+      const hit = res.list.find((it) => String(find(it, ["itemid", "item_id", "itemId"]) || "") === String(itemId));
+      if (hit) { const p = parse(hit, "backfill"); if (p) { products[itemId] = p; debug.backfill.found++; } }
+    } catch (e) { /* ข้ามตัวที่ error */ }
+    await sleep(1000);
+  }
+  console.log("STP backfill:", debug.backfill.found, "/", debug.backfill.asked);
+
+  // 3) Sub ID link ให้ตัวที่ผ่าน gate เบื้องต้น (เกณฑ์เดียวกับ normal mode; Python คัดซ้ำอีกรอบตอน shortlist)
+  const links = {};
+  const L = CFG.link;
+  if (L) {
+    const excl = new Set(CFG.exclude_ids.map(String));
+    const minPrice = (p) => Number((p.price_range.match(/([\d.]+)/) || [])[1]) || 0;
+    const cands = Object.values(products).filter((p) => p.category !== "backfill" && !excl.has(p.item_id)
+      && minPrice(p) >= L.min_price && minPrice(p) <= L.max_price && (p.sales_count || 0) >= L.min_sales
+      && minPrice(p) * (p.commission_rate || 0) / 100 >= L.min_commission_thb && (!p.rating || p.rating >= L.min_rating))
+      .sort((a, b) => minPrice(b) * b.commission_rate * Math.log10(b.sales_count + 10)
+        - minPrice(a) * a.commission_rate * Math.log10(a.sales_count + 10))
+      .slice(0, L.top_n);
+    const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+    // force = ตัวที่ STP เลือกแล้ว (มี pack รออยู่) [item_id, shop_id, slug, sub4] ทำก่อน
+    const jobs = (CFG.force || []).concat(cands.map((p) => [p.item_id, p.shop_id, slugOf[p.item_id] || "Item", L.sub4]));
+    for (const [itemId, shopId, slug, sub4] of jobs) {
+      if (links[itemId]) continue;
+      const sub = ["STPPicks", slug, String(itemId), sub4];
+      const body = { operationName: "batchGetProductOfferLink", query: L.query, variables: {
+        productOfferLinkParams: [{ itemId: String(itemId), shopId: Number(shopId) || shopId, trace: "" }],
+        sourceCaller: "WEB_SITE_CALLER",
+        advancedLinkParams: { subId1: sub[0], subId2: sub[1], subId3: sub[2], subId4: sub[3], subId5: "" } } };
+      try {
+        const r = await fetch(L.url, { method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json", "x-csrftoken": csrf }, body: JSON.stringify(body) });
+        const raw = await r.text();
+        let j = null; try { j = JSON.parse(raw); } catch (e) {}
+        const l = (((j || {}).data || {}).productOfferLinks || [])[0];
+        const link = (l && l.productOfferLink) || null;
+        links[itemId] = { link, sub_id: sub.join("-"), status: r.status, debug: link ? undefined : raw.slice(0, 500) };
+      } catch (e) { links[itemId] = { link: null, sub_id: sub.join("-"), error: String(e) }; }
+      await sleep(1000);
+    }
+    debug.links = Object.keys(links);
+    console.log("STP links:", Object.values(links).filter((x) => x.link).length, "/", jobs.length);
+  }
+
+  const out = { scraped_at: new Date().toISOString(), products: Object.values(products), links, debug };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
   a.download = `offer-scrape-${new Date().toISOString().slice(0, 10)}.json`;

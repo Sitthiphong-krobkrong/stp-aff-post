@@ -83,6 +83,8 @@ def apply_links(links_path: Path, packages: list[Path], verify=None) -> dict:
     if verify is None:
         from scripts.verify_link import check_links_parallel as verify
     links = json.loads(links_path.read_text(encoding="utf-8"))
+    if "products" in links:  # ไฟล์จาก offer_snippet: link อยู่ใต้ key "links"
+        links = links.get("links") or {}
     out: dict[str, str] = {}
     for pkg in packages:
         pf = pkg / "product.json"

@@ -1,0 +1,116 @@
+"""
+offer_snippet — สร้าง console snippet ตัวเดียว: scrape + backfill rating + Sub ID link
+
+STP paste ครั้งเดียวใน DevTools Console ของ affiliate.shopee.co.th (session จริง ไม่มี cookie ในไฟล์)
+แล้วได้ offer-scrape-<date>.json ที่มีทั้ง products (import เข้า DB) และ links (ใส่ลง package)
+
+Usage:
+    python3 scripts/offer_snippet.py --link-date 2026-12-16 \\
+        --force 28884751403:854443663:translator_earbuds:2026-12-15 | pbcopy
+    python3 scripts/run_scrape.py --import ~/Downloads/offer-scrape-<date>.json
+    python3 scripts/browser_link.py --apply ~/Downloads/offer-scrape-<date>.json --package <dir>
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.batch_link import GQL_QUERY, GQL_URL
+from scripts.product_select import MIN_COMMISSION_THB, NORMAL_FILTERS, _parse_min_price
+from scripts.sub_id import _pascal
+
+TEMPLATE = Path(__file__).resolve().parent / "js" / "offer_scrape.js"
+_CFG_RE = re.compile(r"/\*CFG\*/.*?/\*CFG\*/", re.S)
+
+# หมวดที่ยังไม่เคยโพสต์ (รอบ 3) — [keyword ไทย, slug สำหรับ Sub ID]
+DEFAULT_KEYWORDS = [
+    ["ผ้าปูที่นอน", "Bedsheet"], ["ที่แขวนรองเท้า", "ShoeHanger"], ["อุปกรณ์ทำสวน", "GardenTool"],
+    ["ของเล่นแมว", "CatToy"], ["ปลอกคอสุนัข", "DogCollar"], ["ม่านกันแสง", "Curtain"],
+    ["ราวตากผ้า", "DryingRack"], ["ไม้ถูพื้น", "Mop"], ["กระบอกน้ำ", "WaterBottle"], ["กระจกแต่งหน้า", "Mirror"],
+]
+MIN_RATING = 4.5
+
+
+def _backfill_items(limit: int, exclude: set[str]) -> list[list[str]]:
+    """สินค้าเก่าใน DB ที่ยังไม่มี rating และน่าจะผ่าน normal gate → [item_id, คำค้น]"""
+    from scripts import pipeline
+    out = []
+    for p in pipeline._load_pool():
+        if p.rating is not None or str(p.item_id) in exclude:
+            continue
+        price = _parse_min_price(p.price_range or "") or 0
+        if not (NORMAL_FILTERS["min_price"] <= price <= NORMAL_FILTERS["max_price"]):
+            continue
+        if (p.sales_count or 0) < NORMAL_FILTERS["min_sales"]:
+            continue
+        out.append((p.sales_count or 0, str(p.item_id), " ".join((p.name or "").split()[:4])[:40]))
+    out.sort(reverse=True)
+    return [[iid, q] for _, iid, q in out[:limit]]
+
+
+def _exclude_ids() -> set[str]:
+    from scripts import pipeline
+    veto_ids, _ = pipeline._load_veto()
+    return set(map(str, pipeline._get_posted_item_ids() | pipeline._get_in_use_item_ids())) | veto_ids
+
+
+def parse_force(spec: str) -> list[str]:
+    """item_id:shop_id:product_type:YYYY-MM-DD → [item_id, shop_id, Slug, FBYYYYMMDD]"""
+    iid, shop, ptype, d = spec.split(":")
+    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}"]
+
+
+def build_config(link_date: date | None, force: list[list[str]], keywords: list[list[str]],
+                 backfill: list[list[str]], exclude: set[str], top_n: int) -> dict:
+    link = None
+    if link_date or force:
+        link = {
+            "url": GQL_URL, "query": GQL_QUERY, "top_n": top_n,
+            "sub4": f"FB{(link_date or date.today()):%Y%m%d}",
+            "min_price": NORMAL_FILTERS["min_price"], "max_price": NORMAL_FILTERS["max_price"],
+            "min_sales": NORMAL_FILTERS["min_sales"], "min_commission_thb": MIN_COMMISSION_THB,
+            "min_rating": MIN_RATING,
+        }
+        if not link_date:
+            link["top_n"] = 0  # สร้าง link เฉพาะตัว force
+    return {"keywords": keywords, "exclude_ids": sorted(exclude), "backfill": backfill,
+            "force": force, "link": link}
+
+
+def build_snippet(cfg: dict) -> str:
+    js = TEMPLATE.read_text(encoding="utf-8")
+    cfg_js = "/*CFG*/" + json.dumps(cfg, ensure_ascii=False) + "/*CFG*/"
+    out, n = _CFG_RE.subn(lambda _m: cfg_js, js, count=1)
+    if n != 1:
+        raise ValueError("ไม่พบ /*CFG*/ marker ใน offer_scrape.js")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Build the one-paste offer scrape + backfill + link snippet")
+    ap.add_argument("--link-date", help="วันโพสต์ของ candidate ใหม่ (Sub_id4) — ไม่ใส่ = ไม่สร้าง link ให้ candidate")
+    ap.add_argument("--force", nargs="*", default=[], help="item_id:shop_id:product_type:YYYY-MM-DD (pack ที่เลือกแล้ว)")
+    ap.add_argument("--top-n", type=int, default=6, help="จำนวน candidate ที่สร้าง link ให้")
+    ap.add_argument("--backfill-limit", type=int, default=40)
+    ap.add_argument("--keywords", nargs="*", help="keyword:Slug (default = DEFAULT_KEYWORDS)")
+    args = ap.parse_args()
+    keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
+    exclude = _exclude_ids()
+    cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
+                       [parse_force(f) for f in args.force], keywords,
+                       _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
+    sys.stdout.write(build_snippet(cfg))
+    print(f"keywords={len(keywords)} backfill={len(cfg['backfill'])} force={len(cfg['force'])} "
+          f"link_top_n={(cfg['link'] or {}).get('top_n', 0)}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
