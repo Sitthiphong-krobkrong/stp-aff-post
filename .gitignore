@@ -11,6 +11,8 @@ config/local.toml
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
+.streamlit/
 
 # Browser automation profile
 .browser-profile/
