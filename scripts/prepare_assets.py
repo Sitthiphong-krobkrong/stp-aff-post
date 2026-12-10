@@ -142,6 +142,34 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
         brief_path.write_text(json.dumps(BRIEF_TEMPLATE, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def offer_live_ok(product: dict) -> bool:
+    """offer ต้องมีหลักฐานสดของ item นี้ (ราคา variant/สต็อก/คอม) — URL item ID ตรงอย่างเดียวไม่พอ"""
+    iid = str(product.get("item_id", ""))
+    for key in ("offer_live_check", "social_commission_live_check"):
+        c = product.get(key)
+        if not isinstance(c, dict) or c.get("verified") is not True or str(c.get("item_id", "")) != iid:
+            return False
+    return True
+
+
+def record_offer_check(pkg: Path, *, variant_price: float, in_stock: bool, commission_rate: float,
+                       commission_thb: float, variant: str = "") -> dict:
+    """STP ตรวจ offer สดแล้วบันทึกหลักฐานลง product.json (รูปแบบเดียวกับที่ qa_assemble ตรวจ)"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    path = Path(pkg) / "product.json"
+    product = json.loads(path.read_text(encoding="utf-8"))
+    now = datetime.now(ZoneInfo("Asia/Bangkok")).isoformat()
+    iid = str(product.get("item_id", ""))
+    product["offer_live_check"] = {"verified": bool(in_stock), "checked_at": now, "item_id": iid,
+                                   "variant": variant, "price": variant_price, "in_stock": bool(in_stock)}
+    product["social_commission_live_check"] = {"verified": commission_rate > 0, "checked_at": now,
+                                               "item_id": iid, "rate": commission_rate}
+    product["commission_estimate_at_offer_display_price_thb"] = commission_thb
+    path.write_text(json.dumps(product, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return product
+
+
 def queue_state(pkg: Path) -> dict:
     """สถานะ package + next action (คนแรกที่ต้องลงมือ) — ไม่มี state แยก คำนวณจากไฟล์จริงทุกครั้ง"""
     def _json(name: str) -> dict:
@@ -163,6 +191,7 @@ def queue_state(pkg: Path) -> dict:
         "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and dest.get("matched") is True,
         "caption": caption_ok,
         "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief),
+        "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in IMAGE_NAMES),
         "images": all((gen / n).exists() for n in IMAGE_NAMES),
     }
     owners = {
@@ -170,6 +199,7 @@ def queue_state(pkg: Path) -> dict:
         "sub_id_link": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ",
         "caption": "AI: เขียน caption.txt แล้ว `pipeline.py lint-caption --sync`",
         "brief": "AI: เติม brief.json แล้ว `pipeline.py render-brief`",
+        "offer_live": "STP: ตรวจ offer สด (ราคา variant/สต็อก/คอม) แล้วรัน `pipeline.py offer-verify --package <pack> ...`",
         "images": "Codex: image_gen ตาม image-generation.md",
     }
     next_step = next((k for k, ok in checks.items() if not ok), None)

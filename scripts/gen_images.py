@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.brief import REF_PATH, parse_final_prompts
+from scripts.prepare_assets import offer_live_ok
 from scripts.run_log import add_tokens, parse_codex_tokens
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
@@ -40,6 +41,18 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
     for product in handoff.get("products", []):
         item_id = product["item_id"]
         output_dir = Path(product.get("output_dir", ""))
+        pj = output_dir / "product.json"
+        if pj.exists():  # pack จริงมี product.json เสมอ; ต้องมี link + offer สดผ่านก่อนเสียเครดิต gen
+            try:
+                pdata = json.loads(pj.read_text(encoding="utf-8"))
+            except ValueError:
+                pdata = {}
+            if (pdata.get("affiliate_link_destination_check") or {}).get("matched") is not True:
+                all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "link_unverified"})
+                continue
+            if not offer_live_ok(pdata):
+                all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "offer_unverified"})
+                continue
         brief_md = output_dir / "image-generation.md"
         prompts = parse_final_prompts(brief_md.read_text(encoding="utf-8")) if brief_md.exists() else {}
         if len(prompts) < ALBUM_SIZE:

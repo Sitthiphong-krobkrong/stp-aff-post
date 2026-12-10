@@ -282,7 +282,8 @@ def _load_pool() -> list[Product]:
     """
     from scripts.db.sqlite_repo import SQLiteProductRepository
     repo = SQLiteProductRepository()
-    batches = repo.list_batches()
+    # list_batches เรียง id DESC — เรียง ASC ให้ batch ล่าสุดอยู่ท้ายตามที่ dedup ด้านล่างสมมติ
+    batches = sorted(repo.list_batches(), key=lambda b: b["id"])
 
     # (batch_index, product) เพื่อ fallback เมื่อไม่มี scraped_at
     indexed: list[tuple[int, Product]] = []
@@ -538,7 +539,7 @@ def _attach_sub_id_link(pd: dict, verify_result) -> None:
 
 def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[str] | None = None):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
-    mode: 'normal' (default, commission >= ฿10) หรือ 'first_sale' (hard filters: price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)
+    mode: 'normal' (default, commission >= ฿10) หรือ 'first_sale' (hard filters: price 100-400 ฿, commission >= ฿5, rating >= 4.8, sales >= 5,000)
     ค่า gate จริงอยู่ที่ scripts/product_select.py (FIRST_SALE_FILTERS, MIN_COMMISSION_THB)
     count ต้องอยู่ในช่วง [1, len(POST_TIMES)] — ไม่รับค่านอกช่วง
     """
@@ -1192,7 +1193,7 @@ def main():
     prep.add_argument("--count", type=int, default=2, help="Number of packages (default: 2, max: len(POST_TIMES))")
     prep.add_argument(
         "--mode", choices=["normal", "first_sale"], default="normal",
-        help="Selection mode: normal (commission >= ฿10) or first_sale (price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)",
+        help="Selection mode: normal (commission >= ฿10) or first_sale (price 100-400 ฿, commission >= ฿5, rating >= 4.8, sales >= 5,000)",
     )
 
     # assemble
@@ -1257,6 +1258,14 @@ def main():
     sub.add_parser("ab-report", help="สรุป click ตาม caption variant A/B (join click-reports/)")
 
     # AI work queue + deterministic helpers ของ caption/brief
+    ov = sub.add_parser("offer-verify", help="บันทึกหลักฐาน offer สด (ราคา variant/สต็อก/คอม) ลง product.json ของ pack")
+    ov.add_argument("--package", required=True)
+    ov.add_argument("--price", type=float, required=True, help="ราคา variant ที่จะโปรโมต")
+    ov.add_argument("--variant", default="")
+    ov.add_argument("--in-stock", action="store_true", help="ยืนยันว่ามีสต็อก")
+    ov.add_argument("--commission-rate", type=float, required=True, help="อัตราคอม social สดจากหน้า offer (เปอร์เซ็นต์)")
+    ov.add_argument("--commission-thb", type=float, required=True, help="ค่าคอมต่อออเดอร์ที่ราคานี้ (บาท)")
+
     vf = sub.add_parser("video-flow", help="สร้าง video-flow.md (Flow prompt + shot list + ข้อความบนจอ) ใน pack")
     vf.add_argument("pack", help="path ของ pack (มี caption.txt + annotated/)")
 
@@ -1301,6 +1310,14 @@ def main():
     if args.command == "ab-report":
         ab_print_report()
         return 0
+    if args.command == "offer-verify":
+        from scripts.prepare_assets import record_offer_check
+        p = record_offer_check(Path(args.package), variant_price=args.price, in_stock=args.in_stock,
+                               commission_rate=args.commission_rate, commission_thb=args.commission_thb,
+                               variant=args.variant)
+        print(json.dumps(p["offer_live_check"], ensure_ascii=False))
+        return 0
+
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow
         print(write_video_flow(Path(args.pack)))

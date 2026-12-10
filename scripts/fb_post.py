@@ -108,6 +108,14 @@ def record_scheduled(pkg: Path, kind: str, fb_id: str) -> None:
     post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def already_scheduled(pkg: Path, kind: str) -> str | None:
+    """คืน fb id ถ้า pack นี้ถูกตั้งเวลาด้วย kind นี้แล้ว (กัน retry โพสต์ซ้ำ)"""
+    post = pkg / "post.json"
+    if not post.exists():
+        return None
+    return (json.loads(post.read_text(encoding="utf-8")).get("fb_scheduled") or {}).get(kind)
+
+
 def manual_pending(dirs: list[Path]) -> list[str]:
     out = []
     for d in dirs:
@@ -268,8 +276,12 @@ def run_photos(plan: dict, token: str, session) -> dict:
     post = _post(session, plan["feed"]["url"], token, data=data)
     # ใส่ป้าย AI ทันที ก่อน STP ปักตะกร้า (ยืนยันจาก Business Suite 10 ธ.ค. ว่าป้ายขึ้น; API อ่านค่ากลับไม่ได้)
     url = plan["feed"]["url"].rsplit("/", 2)[0] + "/" + post["id"]
-    ai = _post(session, url, token, data={"is_ai_generated": "true"})
-    return {"photo_ids": ids, "post": post, "ai_label": ai.get("success", False)}
+    try:
+        ai = _post(session, url, token, data={"is_ai_generated": "true"})
+        return {"photo_ids": ids, "post": post, "ai_label": ai.get("success", False)}
+    except RuntimeError as e:
+        # โพสต์สร้างแล้ว — ห้ามทำ id หาย (retry จะโพสต์ซ้ำ); ให้ caller บันทึก id แล้วให้ STP ใส่ป้ายเอง
+        return {"photo_ids": ids, "post": post, "ai_label": False, "ai_label_error": str(e)}
 
 
 def run_reel(plan: dict, token: str, session) -> dict:
@@ -313,6 +325,9 @@ def main() -> int:
     try:
         plan = (photo_plan(pkg, page_id, version) if args.kind == "photos"
                 else reel_plan(pkg, Path(args.video), page_id, version, args.time))
+        prev = already_scheduled(pkg, args.kind)
+        if prev:
+            raise ValueError(f"pack นี้ตั้งเวลา {args.kind} แล้ว (fb id {prev}) ห้ามโพสต์ซ้ำ")
         if args.kind == "photos":
             rule_errors = check_posting_rules(pkg)
             if rule_errors:
@@ -345,6 +360,11 @@ def main() -> int:
             return 1
     fb_id = res["post"]["id"] if args.kind == "photos" else res["video_id"]
     record_scheduled(pkg, args.kind, fb_id)
+    if args.kind == "photos" and not res.get("ai_label"):
+        post = pkg / "post.json"
+        data = json.loads(post.read_text(encoding="utf-8"))
+        data["fb_manual_pending"] = list(dict.fromkeys(data.get("fb_manual_pending", []) + ["ai_label"]))
+        post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"ok": True, "result": res,
                       "todo_stp": "เปิดโพสต์ใน Business Suite แล้วกด ปรับแต่ง (ปักตะกร้า) — ทำรวดเดียวทุกโพสต์ที่ค้าง แล้วรัน "
                                   f"fb_post.py manual-done --package {pkg}"}, ensure_ascii=False, indent=2))

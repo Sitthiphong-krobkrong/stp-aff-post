@@ -180,6 +180,12 @@ class PrepareAssetsTests(unittest.TestCase):
             brief_mod.render_package(pkg)
             st = prepare_assets.queue_state(pkg)
             self.assertTrue(st["checks"]["caption"] and st["checks"]["brief"])
+            # item ID ตรงอย่างเดียวไม่พอ — ต้องมีหลักฐาน offer สดก่อนเข้าคิว Codex
+            self.assertFalse(st["checks"]["offer_live"])
+            self.assertIn("offer", st["next"])
+            prepare_assets.record_offer_check(pkg, variant_price=199, in_stock=True,
+                                              commission_rate=8, commission_thb=16)
+            st = prepare_assets.queue_state(pkg)
             self.assertIn("Codex", st["next"])
 
     def test_skeleton_does_not_overwrite_brief(self):
