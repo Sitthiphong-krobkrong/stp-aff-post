@@ -25,6 +25,7 @@ import json
 import re
 import shutil
 import sys
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -271,11 +272,159 @@ def _load_pool() -> list[Product]:
     return [entry[2] for entry in seen.values()]
 
 
+@dataclass
+class ShortlistEntry:
+    product: "Product"
+    score: float
+    rank: int
+    data_age_h: float   # ชั่วโมงนับจาก scraped_at (-1 ถ้าไม่มี timestamp)
+    item_id: str
+
+
+@dataclass
+class ShortlistResult:
+    primaries: "list[ShortlistEntry]"
+    spares: "list[ShortlistEntry]"
+    mode: str
+    count_requested: int
+    spares_requested: int
+    total_pool: int
+    elapsed_ms: float
+    skip_summary: "dict[str, int]"   # reason → count
+    insufficient: bool               # True ถ้า len(primaries) < count_requested
+
+    def to_dict(self) -> dict:
+        """JSON-serialisable dict สำหรับ print/handoff"""
+        def _entry(e: "ShortlistEntry") -> dict:
+            p = e.product
+            return {
+                "rank": e.rank,
+                "item_id": e.item_id,
+                "name": p.name[:60],
+                "product_type": getattr(p, "product_type", ""),
+                "price_range": p.price_range,
+                "commission_rate": p.commission_rate,
+                "sales_count": p.sales_count,
+                "rating": p.rating,
+                "score": round(e.score, 4),
+                "data_age_h": round(e.data_age_h, 1) if e.data_age_h >= 0 else None,
+            }
+        return {
+            "mode": self.mode,
+            "count_requested": self.count_requested,
+            "spares_requested": self.spares_requested,
+            "total_pool": self.total_pool,
+            "elapsed_ms": round(self.elapsed_ms, 1),
+            "insufficient": self.insufficient,
+            "primaries": [_entry(e) for e in self.primaries],
+            "spares": [_entry(e) for e in self.spares],
+            "skip_summary": self.skip_summary,
+        }
+
+
+def shortlist(
+    count: int = 2,
+    spares: int = 2,
+    mode: str = "normal",
+    target_date: str | None = None,
+) -> ShortlistResult:
+    """คัดสินค้าจาก SQLite pool offline — ไม่เปิด browser ไม่โหลดรูป ไม่สร้างลิงก์ ไม่เรียก AI"""
+    import time as _time
+    t0 = _time.monotonic()
+
+    pool = _load_pool()
+    published_ids = _get_posted_item_ids()
+    in_use_ids = _get_in_use_item_ids()
+    published_types = _get_published_product_types()
+
+    target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
+
+    skip_summary: dict[str, int] = {}
+
+    def _skip(reason: str) -> None:
+        skip_summary[reason] = skip_summary.get(reason, 0) + 1
+
+    eligible: list[Product] = []
+    for p in pool:
+        if p.item_id in published_ids:
+            _skip("already_published"); continue
+        if p.item_id in in_use_ids:
+            _skip("in_use"); continue
+        # product_type dedup
+        ptype = str(getattr(p, "product_type", "") or "").lower().strip()
+        if ptype and ptype in published_types:
+            _skip("product_type_dup"); continue
+        # commission gate
+        ok, reason = commission_gate_pass(p)
+        if not ok:
+            _skip(reason); continue
+        # mode gate
+        if mode == "first_sale":
+            ok, reason = first_sale_gate_pass(p)
+            if not ok:
+                _skip(reason); continue
+        # image_gen_risk
+        risk_level, _risk_reason = image_gen_risk_screen(p)
+        if risk_level == "red":
+            _skip("image_gen_risk_red"); continue
+        eligible.append(p)
+
+    # name-similarity dedup (ใช้ posted_names เหมือน prepare)
+    posted_names = _get_posted_names()
+    posted_names += list(published_types)
+    name_filtered: list[Product] = []
+    for p in eligible:
+        if any(_names_similar(p.name, pn) for pn in posted_names):
+            _skip("name_similar"); continue
+        name_filtered.append(p)
+
+    need = count + spares
+    scored = rank_products(name_filtered, posted_item_ids=published_ids, top_n=need, mode=mode)
+
+    now_dt = datetime.now(ZoneInfo("Asia/Bangkok"))
+
+    def _to_entry(sp: "ScoredProduct", rank: int) -> ShortlistEntry:  # type: ignore[name-defined]
+        scraped_at_str = str(getattr(sp.product, "scraped_at", "") or "")
+        try:
+            st = datetime.fromisoformat(scraped_at_str)
+            if st.tzinfo is None:
+                st = st.replace(tzinfo=ZoneInfo("Asia/Bangkok"))
+            age_h = (now_dt - st).total_seconds() / 3600
+        except (ValueError, TypeError):
+            age_h = -1.0
+        return ShortlistEntry(
+            product=sp.product,
+            score=sp.score,
+            rank=rank,
+            data_age_h=age_h,
+            item_id=sp.product.item_id,
+        )
+
+    all_entries = [_to_entry(sp, i + 1) for i, sp in enumerate(scored)]
+    primaries = all_entries[:count]
+    spares_list = all_entries[count:count + spares]
+
+    elapsed = (_time.monotonic() - t0) * 1000
+    return ShortlistResult(
+        primaries=primaries,
+        spares=spares_list,
+        mode=mode,
+        count_requested=count,
+        spares_requested=spares,
+        total_pool=len(pool),
+        elapsed_ms=elapsed,
+        skip_summary=skip_summary,
+        insufficient=len(primaries) < count,
+    )
+
+
 def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
     mode: 'normal' (default, commission >= ฿20) หรือ 'first_sale' (hard filters: price 49-199 ฿, commission >= ฿5, rating >= 4.7, sales >= 100)
     count ต้องอยู่ในช่วง [1, len(POST_TIMES)] — ไม่รับค่านอกช่วง
     """
+    import time as _time
+
     if not (1 <= count <= len(POST_TIMES)):
         raise ValueError(
             f"--count {count} ไม่ถูกต้อง: ต้องอยู่ระหว่าง 1–{len(POST_TIMES)} (จำนวน POST_TIMES ที่มี)"
@@ -283,97 +432,126 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     target = date.fromisoformat(target_date)
     print(f"Preparing {count} packages for {target_date} [mode={mode}]")
 
-    # 1. Load pool + dedup
-    pool = _load_pool()
-    posted_ids = _get_in_use_item_ids()
-    print(f"Pool: {len(pool)} products, {len(posted_ids)} already used")
+    timing: dict = {
+        "shortlist_ms": 0.0,
+        "live_verify_ms": 0.0,
+        "live_verify_count": 0,
+        "live_verify_passed": 0,
+        "live_verify_failed": 0,
+        "live_verify_fail_reasons": {},
+        "download_ms": 0.0,
+        "total_ms": 0.0,
+        "scrape_triggered": False,
+        "scrape_blocked": False,
+    }
+    t_total = _time.monotonic()
 
-    # filter หมวดอาหารออก (default rule) + item_id dedup
-    food_keywords = ["อาหาร", "ขนม", "เครื่องดื่ม", "food", "snack", "drink"]
-    filtered = [
-        p for p in pool
-        if p.item_id and p.item_id not in posted_ids
-        and not any(kw in (p.category or "").lower() or kw in p.name.lower() for kw in food_keywords)
-    ]
+    # Phase 1 (offline): shortlist primaries + spares
+    t0 = _time.monotonic()
+    sl = shortlist(count=count, spares=min(count, 2), mode=mode, target_date=target_date)
+    timing["shortlist_ms"] = (_time.monotonic() - t0) * 1000
+    print(f"Pool: {sl.total_pool} products (shortlist: {len(sl.primaries)} primary, {len(sl.spares)} spare)")
+    if sl.skip_summary:
+        print(f"  Skipped: {sl.skip_summary}")
+    if sl.insufficient:
+        print(f"WARNING: only {len(sl.primaries)} candidates available (shortlist), need {count}")
 
-    # commission/eligibility gate — gate ต่างกันตาม mode
-    gate_passed = []
-    for p in filtered:
-        if mode == "first_sale":
-            passed, reason = first_sale_gate_pass(p)
-            gate_label = "first_sale gate"
+    # Phase 2 (live): verify affiliate links — primaries first, then spare fallback
+    t0 = _time.monotonic()
+    primary_items = [(e.product, e.item_id) for e in sl.primaries]
+    spare_items = list((e.product, e.item_id) for e in sl.spares)
+
+    # ตรวจ primaries พร้อมกัน
+    primary_links = [(p.affiliate_link, iid) for p, iid in primary_items]
+    primary_results = check_links_parallel(primary_links) if primary_links else []
+
+    verify_result_map: dict[str, object] = {}   # item_id → LinkCheckResult
+    fail_reasons: dict[str, int] = {}
+    # สร้างตาราง: primary → result (ใช้สลับ spare ทีหลัง)
+    primary_verify: list[tuple[Product, str, object]] = []  # (product, item_id, result)
+
+    for (product, iid), result in zip(primary_items, primary_results):
+        timing["live_verify_count"] += 1
+        verify_result_map[iid] = result
+        if result.matched:
+            timing["live_verify_passed"] += 1
         else:
-            passed, reason = commission_gate_pass(p)
-            gate_label = "commission gate"
-        if not passed:
-            print(f"  SKIP ({gate_label}): {p.item_id} {p.name[:50]} — {reason}")
+            timing["live_verify_failed"] += 1
+            kind = str(result.error_kind.value) if hasattr(result.error_kind, "value") else str(result.error_kind)
+            fail_reasons[kind] = fail_reasons.get(kind, 0) + 1
+            print(f"  Link FAIL (primary): item_id={iid} error={result.error!r}")
+        primary_verify.append((product, iid, result))
+
+    # spare fallback — ตรวจ spare ที่จะมาแทน primary ที่ fail
+    # สำหรับแต่ละ primary ที่ fail (ตามลำดับ): ดึง spare ถัดไปมาแทน
+    spare_iter = iter(spare_items)
+    spare_verify_cache: dict[str, object] = {}  # item_id → result สำหรับ spare ที่ตรวจแล้ว
+
+    def _verify_next_spare() -> tuple[Product, str, object] | None:
+        """ดึง spare ถัดไป ตรวจ link แล้วคืน (product, iid, result) หรือ None"""
+        entry = next(spare_iter, None)
+        if entry is None:
+            return None
+        s_product, s_iid = entry
+        if s_iid in spare_verify_cache:
+            return s_product, s_iid, spare_verify_cache[s_iid]
+        spare_link = [(s_product.affiliate_link, s_iid)]
+        spare_res_list = check_links_parallel(spare_link)
+        s_result = spare_res_list[0] if spare_res_list else None
+        if s_result is None:
+            return None
+        timing["live_verify_count"] += 1
+        verify_result_map[s_iid] = s_result
+        spare_verify_cache[s_iid] = s_result
+        if s_result.matched:
+            timing["live_verify_passed"] += 1
+            print(f"  Spare promoted: item_id={s_iid}")
         else:
-            gate_passed.append(p)
-    filtered = gate_passed
+            timing["live_verify_failed"] += 1
+            kind = str(s_result.error_kind.value) if hasattr(s_result.error_kind, "value") else str(s_result.error_kind)
+            fail_reasons[kind] = fail_reasons.get(kind, 0) + 1
+        return s_product, s_iid, s_result
 
-    # image_gen risk screen — skip RED (เสียทั้ง package), flag YELLOW
-    risk_filtered = []
-    for p in filtered:
-        level, reason = image_gen_risk_screen(p)
-        if level == "red":
-            print(f"  SKIP (image_gen_risk_high): {p.item_id} {p.name[:50]} — {reason}")
-            continue
-        if level == "yellow":
-            print(f"  WARN (image_gen_risk_yellow): {p.item_id} {p.name[:50]} — {reason}")
-        risk_filtered.append(p)
-    filtered = risk_filtered
+    # สร้าง selected list: verified primary → keep; failed primary + have spare → ใช้ spare; failed + no spare → keep (unverified)
+    selected_entries: list[tuple[Product, str, object]] = []  # (product, item_id, verify_result)
+    for product, iid, result in primary_verify:
+        if result.matched:
+            selected_entries.append((product, iid, result))
+        else:
+            # หา spare ที่ผ่าน
+            replaced = False
+            while True:
+                spare_entry = _verify_next_spare()
+                if spare_entry is None:
+                    break
+                s_product, s_iid, s_result = spare_entry
+                if s_result.matched:
+                    selected_entries.append((s_product, s_iid, s_result))
+                    replaced = True
+                    break
+                # spare ก็ fail — ลองต่อ
+            if not replaced:
+                # ไม่มี spare → เก็บ primary ที่ fail (unverified) ไว้ใน handoff เพื่อ manual review
+                selected_entries.append((product, iid, result))
 
-    # product_type dedup — ตัดสินค้าที่มี product_type ซ้ำกับ published_index.json
-    published_types = _get_published_product_types()
-    type_filtered = []
-    for p in filtered:
-        ptype = str(getattr(p, "product_type", "") or "").lower().strip()
-        if ptype and ptype in published_types:
-            print(f"  SKIP (product_type ซ้ำ '{ptype}'): {p.item_id} {p.name[:50]}")
-            continue
-        type_filtered.append(p)
-    filtered = type_filtered
+    timing["live_verify_fail_reasons"] = fail_reasons
+    timing["live_verify_ms"] = (_time.monotonic() - t0) * 1000
 
-    # name similarity dedup — ตัดสินค้าที่ชื่อคล้ายกับที่โพสต์/ready แล้ว
-    # รวม product_type จาก published_index เข้า posted_names ด้วย (เป็น fallback)
-    posted_names = _get_posted_names()
-    posted_names += list(published_types)
-    name_filtered = []
-    for p in filtered:
-        if any(_names_similar(p.name, pn) for pn in posted_names):
-            print(f"  SKIP (similar to posted): {p.item_id} {p.name[:50]}")
-            continue
-        name_filtered.append(p)
-    filtered = name_filtered
-    print(f"After dedup + filter: {len(filtered)} candidates")
+    verified_count = sum(1 for _, _, r in selected_entries if r.matched)
+    if verified_count == 0:
+        print("BLOCKED: no verified candidates — run scrape session to populate pool")
+        timing["scrape_blocked"] = True
+    elif verified_count < count:
+        print(f"WARNING: only {verified_count} candidates verified (need {count})")
 
-    if len(filtered) < count:
-        print(f"WARNING: only {len(filtered)} candidates available, need {count} — proceeding with {len(filtered)}")
-
-    # 2. Score + rank
-    ranked = rank_products(filtered, posted_ids, top_n=count * 2, mode=mode)
-    # diversity filter — ไม่ให้เลือกสินค้าประเภทเดียวกันซ้ำในวันเดียว
-    selected: list[Product] = []
-    for s in ranked:
-        if len(selected) >= count:
-            break
-        if any(_names_similar(s.product.name, sel.name) for sel in selected):
-            print(f"  SKIP (similar in batch): {s.product.item_id} {s.product.name[:50]}")
-            continue
-        selected.append(s.product)
-    print(f"Selected {len(selected)} products:")
-    for i, p in enumerate(selected, 1):
-        print(f"  {i}. [{p.item_id}] {p.name[:50]} (comm={p.commission_rate}%)")
-
-    # 3. Generate captions + sub IDs
+    # Phase 3: generate caption + sub_id สำหรับทุก entry
     products_data = []
-    for i, product in enumerate(selected):
+    for i, (product, _iid, _result) in enumerate(selected_entries):
         slot_time = POST_TIMES[i] if i < len(POST_TIMES) else POST_TIMES[-1]
         caption = generate_caption(product)
         s1, s2, s3, s4 = generate_sub_id_fields(
             product.product_type or product.item_id, product.item_id, post_date=target,
         )
-
         products_data.append({
             "item_id": product.item_id,
             "name": product.name,
@@ -396,8 +574,9 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
             "output_dir": "",        # จะ populate หลัง download
         })
 
-    # 4. Download reference images (parallel-friendly via threading)
-    for pd in products_data:
+    # Phase 4: download reference images + write product.json (พร้อม link verify result)
+    t0 = _time.monotonic()
+    for pd, (_, _iid, verify_result) in zip(products_data, selected_entries):
         product = Product(
             name=pd["name"],
             shop_name=pd["shop_name"],
@@ -413,27 +592,19 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
         candidate_dir = SCRAPES_DIR / f"prepare-{target_date}" / f"{product.item_id}-{slug}"
         candidate_dir.mkdir(parents=True, exist_ok=True)
 
-        # download reference images
         saved = download_images(product, candidate_dir)
         pd["reference_images"] = [str(p) for p in saved]
         pd["output_dir"] = str(candidate_dir)
+        pd["affiliate_link_destination_check"] = verify_result.to_dict()
         (candidate_dir / "product.json").write_text(
             json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(f"  Downloaded {len(saved)} reference images for {product.item_id}")
+        status_label = "PASS" if verify_result.matched else "FAIL"
+        print(f"  Downloaded {len(saved)} reference images for {product.item_id} [link={status_label}]")
+    timing["download_ms"] = (_time.monotonic() - t0) * 1000
+    timing["total_ms"] = (_time.monotonic() - t_total) * 1000
 
-    # 5. Verify affiliate links (parallel)
-    links_to_check = [(pd["affiliate_link"], pd["item_id"]) for pd in products_data]
-    verify_results = check_links_parallel(links_to_check)
-    for pd, result in zip(products_data, verify_results):
-        pd["affiliate_link_destination_check"] = result.to_dict()
-        (Path(pd["output_dir"]) / "product.json").write_text(
-            json.dumps(pd, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        status = "PASS" if result.matched else "FAIL"
-        print(f"  Link verify [{status}] item_id={pd['item_id']}")
-
-    # 6. Write handoff JSON
+    # Phase 5: write handoff JSON (พร้อม timing dict)
     HANDOFF_DIR.mkdir(parents=True, exist_ok=True)
     handoff = {
         "created_at": datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(),
@@ -442,6 +613,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal"):
         "post_times": POST_TIMES[:len(products_data)],
         "products": products_data,
         "status": "research_pending_manual_verification",
+        "timing": timing,
     }
     handoff_path = HANDOFF_DIR / f"handoff-{target_date}.json"
     handoff_path.write_text(json.dumps(handoff, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -706,6 +878,19 @@ def main():
     chk.add_argument("--item-id", required=True, help="Shopee item ID")
     chk.add_argument("--product-type", required=True, help="product_type สั้นๆ เช่น tumbler, parcel_basket")
 
+    # shortlist — offline candidate preview (ไม่เปิด browser ไม่ verify link ไม่ gen รูป)
+    sl_parser = sub.add_parser(
+        "shortlist",
+        help="Offline candidate shortlist — no browser, no link verify, no image gen",
+    )
+    sl_parser.add_argument(
+        "--mode", choices=["normal", "first_sale"], default="normal",
+        help="Selection mode (default: normal)",
+    )
+    sl_parser.add_argument("--count", type=int, default=2, help="Number of primary candidates (default: 2)")
+    sl_parser.add_argument("--spares", type=int, default=2, help="Number of spare candidates (default: 2)")
+    sl_parser.add_argument("--date", dest="target_date", default=None, help="Target date YYYY-MM-DD (default: today)")
+
     # qa — deterministic offline QA and isolated package assembly
     qa_parser = sub.add_parser(
         "qa",
@@ -726,6 +911,26 @@ def main():
     if args.command == "check-candidate":
         passed = check_candidate(args.item_id, args.product_type)
         raise SystemExit(0 if passed else 1)
+    elif args.command == "shortlist":
+        result = shortlist(
+            count=args.count,
+            spares=args.spares,
+            mode=args.mode,
+            target_date=args.target_date,
+        )
+        import sys as _sys
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+        print(
+            f"shortlist: {len(result.primaries)} primary, {len(result.spares)} spare"
+            f" | elapsed={result.elapsed_ms:.1f}ms | pool={result.total_pool}"
+            f" | skipped={result.skip_summary}",
+            file=_sys.stderr,
+        )
+        if result.insufficient:
+            print(
+                f"WARNING: insufficient primaries ({len(result.primaries)}/{result.count_requested})",
+                file=_sys.stderr,
+            )
     elif args.command == "prepare":
         prepare(args.date, args.count, mode=args.mode)
     elif args.command == "assemble":

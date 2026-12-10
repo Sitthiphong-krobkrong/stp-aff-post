@@ -69,7 +69,8 @@ def _fail_link_result(item_id: str) -> verify_link.LinkCheckResult:
 def _run_prepare(root: Path, pool: list, count: int, mode: str = "first_sale") -> dict:
     """รัน pipeline.prepare() พร้อม mock ทั้งหมดที่ไม่ต้องการ network/DB"""
     link_results = [_ok_link_result(p.item_id) for p in pool]
-    scored_pool = [SimpleNamespace(product=p) for p in pool]
+    # score ต้องมี — shortlist() ใช้ sp.score ใน _to_entry
+    scored_pool = [SimpleNamespace(product=p, score=0.5) for p in pool]
 
     with (
         patch.object(pipeline, "HANDOFF_DIR", root / ".handoff"),
@@ -81,6 +82,9 @@ def _run_prepare(root: Path, pool: list, count: int, mode: str = "first_sale") -
         patch.object(pipeline, "_get_posted_item_ids", return_value=set()),
         patch.object(pipeline, "_get_posted_names", return_value=[]),
         patch.object(pipeline, "_get_published_product_types", return_value=set()),
+        patch.object(pipeline, "commission_gate_pass", return_value=(True, "")),
+        patch.object(pipeline, "first_sale_gate_pass", return_value=(True, "")),
+        patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
         patch.object(pipeline, "rank_products", return_value=scored_pool),
         patch.object(pipeline, "generate_caption", return_value="caption draft"),
         patch.object(pipeline, "generate_sub_id_fields", return_value=("STPPicks", "ProductSlug", "111", "FB20261212")),
