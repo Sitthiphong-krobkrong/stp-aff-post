@@ -1257,6 +1257,9 @@ def main():
     sub.add_parser("ab-report", help="สรุป click ตาม caption variant A/B (join click-reports/)")
 
     # AI work queue + deterministic helpers ของ caption/brief
+    vf = sub.add_parser("video-flow", help="สร้าง video-flow.md (Flow prompt + shot list + ข้อความบนจอ) ใน pack")
+    vf.add_argument("pack", help="path ของ pack (มี caption.txt + annotated/)")
+
     q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
     q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
 
@@ -1297,6 +1300,10 @@ def main():
         raise SystemExit(run_ai_helpers(args))
     if args.command == "ab-report":
         ab_print_report()
+        return 0
+    if args.command == "video-flow":
+        from scripts.video_flow import write as write_video_flow
+        print(write_video_flow(Path(args.pack)))
         return 0
 
     if args.command in LIFECYCLE_COMMANDS:
