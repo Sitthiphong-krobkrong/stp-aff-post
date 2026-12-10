@@ -333,3 +333,14 @@ def tearDownModule():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SelectionModePersistedTests(unittest.TestCase):
+    """prepare ต้องบันทึก selection_mode ลง handoff product (gate หลังจากนั้นไม่ fallback เป็น normal)"""
+
+    def test_mode_written_to_each_product(self):
+        import tempfile
+        for mode in ("first_sale", "normal"):
+            with tempfile.TemporaryDirectory() as d:
+                handoff = _run_prepare(Path(d), [_make_product()], count=1, mode=mode)
+                self.assertEqual([p["selection_mode"] for p in handoff["products"]], [mode])
