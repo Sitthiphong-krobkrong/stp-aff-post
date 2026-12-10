@@ -100,12 +100,16 @@ def main() -> int:
     ap.add_argument("--top-n", type=int, default=6, help="จำนวน candidate ที่สร้าง link ให้")
     ap.add_argument("--backfill-limit", type=int, default=40)
     ap.add_argument("--keywords", nargs="*", help="keyword:Slug (default = DEFAULT_KEYWORDS)")
+    ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
-    cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
-                       [parse_force(f) for f in args.force], keywords,
-                       _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
+    if args.links_only:
+        cfg = build_config(None, [parse_force(f) for f in args.force], [], [], exclude, 0)
+    else:
+        cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
+                           [parse_force(f) for f in args.force], keywords,
+                           _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
     sys.stdout.write(build_snippet(cfg))
     print(f"keywords={len(keywords)} backfill={len(cfg['backfill'])} force={len(cfg['force'])} "
           f"link_top_n={(cfg['link'] or {}).get('top_n', 0)}", file=sys.stderr)
