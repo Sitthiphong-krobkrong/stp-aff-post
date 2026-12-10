@@ -166,7 +166,7 @@ def import_json(file_path: str, batch_name: str = ""):
             shop_name=p.get("shop_name", ""),
             affiliate_link=p.get("affiliate_link", ""),
             image_urls=p.get("image_urls", []),
-            commission_rate=p.get("commission_rate"),
+            commission_rate=p.get("commission_rate") or None,  # 0 = API ไม่ได้ส่งค่า ไม่ใช่ 0%
             sales_count=p.get("sales_count"),
             category=p.get("category", ""),
             item_id=item_id,

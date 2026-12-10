@@ -6,9 +6,10 @@
  * เก็บ rating ถ้า API ส่งมา; ถ้าโครงสร้าง response ไม่ตรงที่คาด จะเก็บ sample ไว้ใน debug ให้แก้ต่อ
  */
 (async () => {
+  // v2: เลี่ยงประเภทที่โพสต์ไปแล้ว (สายชาร์จ กล่อง โคมไฟ ที่วางมือถือ ฯลฯ ติด dedup หมด)
   const KEYWORDS = [
-    "ที่จัดระเบียบ", "กล่องเก็บของ", "อุปกรณ์ครัว", "ที่วางมือถือ", "สายชาร์จ",
-    "ไฟ LED", "โคมไฟ", "ของใช้ในห้องน้ำ", "อุปกรณ์รถยนต์", "ชั้นวางของ",
+    "ไขควง", "ชุดเครื่องมือช่าง", "หูฟังบลูทูธ", "ลำโพงบลูทูธ", "นาฬิกาปลุก",
+    "ถุงสุญญากาศ", "พรมเช็ดเท้า", "ที่แขวนผนัง", "กรรไกร", "อุปกรณ์รถยนต์",
   ];
   const FOOD = /อาหาร|ขนม|น้ำพริก|ซอส|เครื่องปรุง|เครื่องดื่ม|กาแฟ|ชา |วิตามิน|อาหารเสริม/;
   const PAGE_LIMIT = 50;
@@ -53,7 +54,7 @@
       const list = (j && (find(j, ["list", "items", "nodes"]) || [])) || [];
       if (!Array.isArray(list) || !list.length) err = err || ("empty: " + raw.slice(0, 300));
       for (const it of Array.isArray(list) ? list : []) {
-        if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 1500);
+        if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
         const itemId = String(find(it, ["itemid", "item_id", "itemId"]) || "");
         const name = find(it, ["name", "item_name", "title"]) || "";
         if (!itemId || !name || FOOD.test(name) || products[itemId]) continue;
@@ -71,7 +72,9 @@
           shop_name: find(it, ["shop_name", "shopName"]) || "",
           affiliate_link: shopId ? `https://shopee.co.th/product/${shopId}/${itemId}` : "",
           image_urls: img ? [String(img).startsWith("http") ? img : `https://down-th.img.susercontent.com/file/${img}`] : [],
-          commission_rate: pct(find(it, ["seller_commission_rate", "default_commission_rate", "commission_rate", "commissionRate"])),
+          // v2: seller rate มักเป็น "0%" → ใช้ค่าสูงสุดของ default/seller/max (ไม่บวกกัน เพื่อไม่ประเมินเกิน)
+          commission_rate: Math.max(0, ...["default_commission_rate", "seller_commission_rate", "max_commission_rate",
+            "commission_rate", "commissionRate"].map((k) => pct(find(it, [k])) || 0)) || null,
           sales_count: Number(find(it, ["historical_sold", "sold", "sales", "historicalSold"])) || null,
           category: kw,
           price_range: pmin ? (pmax && pmax !== pmin ? `฿${Math.round(pmin)}-${Math.round(pmax)}` : `฿${Math.round(pmin)}`) : "",
