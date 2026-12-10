@@ -13,7 +13,7 @@
 
 | Job | เวลา | คำสั่ง |
 |---|---|---|
-| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` แจ้งเตือนถ้ารอบไหนยังไม่มี package |
+| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify --check-cookie` แจ้งเตือนถ้ารอบไหนยังไม่มี package หรือ cookie Shopee หมดอายุ |
 | `com.stp.picks.mark-published` | 12:15, 21:15 | `pipeline.py mark-published --notify` |
 | `com.stp.picks.import-reports` | ไฟล์ใหม่ใน `click-reports/` | `pipeline.py import-reports --notify` |
 

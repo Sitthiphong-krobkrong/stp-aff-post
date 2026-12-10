@@ -225,3 +225,27 @@ class AttachSubIdLinkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CookieCheckTests(unittest.TestCase):
+    def test_no_probe(self):
+        ok, reason = prepare_assets.check_cookie(Path("/nonexistent"), None)
+        self.assertFalse(ok)
+        self.assertIn("no_probe_item", reason)
+
+    def test_uses_generate_link(self):
+        with patch.object(prepare_assets, "generate_sub_id_link", return_value=(LINK, "ok")) as gen:
+            self.assertEqual(prepare_assets.check_cookie(Path("c.json"), ("123", "77")), (True, "ok"))
+        self.assertEqual(gen.call_args.args[:2], ("123", "77"))
+        with patch.object(prepare_assets, "generate_sub_id_link", return_value=(None, "gql_error: HTTPError")):
+            self.assertEqual(prepare_assets.check_cookie(Path("c.json"), ("1", "2")), (False, "gql_error: HTTPError"))
+
+    def test_find_probe_item_latest_with_shop_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, data in (("2026-12-01_1200-a", {"item_id": "1", "shop_id": "10"}),
+                               ("2026-12-02_1200-b", {"item_id": "2", "shop_id": "20"}),
+                               ("2026-12-03_1200-c", {"item_id": "3"})):
+                (root / name).mkdir()
+                (root / name / "product.json").write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(prepare_assets.find_probe_item([root / "missing", root]), ("2", "20"))

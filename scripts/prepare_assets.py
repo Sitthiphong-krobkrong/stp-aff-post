@@ -83,6 +83,30 @@ def generate_sub_id_link(
     return link, "ok"
 
 
+def check_cookie(cookie_path: Path, probe: tuple[str, str] | None) -> tuple[bool, str]:
+    """ตรวจว่า cookie ยังสร้าง link ได้ — ยิง GraphQL 1 ครั้งด้วยสินค้าที่เคยโพสต์ (สร้าง link อย่างเดียว ไม่นับเป็น click)"""
+    if probe is None:
+        return False, "no_probe_item (ยังไม่มี product.json ที่มี shop_id)"
+    link, reason = generate_sub_id_link(probe[0], probe[1], ("STPPicks", "CookieCheck", probe[0], ""), cookie_path)
+    return (True, "ok") if link else (False, reason)
+
+
+def find_probe_item(roots: list[Path]) -> tuple[str, str] | None:
+    """หา (item_id, shop_id) ล่าสุดจาก product.json ใน roots — ใช้เป็น probe ของ check_cookie"""
+    for root in roots:
+        if not root.exists():
+            continue
+        for pkg in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True):
+            try:
+                data = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            iid, sid = str(data.get("item_id", "")), str(data.get("shop_id", ""))
+            if iid.isdigit() and sid.isdigit():
+                return iid, sid
+    return None
+
+
 def write_skeleton(pkg: Path, pd: dict) -> None:
     """เขียน product.json / post.json / brief.json — ไม่ทับ caption/brief ที่ AI เขียนแล้ว"""
     product = dict(pd)

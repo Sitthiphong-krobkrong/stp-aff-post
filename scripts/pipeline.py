@@ -950,12 +950,19 @@ def run_lifecycle(args) -> int:
 
     if args.command == "check-ready":
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
+        if args.check_cookie:
+            from scripts.prepare_assets import check_cookie, find_probe_item
+            ok, reason = check_cookie(COOKIE_FILE, find_probe_item([SCHEDULED_DIR, PUBLISHED_DIR]))
+            rep["cookie"] = {"ok": ok, "reason": reason}
+            rep["ok"] = rep["ok"] and ok
         print(json.dumps(rep, ensure_ascii=False, indent=2))
         if args.notify and rep["missing"]:
             lifecycle.notify(
                 "STP Picks: package ไม่ครบ",
                 f"ขาด {len(rep['missing'])} รอบ: " + ", ".join(rep["missing"]),
             )
+        if args.notify and not rep.get("cookie", {"ok": True})["ok"]:
+            lifecycle.notify("STP Picks: cookie Shopee ใช้ไม่ได้", f"{rep['cookie']['reason']} — export .shopee_session.json ใหม่")
         return 0 if rep["ok"] else 1
 
     if args.command == "import-reports":
@@ -1083,6 +1090,7 @@ def main():
     cr = sub.add_parser("check-ready", help="เช็คว่าทุกรอบโพสต์ N วันข้างหน้ามี package แล้ว")
     cr.add_argument("--days", type=int, default=2, help="จำนวนวันข้างหน้าที่ตรวจ (default: 2)")
     cr.add_argument("--notify", action="store_true", help="แจ้ง macOS notification ถ้าขาด")
+    cr.add_argument("--check-cookie", action="store_true", help="ตรวจ .shopee_session.json ว่ายังสร้าง link ได้ (GraphQL 1 call)")
 
     ir = sub.add_parser("import-reports", help="import CSV ใหม่ใน click-reports/ (จำ hash ไฟล์ที่ import แล้ว)")
     ir.add_argument("--dir", default="click-reports", help="โฟลเดอร์ report (default: click-reports)")
