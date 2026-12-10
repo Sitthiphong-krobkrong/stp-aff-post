@@ -82,7 +82,10 @@ def _caption(pkg: Path) -> str:
     return (pkg / "caption.txt").read_text(encoding="utf-8").strip()
 
 
-MANUAL_TODO = ["shopee_basket", "ai_label"]  # Graph API ทำไม่ได้ — STP เพิ่มเองใน Business Suite
+# Graph API ปักตะกร้าไม่ได้ — STP เพิ่มเองใน Business Suite
+# ป้าย AI: photos ใส่ผ่าน API (is_ai_generated) ทันทีหลังสร้าง; reel ยังไม่ได้ทดสอบ → ให้ STP ใส่เอง
+# ห้ามแก้โพสต์ผ่าน API หลัง STP ปักตะกร้าแล้ว (ทดสอบ 10 ธ.ค.: ตะกร้าหายหลังแก้)
+MANUAL_TODO = {"photos": ["shopee_basket"], "reel": ["shopee_basket", "ai_label"]}
 
 
 def _image_order(pkg: Path) -> list[Path]:
@@ -101,7 +104,7 @@ def record_scheduled(pkg: Path, kind: str, fb_id: str) -> None:
     post = pkg / "post.json"
     data = json.loads(post.read_text(encoding="utf-8")) if post.exists() else {}
     data.setdefault("fb_scheduled", {})[kind] = fb_id
-    data["fb_manual_pending"] = list(MANUAL_TODO)
+    data["fb_manual_pending"] = list(MANUAL_TODO[kind])
     post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -187,7 +190,11 @@ def run_photos(plan: dict, token: str, session) -> dict:
             ids.append(_post(session, up["url"], token, data=up["data"], files={"source": f})["id"])
     data = dict(plan["feed"]["data"])
     data["attached_media"] = json.dumps([{"media_fbid": i} for i in ids])
-    return {"photo_ids": ids, "post": _post(session, plan["feed"]["url"], token, data=data)}
+    post = _post(session, plan["feed"]["url"], token, data=data)
+    # ใส่ป้าย AI ทันที ก่อน STP ปักตะกร้า (ยืนยันจาก Business Suite 10 ธ.ค. ว่าป้ายขึ้น; API อ่านค่ากลับไม่ได้)
+    url = plan["feed"]["url"].rsplit("/", 2)[0] + "/" + post["id"]
+    ai = _post(session, url, token, data={"is_ai_generated": "true"})
+    return {"photo_ids": ids, "post": post, "ai_label": ai.get("success", False)}
 
 
 def run_reel(plan: dict, token: str, session) -> dict:
@@ -213,7 +220,7 @@ def main() -> int:
     rl.add_argument("--time", default="22:00")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
-    md = sub.add_parser("manual-done", help="STP ปักตะกร้า + ป้าย AI แล้ว → ล้าง fb_manual_pending")
+    md = sub.add_parser("manual-done", help="STP ปักตะกร้าแล้ว → ล้าง fb_manual_pending")
     md.add_argument("--package", required=True)
     args = ap.parse_args()
     if args.kind == "manual-done":
@@ -255,7 +262,7 @@ def main() -> int:
     fb_id = res["post"]["id"] if args.kind == "photos" else res["video_id"]
     record_scheduled(pkg, args.kind, fb_id)
     print(json.dumps({"ok": True, "result": res,
-                      "todo_stp": "เปิดโพสต์ใน Business Suite: ปักตะกร้า Shopee + ใส่ป้าย AI แล้วรัน "
+                      "todo_stp": "เปิดโพสต์ใน Business Suite: " + " + ".join(MANUAL_TODO[args.kind]) + " แล้วรัน "
                                   f"fb_post.py manual-done --package {pkg}"}, ensure_ascii=False, indent=2))
     return 0
 

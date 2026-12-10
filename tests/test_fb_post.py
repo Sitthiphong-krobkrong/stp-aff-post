@@ -82,6 +82,21 @@ class FbPostTest(unittest.TestCase):
             self.assertEqual(fb_post.manual_pending([Path(d)]), [pkg.name])
             self.assertEqual(json.loads(post.read_text())["fb_scheduled"], {"photos": "1_2"})
 
+    def test_run_photos_sets_ai_label_after_feed(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = _pkg(Path(d))
+            plan = fb_post.photo_plan(pkg, "1", "v27.0", now=NOW)
+            s = mock.Mock()
+            s.post.side_effect = [FakeResp({"id": "p1"}), FakeResp({"id": "p2"}),
+                                  FakeResp({"id": "1_9"}), FakeResp({"success": True})]
+            res = fb_post.run_photos(plan, "T", s)
+            last = s.post.call_args_list[3]
+            self.assertTrue(last.args[0].endswith("/v27.0/1_9"))
+            self.assertEqual(last.kwargs["data"]["is_ai_generated"], "true")
+            self.assertTrue(res["ai_label"])
+            fb_post.record_scheduled(pkg, "photos", "1_9")
+            self.assertEqual(json.loads((pkg / "post.json").read_text())["fb_manual_pending"], ["shopee_basket"])
+
 
 if __name__ == "__main__":
     unittest.main()
