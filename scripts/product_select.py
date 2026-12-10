@@ -12,7 +12,7 @@ from scripts.scrape import Product
 
 _RISK_PATH = Path(__file__).resolve().parent.parent / "config" / "image_gen_risk.json"
 
-MIN_COMMISSION_THB = 20.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก (Normal mode)
+MIN_COMMISSION_THB = 10.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก (Normal mode)
 MIN_COMMISSION_THB_FIRST_SALE = 5.0  # First Sale mode — ลดเพื่อเพิ่มโอกาสได้ order แรก
 
 FIRST_SALE_FILTERS = {

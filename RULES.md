@@ -99,7 +99,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 - เปรียบ: ราคา offer, ยอดขาย, อัตราค่าคอมช่องทาง social, ค่าคอมต่อออเดอร์
   `% ลด` = ส่วนลดสินค้า ไม่ใช่ค่าคอม ใช้ `อัตราค่าคอมมิชชัน` เท่านั้น
 
-- **Minimum commission gate: ค่าคอมต่อออเดอร์ (ราคา × social rate) ≥ ฿15**
+- **Minimum commission gate: ค่าคอมต่อออเดอร์ (ราคา × social rate) ≥ ฿10**
   archive ด้วยเหตุผล `commission_below_threshold`; STP override ได้ด้วยตนเอง
 
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง**

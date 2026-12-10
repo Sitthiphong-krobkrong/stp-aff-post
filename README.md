@@ -11,7 +11,7 @@
 ```
 ① SCRAPE    scraper.py + Playwright headless — ดึง product / link / image จาก Shopee Affiliate
     ↓
-② SELECT    mass market gate → commission gate (≥฿15) → image_gen risk → dedup → rank
+② SELECT    mass market gate → commission gate (≥฿10) → image_gen risk → dedup → rank
     ↓           download ref image → resize 512×512 → gen Sub ID → verify link redirect
 ③ CAPTION   Claude อ่าน ref image + SKILL.md → เขียน caption.txt (Thai casual)
     ↓
