@@ -7,7 +7,7 @@ chrome_cookies — อ่าน cookie Shopee Affiliate จาก Chrome profile
 - ไม่ print ค่า cookie ใดๆ — แสดงเฉพาะชื่อ; ไฟล์ output permission 600 (gitignored)
 
 Usage (รันใน Terminal ของ STP เอง — ต้องเข้าถึง Chrome profile + Keychain):
-    python3 scripts/chrome_cookies.py [--profile-name "STP Picks"] [--out .shopee_session.json] [--check]
+    python3 scripts/chrome_cookies.py [--profile-name "Stp.picks.014"] [--out .shopee_session.json] [--check]
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ def read_chrome_cookies(profile_name: str) -> dict[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export Shopee Affiliate cookies from Chrome profile")
-    parser.add_argument("--profile-name", default="STP Picks", help="ชื่อ profile ใน Chrome (default: STP Picks)")
+    parser.add_argument("--profile-name", default="Stp.picks.014", help="ชื่อ profile ใน Chrome (default: Stp.picks.014)")
     parser.add_argument("--out", default=".shopee_session.json", help="ไฟล์ output (gitignored)")
     parser.add_argument("--check", action="store_true", help="รัน check-ready --check-cookie ต่อทันที")
     args = parser.parse_args()
