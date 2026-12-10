@@ -1,4 +1,5 @@
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,8 +10,23 @@ from PIL import Image
 from scripts import qa_assemble
 
 
-SNAPSHOT = Path(__file__).resolve().parent.parent / "reports/evidence/T01-A/test-package"
+SNAPSHOT = Path(__file__).resolve().parent / "fixtures/T01-A/test-package"
 REAL_FIXTURE = Path(__file__).resolve().parent.parent / "output/research/image-tests/T01-A-2026-12-05-kades"
+
+
+def _real_images_with_fixture_metadata(dest: Path) -> Path:
+    """ใช้ images จริงของ T01-A (local, git-ignored) คู่กับ metadata จาก committed fixture
+    — กัน test พังเพราะ caption/post ใน output/ ที่เป็น local data ล้าหลัง rule ปัจจุบัน"""
+    source = dest / "source"
+    for sub in ("generated", "original"):
+        (source / sub).mkdir(parents=True)
+    for name in qa_assemble.IMAGE_NAMES:
+        shutil.copy2(REAL_FIXTURE / "generated" / name, source / "generated" / name)
+    for name in ("listing-reference.webp", "ref-512.webp"):
+        shutil.copy2(REAL_FIXTURE / "original" / name, source / "original" / name)
+    for name in ("product.json", "post.json", "caption.txt"):
+        shutil.copy2(SNAPSHOT / name, source / name)
+    return source
 
 
 class QAAssembleTests(unittest.TestCase):
@@ -63,7 +79,8 @@ class QAAssembleTests(unittest.TestCase):
     def test_real_t01_a_images_and_metadata_pass_when_available(self):
         if not (REAL_FIXTURE / "generated/01-hero.png").is_file():
             self.skipTest("Full T01-A images are local and ignored by git")
-        result, code = qa_assemble.run(REAL_FIXTURE, None, check_only=True, require_live=False)
+        source = _real_images_with_fixture_metadata(self.root / "real")
+        result, code = qa_assemble.run(source, None, check_only=True, require_live=False)
         self.assertEqual(code, 0, result)
         self.assertEqual(result["checked_images"], 4)
 
@@ -344,10 +361,12 @@ class DHashTests(unittest.TestCase):
         """T01-A images จริงต้องไม่มี near-duplicate warning ที่ threshold=8"""
         if not (REAL_FIXTURE / "generated/01-hero.png").is_file():
             self.skipTest("Full T01-A images are local and ignored by git")
-        result, code = qa_assemble.run(
-            REAL_FIXTURE, None, check_only=True, require_live=False,
-            dhash_threshold=qa_assemble.DHASH_DEFAULT_THRESHOLD,
-        )
+        with tempfile.TemporaryDirectory() as directory:
+            source = _real_images_with_fixture_metadata(Path(directory))
+            result, code = qa_assemble.run(
+                source, None, check_only=True, require_live=False,
+                dhash_threshold=qa_assemble.DHASH_DEFAULT_THRESHOLD,
+            )
         self.assertEqual(code, 0, result)
         self.assertEqual(result["near_duplicate_warnings"], [])
 
