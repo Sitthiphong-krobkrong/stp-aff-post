@@ -154,5 +154,87 @@ class NameSimilarityDedupTests(unittest.TestCase):
         self.assertFalse(pipeline._names_similar("ถ้วย", "ร่ม"))
 
 
+class NameSimilarityStopTokenTests(unittest.TestCase):
+    """ตรวจ stop tokens ที่เพิ่มใน 51fdd66 — token ร่วมที่เป็น compat spec / generic word / brand
+    ต้องไม่ทำให้สินค้าต่างประเภทถูก dedup ทิ้ง (false positive)
+    ชื่อทดสอบมี token มากพอให้ Jaccard < 0.25 เพื่อแยกผลของ stop token โดยตรง"""
+
+    def test_shared_iphone_compat_not_similar(self):
+        """iphone เป็นแค่สเปคความเข้ากันได้ — สายชาร์จ vs ขาตั้ง ต่างประเภท"""
+        self.assertFalse(pipeline._names_similar(
+            "Lightning Cable iPhone fast charge 2m braided",
+            "Tripod stand iPhone bluetooth remote 160cm",
+        ))
+
+    def test_shared_samsung_android_compat_not_similar(self):
+        """samsung/android เป็นสเปคความเข้ากันได้ — ไม่ใช่ประเภทสินค้า"""
+        self.assertFalse(pipeline._names_similar(
+            "USB-C cable Samsung Android 3A nylon",
+            "Earbuds wireless Samsung Android noise cancel",
+        ))
+
+    def test_shared_ipad_compat_not_similar(self):
+        """ipad เป็นสเปคความเข้ากันได้ — stylus vs keyboard case ต่างประเภท"""
+        self.assertFalse(pipeline._names_similar(
+            "Stylus pencil iPad palm rejection magnetic",
+            "Folio cover iPad leather smart sleep",
+        ))
+
+    def test_shared_phone_word_not_similar(self):
+        """phone เป็นคำทั่วไปของอุปกรณ์เสริมโทรศัพท์ — ไม่ระบุประเภท"""
+        self.assertFalse(pipeline._names_similar(
+            "Car phone mount dashboard magnetic suction",
+            "Waterproof phone pouch swimming lanyard clear",
+        ))
+
+    def test_shared_holder_word_not_similar(self):
+        """holder เป็น function word ทั่วไป — ที่ใส่แปรงสีฟัน vs ที่ใส่ปากกา"""
+        self.assertFalse(pipeline._names_similar(
+            "Toothbrush holder bathroom wall automatic dispenser",
+            "Pencil holder desk organizer wooden office",
+        ))
+
+    def test_shared_liner_word_not_similar(self):
+        """liner เป็น function word ทั่วไป — แผ่นรองหม้อทอด vs ถุงรองถังขยะ"""
+        self.assertFalse(pipeline._names_similar(
+            "Airfryer silicone liner reusable round 20cm",
+            "Trash bin liner bags biodegradable 30 rolls",
+        ))
+
+    def test_same_brand_seagull_different_type_not_similar(self):
+        """Seagull เป็นแบรนด์ที่มีหลายประเภท — food chopper ≠ silicone liner"""
+        self.assertFalse(pipeline._names_similar(
+            "Seagull food chopper electric garlic 300ml",
+            "Seagull silicone liner airfryer reusable baking",
+        ))
+
+    def test_shared_thai_attribute_not_similar(self):
+        """ติดผนัง/กันน้ำ เป็น attribute ทั่วไป — ไม่ระบุประเภทสินค้า"""
+        self.assertFalse(pipeline._names_similar(
+            "ไฟ led ติดผนัง กันน้ำ โซล่าเซลล์ สวน ทางเดิน",
+            "กล่องเบรกเกอร์ ติดผนัง กันน้ำ ปลั๊กไฟ ภายนอก อาคาร",
+        ))
+
+    def test_same_type_with_iphone_still_similar(self):
+        """มี stop token ร่วม แต่ประเภทเดียวกัน (keyword สายชาร์จ) → ยัง similar"""
+        self.assertTrue(pipeline._names_similar(
+            "สายชาร์จ iPhone 1m",
+            "สายชาร์จ Type-C Samsung fast",
+        ))
+
+    def test_same_brand_seagull_same_model_still_similar(self):
+        """Seagull แต่ชื่อรุ่น/ประเภทเดียวกัน (frother) → ยัง similar"""
+        self.assertTrue(pipeline._names_similar(
+            "Seagull milk frother electric handheld",
+            "Seagull frother rechargeable foam whisk",
+        ))
+
+    def test_stop_tokens_registered(self):
+        """guard: stop tokens จาก 51fdd66 ต้องยังอยู่ใน _STOP_TOKENS"""
+        expected = {"iphone", "android", "samsung", "ipad", "phone",
+                    "holder", "liner", "seagull", "ติดผนัง", "กันน้ำ"}
+        self.assertTrue(expected <= pipeline._STOP_TOKENS)
+
+
 if __name__ == "__main__":
     unittest.main()
