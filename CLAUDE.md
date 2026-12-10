@@ -1,6 +1,5 @@
 # stp-aff-post — Claude Code Instructions
 
-> **อ่าน `MEMORY.md` ก่อนเสมอ** — shared memory ระหว่าง Claude และ Codex
 > **อ่าน `RULES.md`** — shared rules ทั้งหมดอยู่ที่นั่น; ไฟล์นี้มีเฉพาะ Claude-specific
 
 ---
