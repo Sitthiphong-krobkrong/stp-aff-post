@@ -12,6 +12,9 @@ __pycache__/
 *.pyc
 .venv/
 
+# Browser automation profile
+.browser-profile/
+
 # macOS
 .DS_Store
 
@@ -23,3 +26,4 @@ stp_aff_post.egg-info/
 
 # SQLite databases (local state)
 *.db
+.playwright-cli/

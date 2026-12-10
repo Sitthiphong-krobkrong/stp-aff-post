@@ -24,7 +24,7 @@ PRODUCT_LIST_URLS = [
 ]
 
 
-PROFILE_DIR = str(Path(__file__).resolve().parent.parent / "output" / ".browser-profile")
+PROFILE_DIR = str(Path(__file__).resolve().parent.parent / ".browser-profile")
 
 # Stealth config — ซ่อน automation flags ให้ดูเหมือน browser จริง
 STEALTH = Stealth(
