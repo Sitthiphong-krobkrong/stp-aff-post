@@ -19,7 +19,9 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 6. IMAGE     Codex           image_gen ตาม prompt ใน image-generation.md
 7. QA        script + AI     pipeline.py qa --check-only → AI visual QA + callout → overlay.py
                                                                      → rules/qa-package.md
-8. SCHEDULE  STP             ตั้งเวลา Facebook → pipeline.py mark-scheduled --date D
+8. SCHEDULE  script + STP    fb_post.py photos --package <dir> --live (ตั้งเวลา + ป้าย AI อัตโนมัติ)
+                             → STP ปักตะกร้า Shopee ใน Business Suite (ขั้นสุดท้าย)
+                             → fb_post.py manual-done --package <dir> → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)
                              → STP ทำ Reels ใน Google Flow เอง, โพสต์ 22:00   → rules/video.md
 9. PUBLISH   launchd         mark-published 12:15/21:15, import-reports, check-ready 08:00
@@ -39,7 +41,9 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 ## Hard boundaries
 
-- STP ตั้งเวลาโพสต์ล่วงหน้าผ่าน Facebook หลัง package ผ่าน QA; ห้ามเผยแพร่ทันที
+- ตั้งเวลาโพสต์ล่วงหน้าหลัง package ผ่าน QA เท่านั้น (fb_post.py --live ต้องได้ OK จาก STP); ห้ามเผยแพร่ทันที
+- ลำดับต่อโพสต์: API ตั้งเวลา + ป้าย AI → STP ปักตะกร้า Shopee เป็นขั้นสุดท้าย → **ห้ามแก้โพสต์นั้นผ่าน API อีก**
+  (แก้หลังปักตะกร้าแล้วตะกร้าหาย — ทดสอบ 10 ธ.ค. 2026); check-ready เตือนจนกว่าจะรัน manual-done
 - ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลา
 - ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
 - ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
