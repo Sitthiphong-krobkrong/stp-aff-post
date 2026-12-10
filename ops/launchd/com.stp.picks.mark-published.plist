@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stp.picks.mark-published</string>
+  <key>ProgramArguments</key><array>
+    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>mark-published</string><string>--notify</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONIOENCODING</key><string>utf-8</string>
+  </dict>
+  <!-- 12:15 และ 21:15 (เวลาเครื่อง = Asia/Bangkok) หลังรอบโพสต์ 12:00 / 21:00 -->
+  <key>StartCalendarInterval</key><array>
+    <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>15</integer></dict>
+    <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>15</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.mark-published.log</string>
+  <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.mark-published.log</string>
+</dict>
+</plist>
