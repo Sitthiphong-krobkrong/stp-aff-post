@@ -10,3 +10,9 @@
   banned phrase, emoji, bullet, style label — ค่าทั้งหมดอยู่ที่ `scripts/caption_lint.py`
   `--sync` แก้บรรทัดพิกัดให้ตรง link ล่าสุด และเขียน caption เข้า `post.json` เมื่อผ่าน
 - แก้เฉพาะ error ที่ lint แจ้ง ไม่ต้องเขียนใหม่ทั้งหมด
+
+## A/B variant (caption hook)
+- `prepare` ใส่ `ab_variant` (A/B สลับกัน, เก็บใน data/ab_state.json) ลง product.json
+- A/B ทีละตัวแปร: เขียน hook 2 แบบ (A = เดิม, B = อีกแบบ) แล้วใช้แบบที่ตรงกับ `ab_variant`
+- Sub ID field 5 = variant (ใส่ตอนสร้าง link: STPPicks-Type-itemid-FB<date>-A)
+- ดูผล: `python3 scripts/pipeline.py ab-report`

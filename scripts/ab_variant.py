@@ -1,0 +1,81 @@
+"""Caption A/B: assign variant (A/B) per post, encode in Sub ID field 5, report clicks by variant."""
+
+import csv
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATE_FILE = ROOT / "data" / "ab_state.json"
+VARIANTS = ("A", "B")
+# report display: STPPicks-Type-itemid-FB20261213-A  (field 5 = variant)
+_ITEM_RE = re.compile(r"^\d{8,}$")
+_SUB_COL = ("sub_id", "sub id", "subid")
+
+
+def _load(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def assign_variant(item_id: str, *, state_file: Path = STATE_FILE) -> str:
+    """Alternate A/B ตามจำนวนที่ assign ไปแล้ว; item เดิมได้ variant เดิมเสมอ"""
+    state = _load(state_file)
+    assigned = state.setdefault("assigned", {})
+    key = str(item_id)
+    if key not in assigned:
+        counts = Counter(assigned.values())
+        assigned[key] = min(VARIANTS, key=lambda v: (counts[v], v))
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    return assigned[key]
+
+
+def parse_variant(sub_id: str) -> str | None:
+    """ดึง variant จาก Sub_id (field 5); None ถ้าไม่มี (post เดิมก่อนมี A/B)"""
+    tokens = (sub_id or "").strip().split("-")
+    for i, t in enumerate(tokens):
+        if _ITEM_RE.match(t) or re.match(r"^\d{8,}FB\d{8}$", t):
+            rest = [x for x in tokens[i + 1:] if x]
+            if rest and rest[-1] in VARIANTS and len(rest) >= 2:
+                return rest[-1]
+            return None
+    return None
+
+
+def report(csv_dir: Path = ROOT / "click-reports") -> dict[str, dict]:
+    """join click-reports/*.csv ตาม variant; dedup ด้วยรหัสคลิก. คืน {variant: {clicks, items}}"""
+    seen: set[str] = set()
+    out: dict[str, dict] = {}
+    for p in sorted(Path(csv_dir).glob("*.csv")):
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            rd = csv.DictReader(f)
+            hdr = rd.fieldnames or []
+            col = next((h for h in hdr if h.strip().lower() in _SUB_COL), None)
+            if not col:
+                continue
+            for row in rd:
+                cid = (row.get(hdr[0]) or "").strip()
+                if cid and cid in seen:
+                    continue
+                seen.add(cid)
+                v = parse_variant(row.get(col, "")) or "none"
+                d = out.setdefault(v, {"clicks": 0, "items": set()})
+                d["clicks"] += 1
+                m = re.search(r"\d{8,}", row.get(col, ""))
+                if m:
+                    d["items"].add(m.group(0))
+    return out
+
+
+def print_report(csv_dir: Path = ROOT / "click-reports") -> None:
+    data = report(csv_dir)
+    print("variant  clicks  items  clicks/item")
+    for v in sorted(data):
+        d = data[v]
+        n = len(d["items"]) or 1
+        print(f"{v:<8} {d['clicks']:>6} {len(d['items']):>6}  {d['clicks'] / n:>6.1f}")
+    print("(none = post เดิมก่อนมี A/B; sample เล็ก อย่าสรุปจนกว่าจะมีหลายสิบ click ต่อ variant)")

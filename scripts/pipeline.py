@@ -44,6 +44,7 @@ from scripts.product_type import infer_type_family, type_key
 from scripts.product_select import (
     commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, normal_gate_pass, rank_products,
 )
+from scripts.ab_variant import assign_variant, print_report as ab_print_report
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
 from scripts.prepare_assets import (
@@ -689,6 +690,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
             "sub_id_3": s3,
             "sub_id_4": s4,
             "sub_id": f"{s1}-{s2}-{s3}-{s4}",
+            "ab_variant": assign_variant(product.item_id),  # caption A/B (sub id field 5)
             "reference_images": [],  # จะ populate หลัง download
             "output_dir": "",        # จะ populate หลัง download
         })
@@ -1252,6 +1254,8 @@ def main():
     ir.add_argument("--dir", default="click-reports", help="โฟลเดอร์ report (default: click-reports)")
     ir.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อ import")
 
+    sub.add_parser("ab-report", help="สรุป click ตาม caption variant A/B (join click-reports/)")
+
     # AI work queue + deterministic helpers ของ caption/brief
     q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
     q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
@@ -1291,6 +1295,10 @@ def main():
         raise SystemExit(run_daily_shortlist(args))
     if args.command in ("queue", "lint-caption", "render-brief"):
         raise SystemExit(run_ai_helpers(args))
+    if args.command == "ab-report":
+        ab_print_report()
+        return 0
+
     if args.command in LIFECYCLE_COMMANDS:
         raise SystemExit(run_lifecycle(args))
     if args.command == "check-candidate":
