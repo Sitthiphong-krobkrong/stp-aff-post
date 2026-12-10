@@ -106,6 +106,11 @@ def apply_links(links_path: Path, packages: list[Path], verify=None) -> dict:
         product["affiliate_link_destination_check"] = res[0].to_dict()
         if entry.get("sub_id"):
             product["sub_id"] = entry["sub_id"]
+            from scripts.ab_variant import parse_variant, record_variant
+            variant = parse_variant(entry["sub_id"])
+            if variant:
+                product["ab_variant"] = variant
+                record_variant(str(product["item_id"]), variant)
         pf.write_text(json.dumps(product, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         post = pkg / "post.json"
         if post.exists():

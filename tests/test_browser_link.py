@@ -43,8 +43,12 @@ class BrowserLinkTest(unittest.TestCase):
             self.assertEqual(apply_links(links, [pkg], verify=lambda pairs: [bad]), {"p": "verify_failed"})
             # ไฟล์จาก offer_snippet (products + links) ใช้ได้เหมือนกัน
             scrape = Path(d) / "offer-scrape.json"
-            scrape.write_text(json.dumps({"products": [], "links": {"1": {"link": "https://s.shopee.co.th/XyZ"}}}))
-            self.assertEqual(apply_links(scrape, [pkg], verify=lambda pairs: [ok]), {"p": "ok"})
+            scrape.write_text(json.dumps({"products": [], "links": {"1": {
+                "link": "https://s.shopee.co.th/XyZ", "sub_id": "STPPicks-Box-11111111-FB20261217-B"}}}))
+            with mock.patch("scripts.ab_variant.record_variant") as rec:
+                self.assertEqual(apply_links(scrape, [pkg], verify=lambda pairs: [ok]), {"p": "ok"})
+            rec.assert_called_once_with("1", "B")
+            self.assertEqual(json.loads((pkg / "product.json").read_text())["ab_variant"], "B")
 
 
 if __name__ == "__main__":

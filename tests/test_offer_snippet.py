@@ -3,14 +3,18 @@ import json
 import re
 import unittest
 from datetime import date
+from unittest import mock
 
 from scripts import offer_snippet
 
 
 class OfferSnippetTests(unittest.TestCase):
     def test_parse_force(self):
-        self.assertEqual(offer_snippet.parse_force("123:77:knife_sharpener:2026-12-16"),
-                         ["123", "77", "KnifeSharpener", "FB20261216"])
+        with mock.patch("scripts.ab_variant.assign_variant", return_value="B"):
+            self.assertEqual(offer_snippet.parse_force("123:77:knife_sharpener:2026-12-16"),
+                             ["123", "77", "KnifeSharpener", "FB20261216", "B"])
+        # variant จาก product.json มาก่อน
+        self.assertEqual(offer_snippet.parse_force("123:77:x:2026-12-16", "A")[4], "A")
 
     def test_build_snippet_embeds_config(self):
         cfg = offer_snippet.build_config(date(2026, 12, 16), [["1", "2", "X", "FB20261215"]],

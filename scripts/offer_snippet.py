@@ -61,10 +61,11 @@ def _exclude_ids() -> set[str]:
     return set(map(str, pipeline._get_posted_item_ids() | pipeline._get_in_use_item_ids())) | veto_ids
 
 
-def parse_force(spec: str) -> list[str]:
-    """item_id:shop_id:product_type:YYYY-MM-DD → [item_id, shop_id, Slug, FBYYYYMMDD]"""
-    iid, shop, ptype, d = spec.split(":")
-    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}"]
+def parse_force(spec: str, variant: str | None = None) -> list[str]:
+    """item_id:shop_id:product_type:YYYY-MM-DD → [item_id, shop_id, Slug, FBYYYYMMDD, A|B] (field 5 = caption A/B)"""
+    from scripts.ab_variant import assign_variant
+    iid, shop, ptype, d = spec.split(":")[:4]
+    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", variant or assign_variant(iid)]
 
 
 def force_from_pick(alias: str, root: Path = Path("output")) -> list[str]:
@@ -81,7 +82,12 @@ def force_from_pick(alias: str, root: Path = Path("output")) -> list[str]:
         raise SystemExit(f"--pick {alias}: เจอ {len(hits)} pack (ต้องเจอ 1)")
     j = next(iter(hits.values()))
     shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
-    return parse_force(f"{j['item_id']}:{shop}:{alias}:{j['target_post_date']}")
+    return parse_force(f"{j['item_id']}:{shop}:{alias}:{j['target_post_date']}", j.get("ab_variant"))
+
+
+def _next_variant() -> str:
+    from scripts.ab_variant import next_variant
+    return next_variant()
 
 
 def build_config(link_date: date | None, force: list[list[str]], keywords: list[list[str]],
@@ -94,6 +100,7 @@ def build_config(link_date: date | None, force: list[list[str]], keywords: list[
             "min_price": NORMAL_FILTERS["min_price"], "max_price": NORMAL_FILTERS["max_price"],
             "min_sales": NORMAL_FILTERS["min_sales"], "min_commission_thb": MIN_COMMISSION_THB,
             "min_rating": MIN_RATING,
+            "start_variant": _next_variant(),
         }
         if not link_date:
             link["top_n"] = 0  # สร้าง link เฉพาะตัว force

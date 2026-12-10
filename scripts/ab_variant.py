@@ -34,6 +34,22 @@ def assign_variant(item_id: str, *, state_file: Path = STATE_FILE) -> str:
     return assigned[key]
 
 
+def record_variant(item_id: str, variant: str, *, state_file: Path = STATE_FILE) -> None:
+    """บันทึก variant ที่ฝังใน link แล้ว (link เป็นตัวจริง — ใช้ตอน apply link จาก snippet)"""
+    if variant not in VARIANTS:
+        return
+    state = _load(state_file)
+    state.setdefault("assigned", {})[str(item_id)] = variant
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def next_variant(*, state_file: Path = STATE_FILE) -> str:
+    """variant ที่ถูกใช้น้อยกว่า (ใช้เป็นจุดเริ่มสลับ A/B ใน snippet)"""
+    counts = Counter(_load(state_file).get("assigned", {}).values())
+    return min(VARIANTS, key=lambda v: (counts[v], v))
+
+
 def parse_variant(sub_id: str) -> str | None:
     """ดึง variant จาก Sub_id (field 5); None ถ้าไม่มี (post เดิมก่อนมี A/B)"""
     tokens = (sub_id or "").strip().split("-")

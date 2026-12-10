@@ -14,5 +14,5 @@
 ## A/B variant (caption hook)
 - `prepare` ใส่ `ab_variant` (A/B สลับกัน, เก็บใน data/ab_state.json) ลง product.json
 - A/B ทีละตัวแปร: เขียน hook 2 แบบ (A = เดิม, B = อีกแบบ) แล้วใช้แบบที่ตรงกับ `ab_variant`
-- Sub ID field 5 = variant (ใส่ตอนสร้าง link: STPPicks-Type-itemid-FB<date>-A)
+- Sub ID field 5 = variant: `offer_snippet.py` ใส่ให้เอง (--pick ใช้ ab_variant ใน product.json; candidate สลับ A/B) และ `browser_link.py --apply` บันทึก variant จาก link ลง product.json + data/ab_state.json — เขียน hook ตาม `ab_variant` หลัง apply link
 - ดูผล: `python3 scripts/pipeline.py ab-report`

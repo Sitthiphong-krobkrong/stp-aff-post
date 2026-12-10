@@ -315,5 +315,21 @@ class PostTimesConstantTests(unittest.TestCase):
         self.assertEqual(len(pipeline.POST_TIMES), 2)
 
 
+
+# กัน test เขียนทับ data/ab_state.json จริง (prepare เรียก assign_variant)
+_ab_patch = None
+
+
+def setUpModule():
+    global _ab_patch
+    from unittest import mock as _m
+    from scripts import pipeline as _p
+    _ab_patch = _m.patch.object(_p, "assign_variant", lambda item_id, **kw: "A")
+    _ab_patch.start()
+
+
+def tearDownModule():
+    _ab_patch.stop()
+
 if __name__ == "__main__":
     unittest.main()

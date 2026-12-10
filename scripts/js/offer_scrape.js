@@ -128,14 +128,16 @@
       .slice(0, L.top_n);
     const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
     // force = ตัวที่ STP เลือกแล้ว (มี pack รออยู่) [item_id, shop_id, slug, sub4] ทำก่อน
-    const jobs = (CFG.force || []).concat(cands.map((p) => [p.item_id, p.shop_id, slugOf[p.item_id] || "Item", L.sub4]));
-    for (const [itemId, shopId, slug, sub4] of jobs) {
+    // field 5 = caption A/B variant (force มาจาก product.json; candidate สลับ A/B เริ่มจาก start_variant)
+    const alt = (i) => ((L.start_variant === "B") === (i % 2 === 0) ? "B" : "A");
+    const jobs = (CFG.force || []).concat(cands.map((p, i) => [p.item_id, p.shop_id, slugOf[p.item_id] || "Item", L.sub4, alt(i)]));
+    for (const [itemId, shopId, slug, sub4, sub5] of jobs) {
       if (links[itemId]) continue;
-      const sub = ["STPPicks", slug, String(itemId), sub4];
+      const sub = ["STPPicks", slug, String(itemId), sub4].concat(sub5 ? [sub5] : []);
       const body = { operationName: "batchGetProductOfferLink", query: L.query, variables: {
         productOfferLinkParams: [{ itemId: String(itemId), shopId: Number(shopId) || shopId, trace: "" }],
         sourceCaller: "WEB_SITE_CALLER",
-        advancedLinkParams: { subId1: sub[0], subId2: sub[1], subId3: sub[2], subId4: sub[3], subId5: "" } } };
+        advancedLinkParams: { subId1: sub[0], subId2: sub[1], subId3: sub[2], subId4: sub[3], subId5: sub[4] || "" } } };
       try {
         const r = await fetch(L.url, { method: "POST", credentials: "include",
           headers: { "Content-Type": "application/json", "x-csrftoken": csrf }, body: JSON.stringify(body) });
