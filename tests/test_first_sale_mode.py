@@ -41,8 +41,8 @@ def _product(
 
 class FirstSaleConstantsTests(unittest.TestCase):
     def test_normal_commission_gate_unchanged(self):
-        """Normal mode gate ต้องยังเป็น 20 THB"""
-        self.assertEqual(MIN_COMMISSION_THB, 20.0)
+        """Normal mode gate ต้องยังเป็น 10 THB (RULES.md)"""
+        self.assertEqual(MIN_COMMISSION_THB, 10.0)
 
     def test_first_sale_commission_gate_is_5(self):
         self.assertEqual(MIN_COMMISSION_THB_FIRST_SALE, 5.0)
@@ -270,7 +270,7 @@ class PipelineModeIntegrationTests(unittest.TestCase):
         self.assertIn("price_above_first_sale_max", reason)
 
     def test_normal_commission_gate_allows_high_price(self):
-        """สินค้าราคา 500 ฿ comm 10% = ฿50 ต้องผ่าน normal gate (>= ฿20)"""
+        """สินค้าราคา 500 ฿ comm 10% = ฿50 ต้องผ่าน normal gate (>= ฿10)"""
         from scripts.product_select import commission_gate_pass
         p = _product("500", 10.0, 4.8, 50, 500)
         passed, _ = commission_gate_pass(p)

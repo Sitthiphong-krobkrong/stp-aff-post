@@ -45,7 +45,7 @@ class ParseMinPriceTests(unittest.TestCase):
 
 
 class CommissionGateTests(unittest.TestCase):
-    """ตรวจ commission_gate_pass() ตาม acceptance: ≥ ฿20 ผ่าน, < ฿20 ไม่ผ่าน"""
+    """ตรวจ commission_gate_pass() ตาม acceptance: ≥ ฿10 ผ่าน, < ฿10 ไม่ผ่าน"""
 
     def test_above_threshold_passes(self):
         """200 THB × 15% = 30 THB → pass"""
@@ -55,14 +55,14 @@ class CommissionGateTests(unittest.TestCase):
         self.assertEqual(reason, "")
 
     def test_exactly_threshold_passes(self):
-        """200 THB × 10% = 20 THB → ผ่านพอดี (>= 20)"""
-        p = _product("200", 10.0)
+        """100 THB × 10% = 10 THB → ผ่านพอดี (>= 10)"""
+        p = _product("100", 10.0)
         passed, reason = commission_gate_pass(p)
         self.assertTrue(passed)
 
     def test_below_threshold_fails(self):
-        """100 THB × 10% = 10 THB → ไม่ผ่าน"""
-        p = _product("100-200", 10.0)
+        """95 THB × 10% = 9.5 THB → ไม่ผ่าน"""
+        p = _product("95-200", 10.0)
         passed, reason = commission_gate_pass(p)
         self.assertFalse(passed)
         self.assertIn("commission_below_threshold", reason)
@@ -95,8 +95,9 @@ class CommissionGateTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertIn("commission_below_threshold", reason)
 
-    def test_min_commission_constant_is_20(self):
-        self.assertEqual(MIN_COMMISSION_THB, 20.0)
+    def test_min_commission_constant_is_10(self):
+        """Normal mode gate = ฿10 ตาม RULES.md (ลดจาก ฿20 ใน a18a73d)"""
+        self.assertEqual(MIN_COMMISSION_THB, 10.0)
 
 
 if __name__ == "__main__":
