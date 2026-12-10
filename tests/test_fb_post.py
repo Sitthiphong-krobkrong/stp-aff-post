@@ -64,6 +64,13 @@ class FbPostTest(unittest.TestCase):
             feed_data = s.post.call_args_list[2].kwargs["data"]
             self.assertEqual(json.loads(feed_data["attached_media"]), [{"media_fbid": "p1"}, {"media_fbid": "p2"}])
 
+    def test_resolve_page_token(self):
+        s = mock.Mock()
+        s.get.return_value = FakeResp({"access_token": "PAGE", "id": "1"})
+        self.assertEqual(fb_post.resolve_page_token(s, "USER", "1", "v27.0"), "PAGE")
+        s.get.return_value = FakeResp({"error": {"message": "x"}}, 400)
+        self.assertEqual(fb_post.resolve_page_token(s, "USER", "1", "v27.0"), "USER")
+
 
 if __name__ == "__main__":
     unittest.main()

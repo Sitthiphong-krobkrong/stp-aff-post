@@ -1,7 +1,8 @@
 """
 fb_post — ตั้งเวลาโพสต์ Facebook Page ผ่าน Graph API (default = dry-run, ไม่ยิงจริง)
 
-Env (.env, git-ignored): FB_PAGE_ID, FB_PAGE_TOKEN, FB_GRAPH_VERSION (default v27.0)
+Env (.env, git-ignored, chmod 600): FB_PAGE_ID, FB_PAGE_TOKEN, FB_GRAPH_VERSION (default v27.0)
+FB_PAGE_TOKEN เป็น user token ได้ (scope pages_manage_posts) — ตอน --live จะขอ page token ให้เอง
 ห้าม print / log token — plan ที่แสดงจะ mask เป็น "***"
 
 Photos (multi-photo scheduled post) — อ้างอิง Page Photos + Pages API Posts docs:
@@ -140,6 +141,13 @@ def _post(session, url: str, token: str, **kw) -> dict:
     return body
 
 
+def resolve_page_token(session, token: str, page_id: str, version: str) -> str:
+    """FB_PAGE_TOKEN เป็น user token ก็ได้: ขอ page token ของ page_id (read-only) ถ้าได้ใช้อันนั้น"""
+    r = session.get(f"{GRAPH}/{version}/{page_id}", params={"fields": "access_token", "access_token": token}, timeout=30)
+    body = r.json() if r.content else {}
+    return body.get("access_token") or token
+
+
 def run_photos(plan: dict, token: str, session) -> dict:
     ids = []
     for up in plan["uploads"]:
@@ -198,6 +206,7 @@ def main() -> int:
     import requests
     with requests.Session() as s:
         try:
+            token = resolve_page_token(s, token, page_id, version)
             res = run_photos(plan, token, s) if args.kind == "photos" else run_reel(plan, token, s)
         except RuntimeError as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
