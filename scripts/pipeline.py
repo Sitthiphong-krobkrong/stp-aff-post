@@ -347,8 +347,8 @@ def prepare(target_date: str, count: int = 3, mode: str = "normal"):
     for i, product in enumerate(selected):
         slot_time = POST_TIMES[i] if i < len(POST_TIMES) else POST_TIMES[-1]
         caption = generate_caption(product)
-        sub_id_1, sub_id_2 = generate_sub_id_fields(
-            product.item_id or product.name[:10], post_date=target,
+        s1, s2, s3, s4 = generate_sub_id_fields(
+            product.product_type or product.item_id, product.item_id, post_date=target,
         )
 
         products_data.append({
@@ -364,9 +364,11 @@ def prepare(target_date: str, count: int = 3, mode: str = "normal"):
             "target_post_date": target_date,
             "target_post_time": slot_time,
             "caption": caption,
-            "sub_id_1": sub_id_1,
-            "sub_id_2": sub_id_2,
-            "sub_id": f"{sub_id_1}-{sub_id_2}",
+            "sub_id_1": s1,
+            "sub_id_2": s2,
+            "sub_id_3": s3,
+            "sub_id_4": s4,
+            "sub_id": f"{s1}-{s2}-{s3}-{s4}",
             "reference_images": [],  # จะ populate หลัง download
             "output_dir": "",        # จะ populate หลัง download
         })

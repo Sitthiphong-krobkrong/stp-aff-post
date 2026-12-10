@@ -27,6 +27,17 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 
 3. LINK     — สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed
               ก่อน caption และ image gen เสมอ
+              **Sub ID format** (ขั้นกว่า, 4 fields):
+
+              | Field   | ค่า                          | ตัวอย่าง            |
+              |---------|------------------------------|---------------------|
+              | Sub_id 1 | `STPPicks`                  | `STPPicks`          |
+              | Sub_id 2 | PascalCase ของ product_type  | `VegetableSlicer`   |
+              | Sub_id 3 | item_id (ตัวเลข)             | `26235515484`       |
+              | Sub_id 4 | `FB` + วันโพสต์ YYYYMMDD    | `FB20261213`        |
+
+              Report แสดง: `STPPicks-VegetableSlicer-26235515484-FB20261213---`
+              Script: `scripts/batch_link.py` / `scripts/sub_id.py`
 
 4. CAPTION  — ดาวน์โหลด + เปิดดู ref image จริงก่อนเสมอ จึงค่อยเขียน caption
 

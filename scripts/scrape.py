@@ -23,6 +23,7 @@ class Product:
     sales_count: int | None = None
     category: str = ""
     item_id: str = ""
+    product_type: str = ""  # snake_case slug เช่น vegetable_slicer, tumbler
     price_range: str = ""  # เก็บเป็น string range เช่น "199-299" (ไม่โพสต์ ใช้ reference)
     rating: float | None = None  # คะแนนเฉลี่ยจาก listing เช่น 4.8
     review_count: int | None = None  # จำนวนรีวิวจาก listing
