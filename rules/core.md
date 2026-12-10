@@ -32,6 +32,9 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 เลือกสินค้าล่วงหน้า: `pipeline.py daily-shortlist --days-ahead 3 --notify` บันทึก `output/.handoff/shortlist-<date>.json`
 ให้ STP veto ก่อน prepare (launchd 07:30 ทุกวัน)
 
+เวลา + token ทุกรอบ: `pipeline.py run-log --days N` (log ที่ `output/logs/run_log.jsonl`; script = 0 token,
+codex นับจาก "tokens used", null = ไม่รู้; token ของ Claude Code session ดูจาก /usage)
+
 ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (caption ทุก pack → brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack)
 
 ## Daily posting cadence

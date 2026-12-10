@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.brief import REF_PATH, parse_final_prompts
+from scripts.run_log import add_tokens, parse_codex_tokens
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
@@ -91,11 +92,14 @@ def run_codex(prompts: list[dict], runner=subprocess.run) -> list[dict]:
         try:
             proc = runner(codex_command(out, items), capture_output=True, text=True, timeout=CODEX_TIMEOUT_S)
             code = proc.returncode
+            tokens = parse_codex_tokens(f"{proc.stdout or ''}\n{proc.stderr or ''}")
         except (OSError, subprocess.TimeoutExpired) as exc:
             code = f"{type(exc).__name__}"
+            tokens = None
+        add_tokens(tokens)
         for it in items:
             results.append({"output_path": it["output_path"], "exists": Path(it["output_path"]).exists(),
-                            "codex_exit": code})
+                            "codex_exit": code, "pack_tokens": tokens})
     return results
 
 
@@ -164,4 +168,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from scripts.run_log import run_logged
+    run_logged("gen_images", main)

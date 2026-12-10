@@ -1164,8 +1164,15 @@ def main():
     ds.add_argument("--mode", choices=["normal", "first_sale"], default="normal")
     ds.add_argument("--notify", action="store_true")
 
+    rl = sub.add_parser("run-log", help="สรุปเวลา + token ของแต่ละรอบที่รัน (output/logs/run_log.jsonl)")
+    rl.add_argument("--days", type=int, default=7)
+
     args = parser.parse_args()
 
+    if args.command == "run-log":
+        from scripts.run_log import summarize
+        print(json.dumps(summarize(args.days), ensure_ascii=False, indent=2))
+        raise SystemExit(0)
     if args.command == "video-pick":
         raise SystemExit(run_video_pick(args))
     if args.command == "daily-shortlist":
@@ -1216,4 +1223,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from scripts.run_log import run_logged
+    run_logged("pipeline", main)

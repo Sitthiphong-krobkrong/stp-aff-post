@@ -534,6 +534,7 @@ class BackwardCompatTests(unittest.TestCase):
             [sys.executable, "scripts/pipeline.py", "status"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
         )
         self.assertNotIn("ImportError", result.stderr)
         self.assertNotIn("ModuleNotFoundError", result.stderr)
@@ -547,6 +548,7 @@ class BackwardCompatTests(unittest.TestCase):
              "--source", ".", "--check-only", "--dhash-threshold", "99"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
         )
         self.assertNotEqual(result.returncode, 0)
 
@@ -559,6 +561,7 @@ class BackwardCompatTests(unittest.TestCase):
              "--source", ".", "--check-only", "--dhash-threshold", "-1"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("0–64", result.stderr)
