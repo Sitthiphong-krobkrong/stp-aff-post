@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.batch_link import GQL_QUERY, GQL_URL
 from scripts.sub_id import generate_sub_id_fields
 
-_SNIPPET = """// STP Picks: paste ใน DevTools Console บน https://affiliate.shopee.co.th (login แล้ว)
+_SNIPPET = """// STP Picks v2: paste ใน DevTools Console บน https://affiliate.shopee.co.th (login แล้ว)
 (async () => {
   const items = __ITEMS__;
   const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
@@ -34,9 +34,13 @@ _SNIPPET = """// STP Picks: paste ใน DevTools Console บน https://affilia
     try {
       const r = await fetch('__URL__', {method: 'POST', credentials: 'include',
         headers: {'Content-Type': 'application/json', 'x-csrftoken': csrf}, body: JSON.stringify(it.body)});
-      const j = await r.json();
+      const raw = await r.text();
+      let j = null; try { j = JSON.parse(raw); } catch (e) {}
       const l = (((j || {}).data || {}).productOfferLinks || [])[0];
-      out[it.item_id] = {link: (l && l.productOfferLink) || null, sub_id: it.sub_id, status: r.status};
+      const link = (l && l.productOfferLink) || null;
+      // v2: เก็บ response ตอนไม่ได้ link เพื่อ debug (response ไม่มี cookie)
+      out[it.item_id] = {link, sub_id: it.sub_id, status: r.status, csrf_found: !!csrf,
+                         debug: link ? undefined : raw.slice(0, 800)};
     } catch (e) { out[it.item_id] = {link: null, sub_id: it.sub_id, error: String(e)}; }
   }
   const a = document.createElement('a');
