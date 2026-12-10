@@ -431,7 +431,8 @@ def shortlist(
 
 def prepare(target_date: str, count: int = 2, mode: str = "normal"):
     """STEP 1 (Claude Code): pick + caption + download refs + verify links → handoff JSON
-    mode: 'normal' (default, commission >= ฿20) หรือ 'first_sale' (hard filters: price 49-199 ฿, commission >= ฿5, rating >= 4.7, sales >= 100)
+    mode: 'normal' (default, commission >= ฿10) หรือ 'first_sale' (hard filters: price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)
+    ค่า gate จริงอยู่ที่ scripts/product_select.py (FIRST_SALE_FILTERS, MIN_COMMISSION_THB)
     count ต้องอยู่ในช่วง [1, len(POST_TIMES)] — ไม่รับค่านอกช่วง
     """
     import time as _time
@@ -874,7 +875,7 @@ def main():
     prep.add_argument("--count", type=int, default=2, help="Number of packages (default: 2, max: len(POST_TIMES))")
     prep.add_argument(
         "--mode", choices=["normal", "first_sale"], default="normal",
-        help="Selection mode: normal (commission >= ฿20) or first_sale (price 49-199 ฿, commission >= ฿5)",
+        help="Selection mode: normal (commission >= ฿10) or first_sale (price 49-299 ฿, commission >= ฿5, rating >= 4.7, sales >= 1,000)",
     )
 
     # assemble

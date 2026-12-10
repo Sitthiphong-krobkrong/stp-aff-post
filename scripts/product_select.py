@@ -17,10 +17,10 @@ MIN_COMMISSION_THB_FIRST_SALE = 5.0  # First Sale mode — ลดเพื่อ
 
 FIRST_SALE_FILTERS = {
     "min_price": 49.0,
-    "max_price": 199.0,
+    "max_price": 299.0,  # ขยายจาก 199 (Dec 10) — pool 49-199 แคบเกิน
     "min_commission_thb": MIN_COMMISSION_THB_FIRST_SALE,
     "min_rating": 4.7,
-    "min_sales": 100,
+    "min_sales": 1000,  # เข้มขึ้นจาก 100 (Dec 10) — ต้องมี social proof ชัด
 }
 
 WEIGHTS_FIRST_SALE = {

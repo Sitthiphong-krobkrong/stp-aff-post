@@ -25,10 +25,10 @@ review_date: 2026-12-13
 
 | Criteria | ค่า |
 |----------|-----|
-| Price | 49–199 ฿ |
+| Price | 49–299 ฿ (ปรับ Dec 10 จาก 49–199) |
 | Estimated commission | ≥ ฿5/order |
 | Rating | ≥ 4.7 |
-| Sales count | ≥ 100 |
+| Sales count | ≥ 1,000 (ปรับ Dec 10 จาก ≥ 100) |
 
 ## Ranking Weights
 

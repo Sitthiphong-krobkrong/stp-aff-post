@@ -23,7 +23,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
               everyday category — ไม่ผ่านให้ข้ามทันที
               run check-candidate ก่อนสร้าง candidate folder
               ตรวจ published_index.json สำหรับ item_id + product_type ซ้ำ
-              ค่าคอมต่อออเดอร์ ≥ ฿15; ประเมิน image_gen_risk ก่อน confirm
+              ค่าคอมต่อออเดอร์ตาม commission gate ด้านล่าง; ประเมิน image_gen_risk ก่อน confirm
 
 3. LINK     — สร้าง Affiliate link + Sub ID ทันทีหลัง product confirmed
               ก่อน caption และ image gen เสมอ
@@ -110,8 +110,15 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 - เปรียบ: ราคา offer, ยอดขาย, อัตราค่าคอมช่องทาง social, ค่าคอมต่อออเดอร์
   `% ลด` = ส่วนลดสินค้า ไม่ใช่ค่าคอม ใช้ `อัตราค่าคอมมิชชัน` เท่านั้น
 
-- **Minimum commission gate: ค่าคอมต่อออเดอร์ (ราคา × social rate) ≥ ฿10**
-  archive ด้วยเหตุผล `commission_below_threshold`; STP override ได้ด้วยตนเอง
+- **Selection gates (single source of truth — โค้ดอยู่ที่ `scripts/product_select.py`):**
+
+  | Mode | ราคา | ยอดขาย | Rating | ค่าคอม/ออเดอร์ |
+  |---|---|---|---|---|
+  | `normal` | ฿100–400 (mass market) | ≥ 1,000 | — | ≥ ฿10 |
+  | `first_sale` (ช่วงหา order แรก) | ฿49–299 | ≥ 1,000 | ≥ 4.7 | ≥ ฿5 |
+
+  ค่าคอม = ราคาต่ำสุด × social rate; archive ด้วยเหตุผล `commission_below_threshold`
+  STP override ได้ด้วยตนเอง; ถ้าเปลี่ยนค่า ให้แก้ตารางนี้ + โค้ดพร้อมกัน
 
 - **Agent ต้องตรวจ affiliate link destination ก่อน ready-to-post ทุกครั้ง**
   เปิด short link ตรวจ redirect ไปถึง item ID ที่ถูก แล้วบันทึกใน `product.json`
