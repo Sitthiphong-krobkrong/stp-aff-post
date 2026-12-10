@@ -267,5 +267,84 @@ class TestPrepareAllPrimaryFail(unittest.TestCase):
         self.assertEqual(handoff["timing"]["live_verify_passed"], 0)
 
 
+# ---------------------------------------------------------------------------
+# Test 5: regression — first_sale commission gate ใช้ ฿5 ไม่ใช่ ฿10
+# สินค้า ฿129 × 5% = ฿6.45 ต้องผ่าน first_sale (฿5) แต่ตก normal (฿10)
+# ---------------------------------------------------------------------------
+
+class TestFirstSaleCommissionGate(unittest.TestCase):
+    """ตรวจว่า shortlist mode=first_sale ไม่รัน commission_gate_pass (฿10) ก่อน"""
+
+    def _make_low_commission_product(self) -> Product:
+        """฿129 × 5% = ฿6.45 — ผ่าน first_sale (฿5) แต่ตก normal (฿10)"""
+        return _make_product(
+            item_id="500000001",
+            name="Budget Gadget",
+            price_range="129",
+            commission_rate=5.0,   # 5% → est = 129 × 0.05 = 6.45 THB
+            sales_count=200,
+            rating=4.8,
+        )
+
+    def test_first_sale_accepts_6_45_thb_commission(self):
+        """฿6.45 commission ต้องผ่าน first_sale gate (threshold ฿5)"""
+        from scripts.product_select import first_sale_gate_pass
+        p = self._make_low_commission_product()
+        passed, reason = first_sale_gate_pass(p)
+        self.assertTrue(passed, f"first_sale_gate_pass ควรผ่าน แต่ล้มด้วย: {reason}")
+
+    def test_normal_rejects_6_45_thb_commission(self):
+        """฿6.45 commission ต้องตก normal gate (threshold ฿10)"""
+        from scripts.product_select import commission_gate_pass
+        p = self._make_low_commission_product()
+        passed, reason = commission_gate_pass(p)
+        self.assertFalse(passed, "commission_gate_pass (฿10) ควรตก ฿6.45")
+        self.assertIn("10", reason)
+
+    def test_shortlist_first_sale_includes_product_with_6_45_commission(self):
+        """shortlist mode=first_sale ต้องรวมสินค้า ฿6.45 commission ไม่ถูกตัดด้วย gate ฿10"""
+        p = self._make_low_commission_product()
+        scored = [SimpleNamespace(product=p, score=0.75)]
+
+        with (
+            patch.object(pipeline, "_load_pool", return_value=[p]),
+            patch.object(pipeline, "_get_posted_item_ids", return_value=set()),
+            patch.object(pipeline, "_get_in_use_item_ids", return_value=set()),
+            patch.object(pipeline, "_get_posted_names", return_value=[]),
+            patch.object(pipeline, "_get_published_product_types", return_value=set()),
+            patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
+            patch.object(pipeline, "rank_products", return_value=scored),
+        ):
+            result = pipeline.shortlist(count=1, spares=0, mode="first_sale")
+
+        self.assertEqual(len(result.primaries), 1, "ต้องมี 1 primary — ฿6.45 ผ่าน first_sale gate ฿5")
+        self.assertNotIn(
+            "commission_below_threshold",
+            " ".join(result.skip_summary.keys()),
+            "ไม่ควรมี commission_below_threshold ใน skip_summary",
+        )
+
+    def test_shortlist_normal_excludes_product_with_6_45_commission(self):
+        """shortlist mode=normal ต้องตัดสินค้า ฿6.45 commission ด้วย gate ฿10"""
+        p = self._make_low_commission_product()
+
+        with (
+            patch.object(pipeline, "_load_pool", return_value=[p]),
+            patch.object(pipeline, "_get_posted_item_ids", return_value=set()),
+            patch.object(pipeline, "_get_in_use_item_ids", return_value=set()),
+            patch.object(pipeline, "_get_posted_names", return_value=[]),
+            patch.object(pipeline, "_get_published_product_types", return_value=set()),
+            patch.object(pipeline, "image_gen_risk_screen", return_value=("green", "")),
+            patch.object(pipeline, "rank_products", return_value=[]),
+        ):
+            result = pipeline.shortlist(count=1, spares=0, mode="normal")
+
+        self.assertEqual(len(result.primaries), 0, "normal mode ต้องตัดสินค้า ฿6.45 ออก")
+        self.assertTrue(
+            any("commission_below_threshold" in k for k in result.skip_summary),
+            "ต้องมี commission_below_threshold ใน skip_summary สำหรับ normal mode",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

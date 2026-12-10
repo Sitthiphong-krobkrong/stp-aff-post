@@ -354,13 +354,14 @@ def shortlist(
         ptype = str(getattr(p, "product_type", "") or "").lower().strip()
         if ptype and ptype in published_types:
             _skip("product_type_dup"); continue
-        # commission gate
-        ok, reason = commission_gate_pass(p)
-        if not ok:
-            _skip(reason); continue
-        # mode gate
+        # commission / mode gate
+        # first_sale ใช้ threshold ฿5 ของตัวเอง — ห้ามรัน commission_gate_pass (฿10) ก่อน
         if mode == "first_sale":
             ok, reason = first_sale_gate_pass(p)
+            if not ok:
+                _skip(reason); continue
+        else:
+            ok, reason = commission_gate_pass(p)
             if not ok:
                 _skip(reason); continue
         # image_gen_risk
