@@ -9,14 +9,17 @@
 ### เริ่ม session
 รัน `python3 scripts/pipeline.py status` และดู `output/research/` ก่อนใช้ browser เสมอ
 
-### Caption
-- ใช้ **Read tool** อ่าน `.claude/skills/stp-affiliate-caption/SKILL.md` ทุกครั้งก่อนเขียน
-  (Skill tool ไม่รองรับ custom project skills — ต้องอ่านไฟล์โดยตรง)
+### Skills (ใช้ Read tool อ่านไฟล์โดยตรง — Skill tool ไม่รองรับ custom project skills)
 
-### Image brief
-- **Claude เขียน `image-generation.md` input spec ก่อนส่งให้ Codex gen (บังคับ)**
-  ต้องมีครบ: Product shape, Grounding, Scene, 4 shot descriptions รวม camera distance keyword
-- ถ้าไม่มี brief ให้หยุดและแจ้ง STP — ห้าม Codex gen โดยไม่มี brief จาก Claude
+| Step | Skill file |
+|---|---|
+| เขียน caption | `.claude/skills/stp-affiliate-caption/SKILL.md` |
+| เขียน image brief | `.claude/skills/stp-image-brief/SKILL.md` |
+| Visual QA + callout | `.claude/skills/stp-qa-review/SKILL.md` |
+
+### Batch per stage (ลด handoff)
+เขียน caption **ทุก pack** ก่อน → เขียน brief **ทุก pack** → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**
+อย่าทำ pack A จบแล้วค่อยทำ pack B — handoff เสียเวลา
 
 ### Browser / Chrome MCP
 - ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะ **headless/background ที่ไม่เปิดหน้าต่างหรือสลับจอ**
