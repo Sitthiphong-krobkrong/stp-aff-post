@@ -163,6 +163,13 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 
 ---
 
+## Secret scan (repo เป็น public)
+
+- เปิด pre-commit hook ครั้งเดียวต่อเครื่อง: `git config core.hooksPath .githooks`
+- สแกนเอง: `python3 scripts/secret_scan.py --staged | --tree | --history`
+- CI รัน `--tree` และ `--history` ทุก push/PR; ค่าตัวอย่างที่ตั้งใจให้ผ่านใส่ `# secret-scan: ignore` ท้ายบรรทัด
+- ถ้าเจอ token หลุดจริง: revoke/regenerate ที่ต้นทางก่อน (ลบ commit ไม่ช่วย เพราะ repo public)
+
 ## Requirements
 
 - Python 3.15+, Pillow, Playwright

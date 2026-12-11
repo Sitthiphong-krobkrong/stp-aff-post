@@ -8,6 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # ต้องมี history ทั้งหมดเพื่อสแกนทุก commit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/secret_scan.py --tree
+      - run: python scripts/secret_scan.py --history
+
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 10

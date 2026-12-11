@@ -1,0 +1,3 @@
+#!/bin/sh
+# บล็อก commit ที่มี token/cookie/secret  (เปิดใช้: git config core.hooksPath .githooks)
+exec python3 scripts/secret_scan.py --staged
