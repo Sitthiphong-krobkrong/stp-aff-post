@@ -1206,7 +1206,8 @@ def run_daily_shortlist(args) -> int:
     picked = [r for r in report if "primaries" in r]
     if args.notify and picked:
         msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
-        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open {batch_grid or 'output/.handoff/shortlist-*.png'}")
+        grids = [r["batch_grid"] for r in report if "batch_grid" in r] or [r.get("grid") for r in picked if r.get("grid")]
+        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " | veto ได้ถึง 19:30", tags="shopping_cart", image=grids[0] if grids else None)
     if getattr(args, "veto_hours", None) and picked:
         from scripts import auto_pick
         print(f"\n# ระบบเลือกให้แล้ว — ไม่ veto = prepare อัตโนมัติหลัง {args.veto_hours:g} ชม. (auto-prepare)")

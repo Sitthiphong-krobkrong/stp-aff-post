@@ -266,14 +266,7 @@ def import_new_reports(reports_dir: Path, state_path: Path, importer=None) -> Li
 # macOS notification (ไม่ต้องใช้ AI)
 # ---------------------------------------------------------------------------
 
-_OSASCRIPT = 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run'
-
-
-def notify(title: str, message: str) -> None:
-    """ส่ง notification ผ่าน osascript — ส่งข้อความเป็น argv กัน script injection"""
-    if sys.platform != "darwin":
-        return
-    try:
-        subprocess.run(["osascript", "-e", _OSASCRIPT, title, message], check=False, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+def notify(title: str, message: str, **kw) -> None:
+    """ส่ง ntfy (มือถือ) + fallback macOS — logic อยู่ใน scripts/notify.py"""
+    from scripts import notify as _n
+    _n.notify(title, message, **kw)

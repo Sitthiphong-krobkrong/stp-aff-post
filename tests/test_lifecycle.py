@@ -199,7 +199,9 @@ class ImportReportsTests(unittest.TestCase):
 
 class NotifyTests(unittest.TestCase):
     def test_passes_text_as_argv(self):
-        with patch.object(lifecycle.sys, "platform", "darwin"), patch.object(lifecycle.subprocess, "run") as run:
+        from scripts import notify as nt
+        with patch.object(nt, "send_ntfy", return_value=False), patch.object(nt.sys, "platform", "darwin"), \
+                patch.object(nt.subprocess, "run") as run:
             lifecycle.notify('t"itle', 'msg" & do shell script "x')
             argv = run.call_args.args[0]
             self.assertEqual(argv[:2], ["osascript", "-e"])
