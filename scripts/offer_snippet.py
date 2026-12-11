@@ -178,6 +178,8 @@ def main() -> int:
     ap.add_argument("--pick", nargs="*", default=[], help="product_type ของ pack ที่เลือกแล้ว (แทน --force)")
     ap.add_argument("--verify-force", action="store_true",
                     help="ดึงราคา/คอม/สต็อก (ถ้า API ส่งมา) ของ --force ผ่าน offer list ในครั้งเดียวกับสร้างลิงก์")
+    ap.add_argument("--pages", type=int, default=1,
+                    help="จำนวนหน้า (x50 ชิ้น) ต่อ keyword/sort; หยุดเองเมื่อหน้าว่าง/ซ้ำ (default 1)")
     ap.add_argument("--sort-types", nargs="*", type=int, default=[1],
                     help="sort_type ของ offer list API (default 1; ลอง 1 2 เพื่อให้ได้ผลทั้งสองแบบ)")
     ap.add_argument("--packs", action="store_true",
@@ -197,29 +199,30 @@ def main() -> int:
             return 0
         print(f"week: {len(pf)} pack, วัน " + ", ".join(sorted({f[3][2:] for f in pf})), file=sys.stderr)
         return _emit(build_config(None, force + pf, [], pb, exclude, 0), keywords,
-                     sort_types=args.sort_types, name="links-snippet-week")
+                     sort_types=args.sort_types, name="links-snippet-week", pages=args.pages)
     if args.packs:
         pf, pb = packs_needing_refresh()
         force += pf
         if not (args.scrape or args.link_date):
             cfg = build_config(None, force, [], pb, exclude, 0)
-            return _emit(cfg, keywords, sort_types=args.sort_types)
+            return _emit(cfg, keywords, sort_types=args.sort_types, pages=args.pages)
         backfill = _backfill_items(args.backfill_limit, exclude) + pb
         cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
                            force, keywords if args.scrape else [], backfill, exclude, args.top_n)
-        return _emit(cfg, keywords, sort_types=args.sort_types)
+        return _emit(cfg, keywords, sort_types=args.sort_types, pages=args.pages)
     if args.links_only:
         cfg = build_config(None, force, [], _force_backfill(force) if args.verify_force else [], exclude, 0)
     else:
         cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
                            force, keywords,
                            _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
-    return _emit(cfg, keywords, to_file=False, sort_types=args.sort_types)
+    return _emit(cfg, keywords, to_file=False, sort_types=args.sort_types, pages=args.pages)
 
 
 def _emit(cfg: dict, keywords: list, to_file: bool = True, sort_types: list | None = None,
-          name: str = "offer") -> int:
+          name: str = "offer", pages: int = 1) -> int:
     cfg["sort_types"] = sort_types or [1]
+    cfg["pages"] = max(1, min(int(pages or 1), 6))  # เพดาน 6 หน้า (300 ชิ้น/keyword/sort) กันยิงเยอะ
     js = build_snippet(cfg)
     if to_file:  # เซฟไฟล์เสมอ + พิมพ์คำสั่ง copy-paste บรรทัดเดียว (กฎ STP: ห้ามพึ่ง clipboard อย่างเดียว)
         path = save_snippet(js, name)

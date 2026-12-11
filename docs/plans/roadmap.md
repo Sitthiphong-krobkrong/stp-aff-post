@@ -27,7 +27,7 @@
 - prepare slot 13 ธ.ค. 21:00 ถึง 16 ธ.ค. (~7 ชิ้น)
 
 ### Phase D — ทีหลัง (ใช้แรงเยอะ)
-- scrape ผ่าน GraphQL แทน Chrome MCP (ตรวจ ToS ก่อน; cookie หมดอายุบ่อย)
+- ขยาย pool (rating/sales) — ดูแผน `docs/plans/graphql-scrape.md` (`--pages` + `pool_coverage.py` ทำแล้ว; รอทดลองบน Mac)
 - วิเคราะห์ Conversion report แล้วปรับ gate / หมวดสินค้า
 
 ### Batch mode A — เตรียมทีเดียว 3–4 วัน (เป้าหมายถัดไป)

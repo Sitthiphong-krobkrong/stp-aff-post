@@ -93,13 +93,19 @@
     let status = 0, count = 0, err = null;
     try {
       for (const st of (CFG.sort_types || [1])) {
-        const res = await offerList(kw, PAGE_LIMIT, 0, st);
-        status = res.status; err = res.err;
-        for (const it of res.list) {
-          if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
-          const p = parse(it, kw);
-          if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
-          products[p.item_id] = p; slugOf[p.item_id] = slug; count++;
+        // pages: เดินหน้าถัดไป (offset += PAGE_LIMIT) จนหมด/ครบจำนวน; หยุดทันทีถ้า error หรือหน้านั้นไม่มีของใหม่
+        for (let pg = 0; pg < (CFG.pages || 1); pg++) {
+          const res = await offerList(kw, PAGE_LIMIT, pg * PAGE_LIMIT, st);
+          status = res.status; err = res.err;
+          let fresh = 0;
+          for (const it of res.list) {
+            if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
+            const p = parse(it, kw);
+            if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
+            products[p.item_id] = p; slugOf[p.item_id] = slug; count++; fresh++;
+          }
+          if (res.err || res.list.length < PAGE_LIMIT || !fresh) break;
+          await sleep(1500);
         }
         await sleep(800);
       }
