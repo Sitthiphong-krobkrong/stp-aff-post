@@ -1315,6 +1315,12 @@ def main():
     # status
     sub.add_parser("status", help="Show current pipeline status")
 
+    dr = sub.add_parser("doctor", help="เช็ค token/cookie/launchd/คิว/pack ค้าง ในคำสั่งเดียว (read-only; exit 1 ถ้ามี FAIL)")
+    dr.add_argument("--days", type=int, default=4, help="horizon ของคิวที่ต้องครบ (default 4)")
+    dr.add_argument("--json", action="store_true")
+    vq = sub.add_parser("validate-queue", help="ตรวจกฎทั้งคิว ready+scheduled รอบเดียวก่อนตั้งเวลา (read-only; exit 1 ถ้ามี FAIL)")
+    vq.add_argument("--json", action="store_true")
+
     # check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
     chk = sub.add_parser("check-candidate", help="ตรวจ item_id + product_type ว่าซ้ำหรือไม่")
     chk.add_argument("--item-id", required=True, help="Shopee item ID")
@@ -1472,6 +1478,10 @@ def main():
     if args.command == "weekly-report":
         from scripts.weekly_report import run as run_weekly
         raise SystemExit(run_weekly(days=args.days, fetch=args.fetch, notify=args.notify, daily=args.daily, usage=args.daily))
+    if args.command in ("doctor", "validate-queue"):
+        from scripts import doctor
+        raise SystemExit(doctor.main(queue_only=args.command == "validate-queue",
+                                     days=getattr(args, "days", 4), as_json=args.json))
     if args.command == "run-log":
         from scripts.run_log import summarize
         print(json.dumps(summarize(args.days), ensure_ascii=False, indent=2))
