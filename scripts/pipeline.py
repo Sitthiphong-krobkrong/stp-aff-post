@@ -1103,6 +1103,15 @@ def run_daily_shortlist(args) -> int:
     from scripts import lifecycle
     today = datetime.now(ZoneInfo("Asia/Bangkok")).date()
     dates = [(today + timedelta(days=o)).isoformat() for o in range(1, args.days_ahead + 1)]
+    if getattr(args, "min_days_left", 0):  # โหมด batch: รันเฉพาะเมื่อวันที่เติมแล้วติดกันจาก today+1 เหลือน้อยกว่า N วัน
+        covered = 0
+        for d in dates:
+            if not (_date_filled(d) or (HANDOFF_DIR / f"shortlist-{d}.json").exists()):
+                break
+            covered += 1
+        if covered >= args.min_days_left:
+            print(json.dumps({"skipped": "enough_days_covered", "covered": covered}, ensure_ascii=False))
+            return 0
     report: list[dict] = []
     insufficient = False
     for d in dates:
@@ -1141,11 +1150,21 @@ def run_daily_shortlist(args) -> int:
                        "primaries": [{k: e.get(k) for k in ("item_id", "name", "product_type", "price_range",
                                                             "commission_rate", "sales_count", "rating")}
                                      for e in data["primaries"]]})
+    batch_grid = None
+    try:  # grid รวมทุกวัน: ตอบเลขครั้งเดียว
+        from scripts.candidate_grid import build_grid, merge_batch
+        days = [(r["date"], json.loads(Path(r["file"]).read_text(encoding="utf-8"))) for r in report if r.get("file")]
+        if len(days) > 1:
+            batch_grid = str(build_grid(merge_batch(days), HANDOFF_DIR / f"shortlist-batch-{today.isoformat()}.png",
+                                        title=f"batch {days[0][0]}..{days[-1][0]}"))
+            report.append({"batch_grid": batch_grid})
+    except Exception as exc:  # noqa: BLE001
+        print(f"batch grid skipped: {exc}", file=sys.stderr)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     picked = [r for r in report if "primaries" in r]
     if args.notify and picked:
         msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
-        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open output/.handoff/shortlist-*.png")
+        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open {batch_grid or 'output/.handoff/shortlist-*.png'}")
     return 1 if insufficient else 0
 
 
@@ -1301,7 +1320,9 @@ def main():
 
     ds = sub.add_parser("daily-shortlist", help="shortlist ทุกวันที่ว่างถึง today+N → output/.handoff/shortlist-<date>.json + notify")
     ds.add_argument("--force", action="store_true", help="ทำ shortlist ใหม่แม้มีไฟล์อยู่แล้ว")
-    ds.add_argument("--days-ahead", type=int, default=3)
+    ds.add_argument("--days-ahead", type=int, default=4)
+    ds.add_argument("--min-days-left", type=int, default=0,
+                    help="ข้ามถ้าวันที่เติมแล้วติดกันจาก today+1 >= N (ใช้กับ job 07:30 ให้รันเมื่อเหลือ <N วัน)")
     ds.add_argument("--count", type=int, default=2)
     ds.add_argument("--spares", type=int, default=2)
     ds.add_argument("--mode", choices=["normal", "first_sale"], default="normal")

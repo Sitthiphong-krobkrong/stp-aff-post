@@ -52,6 +52,19 @@ def card_lines(e: dict) -> list[str]:
     ]
 
 
+def merge_batch(days: list[tuple[str, dict]]) -> dict:
+    """รวม shortlist หลายวันเป็นชุดเดียว: primaries ทุกวัน (ติดป้าย วัน+ช่อง 12:00/21:00) ก่อน แล้วค่อย spares
+    เลขในภาพ = เลขที่ STP ตอบครั้งเดียว; _slot บอกช่องที่เสนอ (spare = ไม่มีช่อง ใช้แทนตัวที่ตก)"""
+    slots = ("12:00", "21:00")
+    pri, spare = [], []
+    for d, data in days:
+        for i, e in enumerate(data.get("primaries", [])):
+            pri.append({**e, "_slot": f"{d[5:]} {slots[i % 2]}", "_date": d})
+        for e in data.get("spares", []):
+            spare.append({**e, "_slot": f"สำรอง {d[5:]}", "_date": d})
+    return {"primaries": pri, "spares": spare}
+
+
 def build_grid(data: dict, out: Path, title: str = "", fetch=fetch_image) -> Path:
     entries = list(data.get("primaries", [])) + list(data.get("spares", []))
     if not entries:
@@ -75,6 +88,9 @@ def build_grid(data: dict, out: Path, title: str = "", fetch=fetch_image) -> Pat
             d.text((x + 20, y + IMG_H // 2), "no image", fill=MUTED, font=f_m)
         d.ellipse([x + 8, y + 8, x + 56, y + 56], fill=BADGE if i < n_pri else MUTED)
         d.text((x + 32, y + 32), str(i + 1), fill=(255, 255, 255), font=f_b, anchor="mm")
+        if e.get("_slot"):
+            d.rounded_rectangle([x + cw - 150, y + 8, x + cw - 8, y + 40], radius=8, fill=(30, 30, 35))
+            d.text((x + cw - 79, y + 24), e["_slot"], fill=(255, 255, 255), font=f_s, anchor="mm")
         for j, line in enumerate(card_lines(e)):
             d.text((x + 10, y + IMG_H + 8 + j * 32), line, fill=INK if j < 3 else MUTED, font=f_s)
     out.parent.mkdir(parents=True, exist_ok=True)

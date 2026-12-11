@@ -56,6 +56,11 @@ def pending_shortlists(handoff: Path = Path("output/.handoff")) -> list[dict]:
 def render(root: Path = Path("output")) -> str:
     reports = [pack_report(p) for p in pack_dirs(root)]
     lines = ["=== Pack Plan (ใครต้องลงมือ + คำสั่ง) ==="]
+    if reports:
+        by_stage: dict[str, int] = {}
+        for r in reports:
+            by_stage[r["stage"]] = by_stage.get(r["stage"], 0) + 1
+        lines.append("  batch: " + ", ".join(f"{k}={v}" for k, v in by_stage.items()) + f" (รวม {len(reports)} pack)")
     sl = pending_shortlists()
     for s in sl:
         lines.append(f"  [STP] shortlist {s['date']} รอเลือกเลข -> {s['cmd']}")

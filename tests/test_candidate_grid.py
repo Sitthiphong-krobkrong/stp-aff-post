@@ -33,3 +33,23 @@ class GridTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchTests(unittest.TestCase):
+    def test_merge_batch_slots_and_order(self):
+        m = candidate_grid.merge_batch([("2026-12-14", {"primaries": [E, E], "spares": [E]}),
+                                        ("2026-12-15", {"primaries": [E, E], "spares": []})])
+        self.assertEqual([e["_slot"] for e in m["primaries"]],
+                         ["12-14 12:00", "12-14 21:00", "12-15 12:00", "12-15 21:00"])
+        self.assertEqual(len(m["spares"]), 1)
+
+    def test_review_sheet(self):
+        from scripts import review_sheet
+        from scripts.prepare_assets import IMAGE_NAMES
+        with tempfile.TemporaryDirectory() as t:
+            pk = Path(t) / "p"; (pk / "generated").mkdir(parents=True)
+            for n in IMAGE_NAMES:
+                Image.new("RGB", (400, 400), "blue").save(pk / "generated" / n)
+            self.assertTrue(review_sheet.build_sheet([pk], Path(t) / "r.png").exists())
+            with self.assertRaises(ValueError):
+                review_sheet.build_sheet([Path(t) / "none"], Path(t) / "r2.png")
