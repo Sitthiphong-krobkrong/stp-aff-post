@@ -11,6 +11,11 @@
 - plate (รูปห้องเปล่า) อยู่ `assets/rooms/<room>.png`; ใช้ได้เมื่อ STP approve แล้วเท่านั้น (hash ใน `approved.json`)
   - gen: `python3 scripts/pipeline.py room-plates` → ดู `assets/rooms/review.jpg` → STP OK: `room-plates --approve all`
   - แก้ห้องเดียว: แก้ config แล้ว `room-plates --force <room>` (ของเดิมเข้า `archive/`) แล้ว approve ใหม่
+  - **สถานะ (STP 2026-12-12): plate v3 approve ครบ 5 ห้องแล้ว** (hash ใน `assets/rooms/approved.json`; commit `6246d25`)
+  - **สไตล์ plate ต้องไม่ดู AI:** ห้องบ้านจริงถ่ายด้วยมือถือ แสงธรรมดาไม่เรือง สีหม่น ผนังมีรอย ผ้ายับ มีสายชาร์จ/ของใช้เล็กน้อย ไม่สมมาตร
+    (กำหนดใน `home_style` + `global_never` ของ `config/room_plates.json`; ผล: ห้องนอนเตียง queen, ครัวมีตู้เย็น/ไมโครเวฟ, นั่งเล่นมี TV ปิดจอ, ห้องน้ำมีกระจก, patio มีเก้าอี้/ก๊อกน้ำ)
+  - **gen ทีละห้อง ไม่รันขนาน:** รัน 4 ห้องพร้อมกันกับ codex ล้มทุกห้อง; ถ้าค้างเกิน ~5 นาทีให้หยุดแล้วลองใหม่ (image_gen ค้างเป็นบางรอบ); ห้องอื่นแนบ `living_room` plate เป็น anchor
+  - ส่งรูปให้ STP ดูทีละห้อง (`open` บน Mac) ก่อน approve; archive รูปที่ถูกทิ้ง `assets/rooms/archive/` และ `review.jpg` ไม่เข้า git
 - render-brief ใส่ locked scene + never list เข้า prompt ทุก shot; ถ้า plate approve แล้วจะใส่ `**room_plate:**` ใน header
   และ gen_images แนบ plate เป็น `-i` ทุก call คู่กับ ref-512
 - validate: room ต้องรู้จัก; `scene`/`shots` ห้ามมีคำใน never list ของห้อง (ยกเว้นคำที่เป็นตัวสินค้า เช่น LED mirror)

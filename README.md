@@ -17,7 +17,8 @@
     ↓
 ④ BRIEF     Claude เขียน image-generation.md (4 shot descriptions + camera distance)
     ↓
-⑤ IMAGE     Codex image_gen — 01-hero (1 call) → 02/03/04 parallel (3 calls), ทั้งหมดใช้ ref-512
+⑤ IMAGE     Codex image_gen (ฉากมาจากคลังห้อง 5 ห้อง assets/rooms/ ที่ STP approve แล้ว ดู rules/image.md)
+            Codex image_gen — 01-hero (1 call) → 02/03/04 parallel (3 calls), ทั้งหมดใช้ ref-512
     ↓           combined_preview.py → combined-preview.png (QA เท่านั้น)
 ⑥ QA        pipeline.py qa --check-only (structural, 0 AI token) → ถ้าผ่าน → AI visual QA
     ↓
@@ -151,7 +152,7 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 | **osascript** | `scripts/lifecycle.py` `notify()` | macOS notification จาก launchd job |
 | **Shopee Affiliate CSV reports** | `click-reports/` → `scripts/import_performance.py` | click report + conversion report |
 | **Google Flow** (manual) | `videos/` | ทำ video Reels จาก annotated/ |
-| **unittest** | `tests/` → `python3 -m unittest discover -s tests` | test ทั้งหมด |
+| **pytest** | `tests/` → `.venv/bin/python -m pytest -q` (CI ใช้ตัวเดียวกัน) | test ทั้งหมด; บาง test ใช้ pytest fixture จึงรันด้วย `unittest` เฉยๆ ไม่ได้ |
 
 **launchd jobs** (0 AI tokens, log ที่ `output/logs/<label>.log`, ถอนด้วย `scripts/uninstall_launchd.sh`):
 
@@ -176,3 +177,4 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 - Claude Code CLI + Chrome MCP extension (Claude workflow)
 - Codex with `image_gen` enabled (Codex workflow)
 - Chrome: Shopee Affiliate session (background/headless)
+- รัน test บน Mac (ครั้งเดียว): `python3 -m venv .venv && .venv/bin/pip install pytest requests Pillow numpy` แล้ว `.venv/bin/python -m pytest -q` (ชุดเดียวกับ `.github/workflows`; ถ้า `.venv` ยังไม่อยู่ใน `.gitignore` ให้เพิ่มก่อน commit)
