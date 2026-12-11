@@ -1,0 +1,3 @@
+# copy เป็น .dev.vars (gitignored) สำหรับ wrangler dev
+DASH_TOKEN=dev-view-token
+SYNC_TOKEN=dev-sync-token

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>STP Picks monitor</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--bd:#e5e7eb;--ok:#15803d;--bad:#b91c1c;--wa:#b45309;--a:#2563eb;--b:#c026d3}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--tx:#e8eaed;--mu:#9aa3af;--bd:#2a2f38;--ok:#4ade80;--bad:#f87171;--wa:#fbbf24;--a:#60a5fa;--b:#e879f9}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Sarabun",sans-serif;background:var(--bg);color:var(--tx)}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:2}
+h1{font-size:16px;margin:0}small,.mu{color:var(--mu);font-size:12px}
+main{padding:12px;max-width:760px;margin:0 auto;display:grid;gap:12px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}.row:first-of-type{border-top:0}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wa{color:var(--wa)}
+.A{color:var(--a);font-weight:600}.B{color:var(--b);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{background:var(--bg);border-radius:8px;padding:8px}.stat b{font-size:20px;display:block}
+.bar{height:6px;border-radius:3px;background:var(--a);margin-top:3px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 6px;border-top:1px solid var(--bd);text-align:left;white-space:nowrap}
+button,input{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+#login[hidden]{display:none}
+#login{max-width:420px;margin:30vh auto;padding:12px;display:grid;gap:8px}
+</style>
+</head>
+<body>
+<div id="login" hidden><b>STP Picks monitor</b><input id="tok" type="password" placeholder="view token" autocomplete="current-password"><button id="go">เข้าสู่ระบบ</button><small id="err" class="bad"></small></div>
+<div id="app" hidden>
+<header><h1>STP Picks</h1><div style="text-align:right"><small id="sync"></small><br><button id="rf" style="padding:2px 8px;font-size:12px">refresh</button></div></header>
+<main id="main"></main>
+</div>
+<script>
+const $=s=>document.querySelector(s), KEY="stp_dash_token";
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const nf=v=>v==null?"-":Number(v).toLocaleString("en-US");
+const sum=(a,f)=>a.reduce((s,x)=>s+(x[f]||0),0);
+
+async function load(){
+  const t=localStorage.getItem(KEY);
+  if(!t){$("#login").hidden=false;$("#app").hidden=true;return}
+  const r=await fetch("/api/data",{headers:{authorization:"Bearer "+t}});
+  if(r.status===401){localStorage.removeItem(KEY);$("#err").textContent=t?"token ไม่ถูกต้อง":"";$("#login").hidden=false;$("#app").hidden=true;return}
+  if(!r.ok){$("#main").replaceChildren(el("section","bad","โหลดไม่สำเร็จ ("+r.status+")"));return}
+  $("#login").hidden=true;$("#app").hidden=false;render(await r.json());
+}
+function sec(title){const s=el("section");s.append(el("h2",null,title));return s}
+function row(l,rgt,cls){const r=el("div","row");const a=el("span",null,l),b=el("span",cls||"",rgt);r.append(a,b);return r}
+
+function render(d){
+  const m=$("#main");m.replaceChildren();
+  const age=d.synced_at?(Date.now()-new Date(d.synced_at))/36e5:null;
+  $("#sync").textContent=d.synced_at?"sync "+new Date(d.synced_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"short",timeStyle:"short"}):"ยังไม่เคย sync";
+  if(age==null||age>26){const s=sec("ข้อมูลเก่า");s.append(el("div","wa",age==null?"ยังไม่มีข้อมูลจาก Mac":"sync ล่าสุด "+Math.round(age)+" ชม. ก่อน — เช็ค launchd / Mac"));m.append(s)}
+  // jobs
+  const bad=d.jobs.filter(j=>!j.ok);
+  const sj=sec("launchd jobs "+(bad.length?"("+bad.length+" ผิดปกติ)":"(ปกติ)"));
+  d.jobs.forEach(j=>sj.append(row(j.job,j.last_run?(j.age_h+" ชม."):"ไม่เคยรัน",j.ok?"ok":"bad")));m.append(sj);
+  // queue
+  const today=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Bangkok"});
+  const q=d.posts.filter(p=>p.status!=="published"||p.date>=today);
+  const sq=sec("คิวโพสต์ ("+q.length+")");
+  q.forEach(p=>{const r=row(p.date.slice(5)+" "+p.slot+" · "+p.name,p.status);const v=el("span",p.variant," "+p.variant);r.firstChild.append(v);sq.append(r)});
+  if(!q.length)sq.append(el("div","mu","ไม่มีคิว"));m.append(sq);
+  // clicks kinds
+  const k=d.click_kinds||{};const sk=sec("คลิก (30 วัน) แยกประเภท");const g=el("div","grid");
+  [["คนอื่น (FB หลังโพสต์)",k.real],["ก่อนโพสต์",k.pre],["referrer อื่น",k.other],["ของ STP เอง",k.self]].forEach(([l,v])=>{const s=el("div","stat");s.append(el("b",null,nf(v||0)),el("small",null,l));g.append(s)});
+  sk.append(g,el("div","mu","heuristic ไม่ใช่ข้อเท็จจริง (ไม่มี IP/device)"));m.append(sk);
+  // A/B
+  const pub=d.posts.filter(p=>p.status==="published");const sa=sec("A/B (เฉพาะโพสต์ที่ publish แล้ว)");const t=el("table");
+  t.innerHTML="<tr><th>v</th><th>n โพสต์</th><th>คลิกจริง</th><th>คลิก/โพสต์</th><th>views</th></tr>";
+  ["A","B"].forEach(v=>{const g2=pub.filter(p=>p.variant===v);const c=sum(g2,"clicks_real");const tr=el("tr");
+    [[v,v],[g2.length],[c],[g2.length?(c/g2.length).toFixed(1):"-"],[nf(g2.some(p=>p.views!=null)?sum(g2,"views"):null)]].forEach(([x,cl])=>tr.append(el("td",cl,x)));t.append(tr)});
+  const w=el("div","scroll");w.append(t);sa.append(w);
+  const minArm=Math.min(...["A","B"].map(v=>sum(pub.filter(p=>p.variant===v),"clicks_real")));
+  if(minArm<30)sa.append(el("div","mu","คลิกต่อฝั่ง < 30 ยังสรุปไม่ได้ว่าฝั่งไหนดีกว่า (sample เล็ก)"));m.append(sa);
+  // per post
+  const sp=sec("คลิกต่อโพสต์");const t2=el("table");t2.innerHTML="<tr><th>วัน</th><th>v</th><th>สินค้า</th><th>views</th><th>คลิก</th></tr>";
+  pub.slice().reverse().slice(0,20).forEach(p=>{const tr=el("tr");[p.date.slice(5)+" "+p.slot,p.variant,p.name,nf(p.views),p.clicks_real+" ("+p.clicks_total+")"].forEach((x,i)=>tr.append(el("td",i===1?p.variant:"",x)));t2.append(tr)});
+  const w2=el("div","scroll");w2.append(t2);sp.append(w2);m.append(sp);
+  // sub id
+  const ss=sec("Sub ID top");(d.sub_clicks||[]).slice(0,10).forEach(s=>ss.append(row(s.sub_id||"(ว่าง)",s.clicks)));
+  if(!(d.sub_clicks||[]).length)ss.append(el("div","mu","ไม่มีข้อมูล"));m.append(ss);
+  // usage
+  const su=sec("token + เวลา ต่อวัน");const mx=Math.max(1,...d.usage.map(u=>u.claude_tokens));
+  d.usage.slice(-10).reverse().forEach(u=>{const r=el("div","row");const l=el("span",null,u.day.slice(5)+" · ~"+u.claude_active_min+" นาที · script "+u.script_min+" นาที");
+    const b=el("div");b.style.textAlign="right";b.append(el("span",null,nf(u.claude_tokens)+" tok"));const bar=el("div","bar");bar.style.width=Math.round(u.claude_tokens/mx*100)+"%";bar.style.marginLeft="auto";b.append(bar);r.append(l,b);su.append(r)});
+  if(!d.usage.length)su.append(el("div","mu","ไม่มีข้อมูล"));su.append(el("div","mu","active time = ประมาณการ ไม่ใช่ wall time"));m.append(su);
+}
+$("#go").onclick=()=>{localStorage.setItem(KEY,$("#tok").value.trim());$("#tok").value="";load()};
+$("#tok").addEventListener("keydown",e=>{if(e.key==="Enter")$("#go").click()});
+$("#rf").onclick=load;load();
+</script>
+</body>
+</html>
