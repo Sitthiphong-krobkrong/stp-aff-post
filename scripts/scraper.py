@@ -8,12 +8,16 @@ Usage:
     products = await scrape_shopee_products()
 """
 
+from __future__ import annotations
+
 import asyncio
 import re
 from pathlib import Path
 
-from playwright.async_api import Page, async_playwright
-from playwright_stealth import Stealth
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # import จริงตอนใช้งาน (lazy) เพื่อให้ test/CI ที่ไม่มี playwright import module นี้ได้
+    from playwright.async_api import Page
 
 from scripts.scrape import Product
 
@@ -26,19 +30,22 @@ PRODUCT_LIST_URLS = [
 
 PROFILE_DIR = str(Path(__file__).resolve().parent.parent / ".browser-profile")
 
-# Stealth config — ซ่อน automation flags ให้ดูเหมือน browser จริง
-STEALTH = Stealth(
-    navigator_webdriver=True,       # ซ่อน navigator.webdriver = true
-    navigator_plugins=True,         # fake plugins
-    navigator_languages=True,
-    navigator_languages_override=("th-TH", "th", "en-US", "en"),
-    navigator_platform=True,
-    navigator_platform_override="MacIntel",
-    navigator_vendor=True,
-    navigator_vendor_override="Google Inc.",
-    webgl_vendor=True,
-    chrome_runtime=True,            # fake window.chrome
-)
+def _stealth():
+    """Stealth config — ซ่อน automation flags ให้ดูเหมือน browser จริง (lazy import)"""
+    from playwright_stealth import Stealth
+
+    return Stealth(
+        navigator_webdriver=True,       # ซ่อน navigator.webdriver = true
+        navigator_plugins=True,         # fake plugins
+        navigator_languages=True,
+        navigator_languages_override=("th-TH", "th", "en-US", "en"),
+        navigator_platform=True,
+        navigator_platform_override="MacIntel",
+        navigator_vendor=True,
+        navigator_vendor_override="Google Inc.",
+        webgl_vendor=True,
+        chrome_runtime=True,            # fake window.chrome
+    )
 
 
 async def scrape_shopee_products(
@@ -48,6 +55,8 @@ async def scrape_shopee_products(
     """Use the isolated persistent profile without showing a browser window."""
     if not headless:
         raise RuntimeError("Visible browser disabled by project workflow; STP must explicitly request it for this run")
+    from playwright.async_api import async_playwright
+
     async with async_playwright() as pw:
         print(f"[SCRAPE] เปิด browser + stealth (profile: {PROFILE_DIR})...")
         context = await pw.chromium.launch_persistent_context(
@@ -63,7 +72,7 @@ async def scrape_shopee_products(
         )
 
         # apply stealth scripts ให้ทุก page ใหม่ที่เปิด
-        await STEALTH.apply_stealth_async(context)
+        await _stealth().apply_stealth_async(context)
 
         page = context.pages[0] if context.pages else await context.new_page()
 
@@ -134,6 +143,8 @@ async def check_session() -> bool:
     """เช็ค Affiliate session แบบ headless โดยไม่ scrape สินค้า — สำหรับ quick health check
     คืนค่า True ถ้า session ยัง active, False ถ้าไม่ได้ login หรือ redirect ออก
     """
+    from playwright.async_api import async_playwright
+
     async with async_playwright() as pw:
         context = await pw.chromium.launch_persistent_context(
             user_data_dir=PROFILE_DIR,
@@ -146,7 +157,7 @@ async def check_session() -> bool:
                 "--no-default-browser-check",
             ],
         )
-        await STEALTH.apply_stealth_async(context)
+        await _stealth().apply_stealth_async(context)
         page = context.pages[0] if context.pages else await context.new_page()
         await page.goto(DASHBOARD_URL, wait_until="networkidle", timeout=30000)
         result = await _check_logged_in(page)
