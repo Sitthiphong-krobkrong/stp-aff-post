@@ -9,6 +9,15 @@ from scripts import offer_apply, offer_snippet
 
 
 class OfferApplyTests(unittest.TestCase):
+    def test_evidence_uses_lowest_stocked_model_when_api_sends_models(self):
+        offer = {"found": True, "price_min": 150, "price_max": 170, "commission_rate": 12, "stock": 9,
+                 "models": [{"name": "ตัววีเงิน 10 ตัว", "price": 150, "stock": 5},
+                            {"name": "ตัววีดำ", "price": 140, "stock": 0},
+                            {"name": "ตัววีขาว", "price": 170, "stock": 3}]}
+        kw, why = offer_apply.evidence_for(offer)
+        self.assertEqual((kw["variant"], kw["variant_price"]), ("ตัววีเงิน 10 ตัว", 150.0))
+        self.assertEqual(why, "")
+
     def test_evidence_rules(self):
         ok, _ = offer_apply.evidence_for({"found": True, "price_min": 199, "price_max": 199, "commission_rate": 8, "stock": 5})
         self.assertEqual(ok["variant_price"], 199.0)

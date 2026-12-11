@@ -72,6 +72,13 @@
           // ใช้พิสูจน์ stock ได้เฉพาะเมื่อ API ส่งค่ามาจริง (ไม่มี = null ห้ามเดา)
           stock: (() => { const v = find(it, ["stock", "normal_stock", "current_stock"]); return v === undefined ? null : Number(v); })(),
           item_status: find(it, ["item_status", "status"]) ?? null,
+          // variant ต่อ model (ชื่อ/ราคา/สต็อก) เมื่อ API ส่งมาจริง; ไม่มี = [] ห้ามเดา
+          models: (() => {
+            const ms = find(it, ["models"]);
+            if (!Array.isArray(ms)) return [];
+            return ms.map((m) => ({ name: String(m.name || ""), price: money(m.price) , stock: Number(m.stock) || 0 }))
+              .filter((m) => m.name && m.price);
+          })(),
         };
   };
   // เรียก offer list API (endpoint เดียวกับที่หน้าเว็บใช้) → array ของ item ดิบ
@@ -132,7 +139,7 @@
         }
         if (hit) break;
       }
-      if (hit) { const p = parse(hit, "backfill"); if (p) { products[itemId] = p; debug.backfill.found++; (debug.hits = debug.hits || {})[itemId] = JSON.stringify(hit).slice(0, 3000); } }
+      if (hit) { const p = parse(hit, "backfill"); if (p) { products[itemId] = p; debug.backfill.found++; (debug.hits = debug.hits || {})[itemId] = JSON.stringify(hit).slice(0, 12000); } }
     } catch (e) { /* ข้ามตัวที่ error */ }
     await sleep(1000);
   }
@@ -185,7 +192,7 @@
     if (!p) { offers[f[0]] = { found: false }; continue; }
     const nums = (p.price_range.match(/[\d.]+/g) || []).map(Number);
     offers[f[0]] = { found: true, price_min: nums[0] || null, price_max: nums[nums.length - 1] || null,
-      commission_rate: p.commission_rate, stock: p.stock };
+      commission_rate: p.commission_rate, stock: p.stock, models: p.models || [] };
   }
   const out = { scraped_at: new Date().toISOString(), products: Object.values(products), links, offers, debug };
   const a = document.createElement("a");

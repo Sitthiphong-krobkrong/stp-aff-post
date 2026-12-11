@@ -32,8 +32,14 @@ def evidence_for(offer: dict | None) -> tuple[dict | None, str]:
     lo, hi = offer.get("price_min"), offer.get("price_max")
     if not lo:
         return None, "ไม่มีราคา"
+    # มีข้อมูล model จริงจาก API: เลือก variant ที่ถูกสุดและมีสต็อก (ชื่อ+ราคาต้องตรงกับที่โชว์ในรูป/caption)
+    models = [m for m in (offer.get("models") or []) if m.get("name") and m.get("price") and (m.get("stock") or 0) > 0]
+    if models and (offer.get("commission_rate") or 0) > 0:
+        best = min(models, key=lambda m: m["price"])
+        return {"variant": best["name"], "variant_price": float(best["price"]), "in_stock": True,
+                "commission_rate": float(offer["commission_rate"])}, ""
     if hi and hi != lo:
-        return None, f"หลาย variant ราคา {lo:g}-{hi:g}"
+        return None, f"หลาย variant ราคา {lo:g}-{hi:g} (API ไม่ส่งรายชื่อ model)"
     if not (offer.get("stock") or 0) > 0:
         return None, "สต็อกไม่ยืนยัน"
     if not (offer.get("commission_rate") or 0) > 0:
