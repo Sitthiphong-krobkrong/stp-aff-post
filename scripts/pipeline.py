@@ -379,11 +379,26 @@ def _load_commission_override() -> set[str]:
     return _load_override("commission")
 
 
+ARCHIVE_INDEX_PATH = Path("output/archive/index.json")
+
+
+def _archived_dropped_ids() -> set[str]:
+    """item_id ของ pack ที่ถูก drop (archive-pack --reason dropped) — selection ไม่หยิบกลับมาอีก"""
+    if not ARCHIVE_INDEX_PATH.exists():
+        return set()
+    try:
+        rows = json.loads(ARCHIVE_INDEX_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return set()
+    return {str(r["item_id"]) for r in rows if r.get("reason") == "dropped" and r.get("item_id")}
+
+
 def _load_veto() -> tuple[set[str], list[str]]:
+    dropped = _archived_dropped_ids()
     if not VETO_PATH.exists():
-        return set(), []
+        return dropped, []
     v = json.loads(VETO_PATH.read_text(encoding="utf-8"))
-    return set(map(str, v.get("item_ids", {}))), [k.lower() for k in v.get("keywords", [])]
+    return set(map(str, v.get("item_ids", {}))) | dropped, [k.lower() for k in v.get("keywords", [])]
 
 
 def shortlist(

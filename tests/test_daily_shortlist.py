@@ -70,8 +70,16 @@ class GateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "veto.json"
             f.write_text(json.dumps({"item_ids": {"9": "x"}, "keywords": ["น้ำพริก"]}), encoding="utf-8")
-            with mock.patch.object(pipeline, "VETO_PATH", f):
-                self.assertEqual(pipeline._load_veto(), ({"9"}, ["น้ำพริก"]))
+            idx = Path(d) / "index.json"
+            idx.write_text(json.dumps([{"item_id": "7", "reason": "dropped"}, {"item_id": "8", "reason": "duplicate"}]), encoding="utf-8")
+            with mock.patch.object(pipeline, "VETO_PATH", f), mock.patch.object(pipeline, "ARCHIVE_INDEX_PATH", idx):
+                self.assertEqual(pipeline._load_veto(), ({"9", "7"}, ["น้ำพริก"]))
+
+    def test_real_veto_blocks_shoe_display_products(self):
+        ids, kws = pipeline._load_veto()
+        self.assertIn("18910836572", ids)
+        for name in ("ที่ตั้งโชว์สินค้า โชว์รองเท้าตัววี ตั้งได้", "ชั้นวางรองเท้า 3 ชั้น", "Sneaker Display Stand", "shoe rack"):
+            self.assertTrue(any(k in name.lower() for k in kws), name)
 
 
 if __name__ == "__main__":

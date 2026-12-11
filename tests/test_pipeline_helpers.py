@@ -56,6 +56,7 @@ def test_scan_item_ids_skips_missing_dir_bad_json_and_empty_id(tmp_path):
 
 def test_load_veto_missing_file_is_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "VETO_PATH", tmp_path / "veto.json")
+    monkeypatch.setattr(pipeline, "ARCHIVE_INDEX_PATH", tmp_path / "no-archive.json")
     assert pipeline._load_veto() == (set(), [])
 
 
@@ -63,6 +64,7 @@ def test_load_veto_reads_ids_and_lowercases_keywords(tmp_path, monkeypatch):
     p = tmp_path / "veto.json"
     p.write_text(json.dumps({"item_ids": {"123": "เหตุผล"}, "keywords": ["XF36", "Eyelet"]}))
     monkeypatch.setattr(pipeline, "VETO_PATH", p)
+    monkeypatch.setattr(pipeline, "ARCHIVE_INDEX_PATH", tmp_path / "no-archive.json")
     ids, kws = pipeline._load_veto()
     assert ids == {"123"} and kws == ["xf36", "eyelet"]
 
