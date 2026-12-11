@@ -1,7 +1,7 @@
 """
 fb_post — ตั้งเวลาโพสต์ Facebook Page ผ่าน Graph API (default = dry-run, ไม่ยิงจริง)
 
-Env (.env, git-ignored, chmod 600): FB_PAGE_ID, FB_PAGE_TOKEN, FB_GRAPH_VERSION (default v27.0)
+Env (.env, git-ignored, chmod 600; หรือ Keychain service stp-picks-fb account FB_PAGE_TOKEN): FB_PAGE_ID, FB_PAGE_TOKEN, FB_GRAPH_VERSION (default v27.0)
 FB_PAGE_TOKEN เป็น user token ได้ (scope pages_manage_posts) — ตอน --live จะขอ page token ให้เอง
 ห้าม print / log token — plan ที่แสดงจะ mask เป็น "***"
 
@@ -31,6 +31,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -56,6 +57,14 @@ def load_env(path: Path = Path(".env")) -> dict[str, str]:
     for k in ("FB_PAGE_ID", "FB_PAGE_TOKEN", "FB_GRAPH_VERSION"):
         if os.environ.get(k):
             env[k] = os.environ[k]
+    if not env.get("FB_PAGE_TOKEN") and sys.platform == "darwin":  # fallback Keychain: security add-generic-password -s stp-picks-fb -a FB_PAGE_TOKEN -w
+        try:
+            r = subprocess.run(["security", "find-generic-password", "-s", "stp-picks-fb", "-a", "FB_PAGE_TOKEN", "-w"],
+                               capture_output=True, text=True, timeout=10, check=False)
+            if r.returncode == 0 and r.stdout.strip():
+                env["FB_PAGE_TOKEN"] = r.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     return env
 
 
@@ -104,7 +113,18 @@ def record_scheduled(pkg: Path, kind: str, fb_id: str) -> None:
     post = pkg / "post.json"
     data = json.loads(post.read_text(encoding="utf-8")) if post.exists() else {}
     data.setdefault("fb_scheduled", {})[kind] = fb_id
+    data.pop("fb_pending", None)
     data["fb_manual_pending"] = list(MANUAL_TODO[kind])
+    post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def set_pending(pkg: Path, on: bool) -> None:
+    post = pkg / "post.json"
+    data = json.loads(post.read_text(encoding="utf-8")) if post.exists() else {}
+    if on:
+        data["fb_pending"] = datetime.now(TZ).isoformat(timespec="seconds")
+    else:
+        data.pop("fb_pending", None)
     post.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -215,8 +235,10 @@ def page_day_count(session, token: str, page_id: str, version: str, when: dateti
     r = session.get(f"{GRAPH}/{version}/{page_id}/scheduled_posts",
                     params={"fields": "scheduled_publish_time,attachments{type}", "limit": 100, "access_token": token},
                     timeout=30).json()
+    if "error" in r or "data" not in r:  # fail-closed: ถ้านับไม่ได้ ห้ามปล่อยผ่าน guard 2 โพสต์/วัน
+        raise RuntimeError("อ่าน scheduled_posts ไม่ได้ (guard 2 โพสต์/วัน): " + json.dumps(r.get("error", r), ensure_ascii=False)[:200])
     n = 0
-    for p in r.get("data", []):
+    for p in r["data"]:
         t = p.get("scheduled_publish_time")
         types = [a.get("type") for a in (p.get("attachments") or {}).get("data", [])]
         if t and datetime.fromtimestamp(int(t), TZ).date() == when.date() and "video_inline" not in types:
@@ -288,7 +310,19 @@ def resolve_page_token(session, token: str, page_id: str, version: str) -> str:
     """FB_PAGE_TOKEN เป็น user token ก็ได้: ขอ page token ของ page_id (read-only) ถ้าได้ใช้อันนั้น"""
     r = session.get(f"{GRAPH}/{version}/{page_id}", params={"fields": "access_token", "access_token": token}, timeout=30)
     body = r.json() if r.content else {}
+    if getattr(r, "status_code", 200) >= 400 or "error" in body:  # ห้าม fallback เงียบๆ ไปใช้ user token
+        raise RuntimeError("ขอ page token ไม่ได้: " + json.dumps(body.get("error", body), ensure_ascii=False)[:200].replace(token, "***"))
     return body.get("access_token") or token
+
+
+def find_scheduled_by_caption(session, token: str, page_id: str, version: str, caption: str) -> str | None:
+    """หาโพสต์ที่ตั้งเวลาไว้แล้วบน Page ด้วย caption (กัน retry สร้างซ้ำหลัง timeout)"""
+    r = session.get(f"{GRAPH}/{version}/{page_id}/scheduled_posts",
+                    params={"fields": "message", "limit": 100, "access_token": token}, timeout=30).json()
+    if "error" in r or "data" not in r:
+        raise RuntimeError("อ่าน scheduled_posts ไม่ได้: " + json.dumps(r.get("error", r), ensure_ascii=False)[:200])
+    want = _norm_caption(caption)
+    return next((p["id"] for p in r["data"] if _norm_caption(p.get("message", "")) == want), None)
 
 
 def _ai_label_url(plan: dict, post_id: str) -> str:
@@ -304,13 +338,15 @@ def set_ai_label(session, url: str, token: str) -> dict:
         return {"ai_label": False, "ai_label_error": str(e).replace(token, "***")}
 
 
-def run_photos(plan: dict, token: str, session, on_created=None) -> dict:
+def run_photos(plan: dict, token: str, session, on_created=None, on_pending=None) -> dict:
     ids = []
     for up in plan["uploads"]:
         with open(up["file"], "rb") as f:
             ids.append(_post(session, up["url"], token, data=up["data"], files={"source": f})["id"])
     data = dict(plan["feed"]["data"])
     data["attached_media"] = json.dumps([{"media_fbid": i} for i in ids])
+    if on_pending:  # ทำเครื่องหมายก่อนยิง feed: ถ้า timeout หลัง FB รับแล้ว retry จะตรวจ scheduled_posts ก่อน
+        on_pending()
     post = _post(session, plan["feed"]["url"], token, data=data)
     if on_created:  # บันทึก post id ทันที ก่อนติดป้าย AI (retry ต้องไม่สร้างโพสต์ซ้ำ)
         on_created(post["id"])
@@ -344,6 +380,9 @@ def main() -> int:
     al = sub.add_parser("ai-label", help="ติดป้าย AI ซ้ำเฉพาะโพสต์ที่สร้างแล้ว (ใช้ id เดิมใน post.json ไม่สร้างโพสต์ใหม่)")
     al.add_argument("--package", required=True)
     al.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
+    ec = sub.add_parser("edit-caption", help="แก้ caption โพสต์ที่ตั้งเวลาไว้ให้ตรง pack (dry-run default, log before/after)")
+    ec.add_argument("--package", required=True)
+    ec.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
     md = sub.add_parser("manual-done", help="STP ปักตะกร้าแล้ว → ล้าง fb_manual_pending")
     md.add_argument("--package", required=True)
     args = ap.parse_args()
@@ -359,6 +398,8 @@ def main() -> int:
     page_id = env.get("FB_PAGE_ID", "<FB_PAGE_ID>")
     version = env.get("FB_GRAPH_VERSION", "v27.0")
     pkg = Path(args.package)
+    if args.kind == "edit-caption":
+        return _edit_caption(pkg, env, page_id, version, args.live)
     if args.kind == "ai-label":
         return _retry_ai_label(pkg, env, page_id, version, args.live)
     try:
@@ -394,7 +435,14 @@ def main() -> int:
                 n = page_day_count(s, token, page_id, version, when)
                 if n >= len(POST_TIMES):
                     raise RuntimeError(f"Page มีโพสต์รูปตั้งเวลาวันที่ {when.date()} แล้ว {n} โพสต์ (สูงสุด {len(POST_TIMES)})")
-            res = (run_photos(plan, token, s, on_created=lambda i: record_scheduled(pkg, "photos", i))
+            if args.kind == "photos" and json.loads((pkg / "post.json").read_text(encoding="utf-8")).get("fb_pending"):
+                found = find_scheduled_by_caption(s, token, page_id, version, _caption(pkg))
+                if found:  # request ก่อนหน้าสำเร็จแต่ response หาย -> บันทึก id แล้วหยุด ไม่สร้างซ้ำ
+                    record_scheduled(pkg, "photos", found)
+                    raise RuntimeError(f"พบโพสต์ที่ตั้งเวลาไว้แล้ว (fb id {found}) บันทึกลง post.json แล้ว ไม่สร้างซ้ำ; ติดป้าย AI: ai-label --package {pkg} --live")
+                set_pending(pkg, False)
+            res = (run_photos(plan, token, s, on_created=lambda i: record_scheduled(pkg, "photos", i),
+                              on_pending=lambda: set_pending(pkg, True))
                    if args.kind == "photos" else run_reel(plan, token, s))
         except RuntimeError as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
@@ -434,10 +482,61 @@ def _retry_ai_label(pkg: Path, env: dict, page_id: str, version: str, live: bool
         return 1
     import requests
     with requests.Session() as s:
-        res = set_ai_label(s, url, resolve_page_token(s, token, page_id, version))
+        try:
+            page_token = resolve_page_token(s, token, page_id, version)
+        except RuntimeError as e:
+            print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+            return 1
+        res = set_ai_label(s, url, page_token)
     mark_ai_label(pkg, done=res["ai_label"])
     print(json.dumps({"ok": res["ai_label"], "post_id": post_id, **res}, ensure_ascii=False))
     return 0 if res["ai_label"] else 2
+
+
+_EDIT_LOG = Path("output/logs/fb_edit.jsonl")
+
+
+def _edit_caption(pkg: Path, env: dict, page_id: str, version: str, live: bool) -> int:
+    """แก้ caption โพสต์ที่ตั้งเวลาไว้ให้ตรงกับ pack (dry-run default; log before/after; ห้ามแก้ถ้าไม่มี affiliate link)"""
+    post_id = already_scheduled(pkg, "photos")
+    if not post_id:
+        print(json.dumps({"ok": False, "error": "ไม่มี fb_scheduled.photos ใน post.json"}, ensure_ascii=False))
+        return 1
+    try:
+        _require_link(pkg)
+    except ValueError as e:
+        print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+        return 1
+    new = _caption(pkg)
+    if not live:
+        print(json.dumps({"ok": True, "dry_run": True, "post_id": post_id, "new_caption": new}, ensure_ascii=False, indent=2))
+        return 0
+    token = env.get("FB_PAGE_TOKEN")
+    if not token or "FB_PAGE_ID" not in env:
+        print(json.dumps({"ok": False, "error": "ต้องมี FB_PAGE_ID และ FB_PAGE_TOKEN ใน .env"}, ensure_ascii=False))
+        return 1
+    import requests
+    with requests.Session() as s:
+        try:
+            token = resolve_page_token(s, token, page_id, version)
+            cur = s.get(f"{GRAPH}/{version}/{post_id}", params={"fields": "message,is_published", "access_token": token}, timeout=30).json()
+            if "error" in cur:
+                raise RuntimeError(json.dumps(cur["error"], ensure_ascii=False).replace(token, "***"))
+            if cur.get("is_published"):
+                raise RuntimeError("โพสต์ publish ไปแล้ว ไม่แก้ผ่าน API")
+            if cur.get("message") == new:
+                print(json.dumps({"ok": True, "post_id": post_id, "unchanged": True}, ensure_ascii=False))
+                return 0
+            _post(s, f"{GRAPH}/{version}/{post_id}", token, data={"message": new})
+        except RuntimeError as e:
+            print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
+            return 1
+    _EDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with _EDIT_LOG.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": datetime.now(TZ).isoformat(timespec="seconds"), "package": pkg.name, "post_id": post_id,
+                            "before": cur.get("message"), "after": new}, ensure_ascii=False) + "\n")
+    print(json.dumps({"ok": True, "post_id": post_id, "edited": True}, ensure_ascii=False))
+    return 0
 
 
 def _entry() -> None:
