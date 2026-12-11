@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-12T00:49+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-12T01:47+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -9,73 +9,53 @@
 - branch: `main`
 - uncommitted:
 ```
+ M .claude/skills/stp-qa-review/SKILL.md
+ M config/room_plates.json
+ M config/veto.json
  M data/ab_state.json
  M rules/lifecycle.md
+ M rules/qa-package.md
  M rules/video.md
+ M scripts/brief.py
  M scripts/fb_post.py
+ M scripts/gen_images.py
  M scripts/install_launchd.sh
+ M scripts/js/offer_scrape.js
+ M scripts/offer_apply.py
  M scripts/offer_snippet.py
- M scripts/review_sheet.py
+ M scripts/pipeline.py
+ M tests/test_daily_shortlist.py
+ M tests/test_gen_images.py
+ M tests/test_offer_apply.py
+ M tests/test_pipeline_helpers.py
 ?? assets/rooms/archive/
 ?? assets/rooms/review.jpg
 ?? ops/launchd/com.stp.picks.reel-watch.plist
-?? scripts/flow_prep.py
 ?? scripts/reel_watch.py
-?? scripts/snippet_open.py
-?? tests/test_assist_scripts.py
+?? scripts/usage_log.py
 ?? tests/test_reel_watch.py
 ```
-- unpushed: (none/unknown)
+- unpushed:
+```
+77ef311 docs: update handoff with POC state and output archive
+2b75dcd feat: reduce operator time with review-sheet notify, snippet_open and flow_prep
+08e396b feat: add archive-pack and skip duplicate/blank-link packs in status and snippet
+```
 - recent commits:
 ```
+77ef311 docs: update handoff with POC state and output archive
+2b75dcd feat: reduce operator time with review-sheet notify, snippet_open and flow_prep
+08e396b feat: add archive-pack and skip duplicate/blank-link packs in status and snippet
 ce53d59 docs: refresh handoff state and note .venv is ignored
 367eb87 docs: align README, lifecycle rules and CLAUDE.md with current code
-4492a3c docs: update room library status, pytest venv and handoff state
-6246d25 feat: lived-in room library style with props and approved plates
-3a7888f fix: place codex prompt before variadic -i in room plate gen
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: ref_512=6, sub_id_link=11 (รวม 17 pack)
-  [STP] 24814615774-se:t-shirt-เสื้อเชิ้ตคอจีนผู้ชาย-แขนสั้น: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 41764513524-วาสลีน-โปร-เดอร์มา-โลชั่น--บอดี้แอมพูล-ไ: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 45505414474-sgp-magnetic-wallet-card-holder-ที่วางโท: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 23776181523-pupa-men-เชิ้ตคอจีนแขนยาวผ้าสาลู: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 24225814113-goojodoq-gfs001-พัดลมพกพา-พัดลมมือถือ-คว: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 25309221594-oscrop-สายชาร์จ-ชาร์จไว-pd-30w-รองรับ-ซี: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 55701359864-seagull-ซิลิโคนรองหม้อทอดไร้น้ำมัน-(เทา): รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 22468797144-[จัดให้-2-กระปุก]🌶️น้ำพริกไข่มันกุ้ง+น้ำ: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 48204293835-[พร้อมส่ง]-monchhichi--wallet-ms-ที่ใส่บ: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 54602917891-twostar-เสื้อแจ็คเก็ตบอมเบอร์เรียบๆ-สำหร: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 18779567181-เครื่องมือตาไก่-1-2-นิ้ว-พร้อมกล่องจัดเก: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 21690604310-sj-ไม้ถูพืัน-ถังปั่นม็อบ-ไม้ถูพื้นถังปั่: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 25953651073-ส่งจากไทย-ชั้นวางของติดผนัง-ห้องน้ำ-ห้อง: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 1673497701-[ผ้าดี-ไม่เป็นขุย-ไม่ร้อน]--sweet-home-ร: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 20076724394-【การจัดส่งไทย】56cm-ไฟโซล่าเซลล์-ไฟสนามส่: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 42308983432-ราวผ้าม่านไม่ต้องเจาะ-สแตนเลส-ยืดหดได้-ก: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  [STP] 18910836572-ที่ตั้งโชว์สินค้า-โชว์รองเท้าตัววี-ตั้งไ: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-  สรุปที่ STP ต้องทำ (รวมเป็นรอบเดียว):
-    $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-    $ python3 scripts/pipeline.py prepare --help
+  batch: qa_overlay=1 (รวม 1 pack)
+  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: visual QA + callout + overlay แล้ว dry-run
+      $ python3 scripts/pipeline.py qa --help  # pack: output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-
 
 === Handoff Files ===
   handoff-17dec-mop.json: 2 products, status=research_pending_manual_verification
@@ -97,83 +77,71 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
   handoff-xf36-context.json: 2 products, status=research_pending_manual_verification
 
 === Candidates ===
-... (+43 lines, run the command for full output)
+  2026-12-13: 1 candidates
+  2026-12-14: 1 candidates
+  2026-12-15: 1 candidates
+
+=== QA Pending ===
+  (none)
+
+=== Ready to Post ===
+
+=== Reels 22:00 ===
+  2026-12-14_1200-hoco-gps: candidate
+  2026-12-15_1200-bomber-jacket: candidate
+  2026-12-17_2100-wall-shelf: candidate
+
+=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===
+  2026-12-12_1200-drain-unclogger
+  2026-12-12_2100-bathroom-deodorizer
+  2026-12-13_1200-sy-coffee-table
+  2026-12-13_2100-dust-mite-spray
+  2026-12-14_1200-hoco-gps
+  2026-12-14_2100-bedside-pillow
+  2026-12-15_1200-bomber-jacket
+  2026-12-15_2100-xf36-earbuds
+  2026-12-16_1200-homeberg-sharpener
+  2026-12-16_2100-roller-blind
+  2026-12-17_1200-spin-mop
+  2026-12-17_2100-wall-shelf
+  2026-12-18_1200-curtain-rod
+  2026-12-18_2100-solar-light
+
+=== Published (recent) ===
+  2026-12-09_1800-oscrop-cable
+  2026-12-10_0700-boomjoy-brush
+  2026-12-10_1200-lucky-home-organizer
+  2026-12-10_2100-nicron-flashlight
+... (+7 lines, run the command for full output)
 ```
 
 ### Queue (ใครต้องทำอะไรต่อ)
 ```
 [
   {
-    "package": "output/research/01-scrapes/prepare-2026-12-17/21690604310-sj-ไม้ถูพืัน-ถังปั่นม็อบ-ไม้ถูพื้นถังปั่",
+    "package": "output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-",
     "checks": {
       "ref_512": true,
-      "sub_id_link": false,
+      "sub_id_link": true,
       "caption": true,
-      "brief": false,
+      "brief": true,
       "offer_live": true,
       "images": true
     },
-    "next": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ"
-  },
-  {
-    "package": "output/research/01-scrapes/prepare-2026-12-17/21690604310-sj-ไม้ถูพืัน-ถังปั่นม็อบ-ไม้ถูพื้นถังปั่",
-    "checks": {
-      "ref_512": true,
-      "sub_id_link": false,
-      "caption": true,
-      "brief": false,
-      "offer_live": true,
-      "images": true
-    },
-    "next": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ"
-  },
-  {
-    "package": "output/research/01-scrapes/prepare-2026-12-17/25953651073-ส่งจากไทย-ชั้นวางของติดผนัง-ห้องน้ำ-ห้อง",
-    "checks": {
-      "ref_512": true,
-      "sub_id_link": false,
-      "caption": true,
-      "brief": false,
-      "offer_live": true,
-      "images": true
-    },
-    "next": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ"
-  },
-  {
-    "package": "output/research/01-scrapes/prepare-2026-12-17/25953651073-ส่งจากไทย-ชั้นวางของติดผนัง-ห้องน้ำ-ห้อง",
-    "checks": {
-      "ref_512": true,
-      "sub_id_link": false,
-      "caption": true,
-      "brief": false,
-      "offer_live": true,
-      "images": true
-    },
-    "next": "STP (export cookie ใหม่) แล้วรัน prepare ซ้ำ"
-  },
-  {
-    "package": "output/research/01-scrapes/prepare-2026-12-08/41764513524-วาสลีน-โปร-เดอร์มา-โลชั่น--บอดี้แอมพูล-ไ",
-    "checks": {
-      "ref_512": false,
-      "sub_id_link": false,
-      "caption": false,
-      "brief": false,
-      "offer_live": false,
-      "images": false
-    },
-    "next": "script/STP (ดาวน์โหลดรูป listing ไม่ได้)"
-... (+122 lines, run the command for full output)
+    "next": "AI: visual QA + callout แล้ว overlay"
+  }
+]
 ```
 
 ### Run-log ล่าสุด
-- 2026-12-12T00:47:54+07:00 pipeline lint-caption --package --sync FAIL 0.0s
-- 2026-12-12T00:47:57+07:00 pipeline lint-caption --package --sync ok 0.0s
-- 2026-12-12T00:48:02+07:00 pipeline render-brief --package ok 0.01s
-- 2026-12-12T00:48:05+07:00 gen_images --help ok 0.01s
-- 2026-12-12T00:48:07+07:00 gen_images --handoff --run --resume FAIL 0.0s
-- 2026-12-12T00:48:15+07:00 pipeline room-check --package FAIL 0.01s
-- 2026-12-12T00:49:11+07:00 pipeline status ok 0.05s
-- 2026-12-12T00:49:11+07:00 pipeline queue ok 0.01s
+- 2026-12-12T01:41:18+07:00 pipeline queue ok 0.01s
+- 2026-12-12T01:41:36+07:00 pipeline queue ok 0.01s
+- 2026-12-12T01:41:36+07:00 pipeline status ok 0.04s
+- 2026-12-12T01:42:32+07:00 gen_images --handoff --run --resume ok 64.16s
+- 2026-12-12T01:42:42+07:00 pipeline room-check --package ok 0.13s
+- 2026-12-12T01:44:55+07:00 fb_post photos --package FAIL 0.0s
+- 2026-12-12T01:47:16+07:00 pipeline status ok 0.06s
+- 2026-12-12T01:47:16+07:00 pipeline queue ok 0.01s
 
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
@@ -217,4 +185,12 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
 - ของใหม่ (ยังไม่ commit): `scripts/snippet_open.py`, `scripts/flow_prep.py`, `review_sheet.py --notify` (jpg), `tests/test_assist_scripts.py`; แก้ guard shop_id ใน `offer_snippet.py` packs_needing_refresh (ปนกับงาน Reels ใน working tree เดียวกัน แยก hunk ตอน commit)
 - Flow: 50 เครดิต/วัน รีเซ็ต 22:00 คลิปละ ~30 = 1 คลิป/วัน ต้องใช้รูป 4 ใบ (rules/video.md ที่ว่า 50 credits/คลิปเก่าแล้ว)
 - ntfy: STP subscribe แล้ว ทดสอบเด้งแล้ว
+
+### POC e2e run1/run2 (2026-12-12) -- สรุป
+- run1 (ที่ตั้งโชว์รองเท้าตัววี) ทิ้งแล้ว: gen ไม่สมมาตร แก้ไม่ได้ -> blocklist ถาวรใน `config/veto.json` + selection ข้ามทุกตัวใน `output/archive/dropped/` (`_archived_dropped_ids` ใน pipeline.py)
+- run2 (โฟมแท่งปักดอกไม้ ฿119 คอม 9%, pack `prepare-2026-12-19/23518919682-*`, product_type `flower_foam` -> living_room): รูปผ่าน QA gate ใหม่ ส่ง review sheet แล้ว STP สั่งไม่โพสต์/ไม่ตั้งเวลา; Flow/Reels ไม่ได้วัด
+- ตัวเลข (transcript จริงด้วย `scripts/usage_log.py`; log ที่ `output/poc/run1-shoe-stand/`, `output/poc/run2-pick/`): run1 38m00s / 92 calls / out 49k / cache_r 15.5M / codex 8 / STP 2.1m; run2 20m42s / 60 calls / out 35k / cache_r 13.4M / codex 9 (2 ค้าง) / STP 2.0m ขอบเขต step จดมือ เหลื่อมได้
+- ทำแล้ว: gen_images ขนาน + timeout 240s/ใบ + retry 2 + kill process group ตัวเอง (env CODEX_TIMEOUT_S, GEN_RETRIES, GEN_PARALLEL); snippet เก็บ models ถ้า API ส่งมา + offer_apply เลือกตัวถูกสุดมีสต็อก (ยังไม่ยืนยันว่า API ส่ง models จริง); brief ห้ามโลโก้แบรนด์; QA composition gate
+- gap ที่เหลือ: (1) `prepare` ทิ้ง product_type ว่าง -> snippet ข้าม pack เงียบๆ (2) `room_plates.py` ไม่มี timeout/retry (3) hero กับ wide มุมใกล้กัน (4) fb_post dry-run ต้องใช้ชื่อ package `YYYY-MM-DD_HHMM-*` (5) session ยาวทำให้ cache read ~13M ควรเปิด session ใหม่ต่อสินค้า
+- ถัดไป (STP สั่ง): optimize 8 ข้อ แล้ว POC รอบใหม่ใน session ใหม่
 <!-- MANUAL:END -->
