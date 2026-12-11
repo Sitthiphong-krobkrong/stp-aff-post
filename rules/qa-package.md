@@ -36,3 +36,7 @@
 - package รอ QA ภาพ/variant: `output/research/03-qa-pending/YYYY-MM-dd_HHmm-<product>/` — ห้ามส่ง STP ตั้งเวลา
 - งานทดลองภาพ: `output/research/image-tests/`
 - รวมรูปใหม่ + caption + affiliate link; ตรวจ item/sub ID ซ้ำก่อนเข้า `ready-to-post/`
+
+## Composition gate (STP 2026-12-12)
+- ก่อนส่ง review sheet ต้องผ่านเกณฑ์จัดวางสมดุล/ไม่มีโลโก้แบรนด์/callout ไม่ชิดไม่ทับสินค้า (ดู stp-qa-review skill) ไม่ผ่านให้ gen ใหม่เอง ไม่ส่ง STP
+- ห้ามหยิบสินค้าโชว์/เรียงรองเท้าหลายคู่ (config/veto.json keywords)

@@ -29,8 +29,11 @@ description: Visual QA review and overlay callout writing for a completed image 
 | สินค้าตรงกับ ref | ✓ | ✓ | ✓ | ✓ |
 | Camera distance ถูก role | medium | ใกล้กว่า hero | ไกลกว่า hero | hand/arm action |
 | ไม่ใช่ studio/CGI/showroom | ✓ | ✓ | ✓ | ✓ |
-| แสงทิศทางเดียว ไม่ symmetrical | ✓ | ✓ | ✓ | ✓ |
+| แสงทิศทางเดียว (แสงไม่สมมาตร; การจัดวางสินค้าต้องสมดุลตามแถวล่าง) | ✓ | ✓ | ✓ | ✓ |
 | สินค้าไม่ลอย (soft shadow) | ✓ | ✓ | ✓ | — |
+| จัดวางสมดุล: สินค้า/ของซ้ำเรียงเป็นระเบียบ ระยะเท่ากัน ไม่เอียงไม่เบี้ยว ไม่มี stand/ที่ว่างเดี่ยวหลุดชุด | ✓ | ✓ | ✓ | ✓ |
+| ไม่มีโลโก้/แบรนด์จริง/ตัวอักษรบนสินค้าหรือของประกอบฉาก | ✓ | ✓ | ✓ | ✓ |
+| callout ไม่ชิดขอบ ไม่ทับสินค้า วางสมดุลกับองค์ประกอบรูป | ✓ | ✓ | ✓ | ✓ |
 | สายไฟ (ถ้าสินค้าไฟฟ้า) | ✓ | ✓ | ✓ | ✓ |
 
 **04-context ตรวจละเอียดกว่า shot อื่น** (STP 2026-12-11: XF36 + HOMEBERG ผ่าน QA ทั้งที่ดูไม่เนียน) — เปิดรูปเต็ม ไม่ตัดสินจาก combined-preview
@@ -84,3 +87,6 @@ description: Visual QA review and overlay callout writing for a completed image 
 ## Batch processing
 QA และเขียน callout ทุก pack ในรอบเดียว — อย่า handoff script ทีละ pack
 ถ้า pack ใด REGEN ให้บันทึกไว้ก่อน ทำ PASS pack ที่เหลือต่อ แล้ว regen พร้อมกันทีหลัง
+
+
+**QA ตีตกเองก่อนถึง STP (STP 2026-12-12: "ไม่ควรผ่านมาถึงผม")**: ข้อ จัดวางสมดุล / โลโก้ / callout ข้อใดไม่ผ่าน = FAIL ให้แก้ brief แล้ว gen ใหม่เอง (เก็บชุดเก่า generated_vN) ห้ามส่ง review sheet จนกว่าจะผ่านทั้ง 4 รูป

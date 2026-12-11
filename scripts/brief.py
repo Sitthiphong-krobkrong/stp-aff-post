@@ -28,7 +28,7 @@ CAMERA_BLOCK = (
 )
 NEGATIVE_BLOCK = (
     "NOT studio lighting, NOT advertising style, NOT artificial clutter, NOT dirt, NOT deliberate blur or camera shake, "
-    "NOT invented product details, NOT fake logos or promotional text, NOT floating, NOT hovering above surface, "
+    "NOT invented product details, NOT fake logos or promotional text, NOT real brand logos, swooshes, stripes or letters on any prop or garment (all props plain unbranded), NOT floating, NOT hovering above surface, "
     "NOT unrealistic scale, NOT showroom, NOT interior design magazine photo, NOT CGI, NOT 3D render, "
     "NOT perfectly even lighting, NOT symmetrical composition"
 )
