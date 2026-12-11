@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, asdict
+from zoneinfo import ZoneInfo
 from datetime import datetime
 from pathlib import Path
 
@@ -94,7 +95,7 @@ def _candidate_md(pkg: Path, product: dict, res: VssResult, ranked: list[tuple[P
         "",
         f"- product: {product.get('product_name', '')}",
         f"- VSS: {res.score} (Tier {res.tier}, {res.category}, method={res.method})",
-        f"- picked_at: {datetime.now().isoformat(timespec='minutes')}",
+        f"- picked_at: {datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).isoformat(timespec='minutes')}",
         "- slot: Facebook Reels 22:00 (manual Google Flow, 9:16, 10-15s) — ดู rules/video.md",
         "",
         "## Ranking",

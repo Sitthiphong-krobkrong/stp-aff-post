@@ -1,6 +1,7 @@
 """Build Shopee Sub IDs for one Facebook post — 4-field advanced format."""
 
 import re
+from zoneinfo import ZoneInfo
 from datetime import date, datetime
 
 
@@ -40,7 +41,7 @@ def generate_sub_id(
 ) -> str:
     """Return report display form (fields joined by '-')."""
     fields = generate_sub_id_fields(
-        product_type, item_id, post_date=(now or datetime.now()).date()
+        product_type, item_id, post_date=(now or datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None)).date()
     )
     return "-".join(fields)
 

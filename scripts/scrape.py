@@ -46,7 +46,7 @@ class Post:
     status: str = "draft"  # draft → ready → posted → archived
     posted_at: str = ""
     fb_post_id: str = ""
-    created_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    created_at: str = field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).isoformat())
     id: int | None = None
 
     def to_dict(self) -> dict:
@@ -66,7 +66,7 @@ class PostStats:
     views: int | None = None
     followers_gained: int | None = None
     source_note: str = ""
-    recorded_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    recorded_at: str = field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).isoformat())
     id: int | None = None
 
 
@@ -82,13 +82,13 @@ def save_products(products: list[Product], batch_name: str = "") -> Path:
     """บันทึกข้อมูลสินค้าที่ค้นพบ — เก็บใน output/research/01-scrapes/"""
     SCRAPE_DIR.mkdir(parents=True, exist_ok=True)
 
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).strftime("%Y%m%d-%H%M%S")
     suffix = f"-{batch_name}" if batch_name else ""
     filename = f"products-{stamp}{suffix}.json"
     path = SCRAPE_DIR / filename
 
     data = {
-        "scraped_at": datetime.now().isoformat(),
+        "scraped_at": datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).isoformat(),
         "count": len(products),
         "products": [p.to_dict() for p in products],
     }
