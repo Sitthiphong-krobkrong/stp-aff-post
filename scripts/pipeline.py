@@ -1372,6 +1372,9 @@ def main():
     st.add_argument("--days", type=int, default=14)
     st.add_argument("--projects-dir", help="default ~/.claude/projects")
 
+    ho = sub.add_parser("handoff", help="สร้าง docs/HANDOFF.md สรุปสถานะให้ session ใหม่ (ส่วน MANUAL เก็บไว้ตอนรันซ้ำ)")
+    ho.add_argument("--commit", action="store_true", help="commit เฉพาะ docs/HANDOFF.md (ไม่ push)")
+
     wr = sub.add_parser("weekly-report", help="รายงานรายสัปดาห์ (ภาษาไทย): FB insights + Shopee clicks + A/B -> output/reports/")
     wr.add_argument("--days", type=int, default=7)
     wr.add_argument("--fetch", action="store_true", help="ดึง FB insights ใหม่ก่อน (ต้องมี token ใน .env; GET only)")
@@ -1384,6 +1387,9 @@ def main():
         from scripts.usage_stats import run as run_stats
         print(run_stats(by=args.by, days=args.days, projects_dir=Path(args.projects_dir) if args.projects_dir else None))
         raise SystemExit(0)
+    if args.command == "handoff":
+        from scripts.handoff import run as run_handoff
+        raise SystemExit(run_handoff(commit=args.commit))
     if args.command == "weekly-report":
         from scripts.weekly_report import run as run_weekly
         raise SystemExit(run_weekly(days=args.days, fetch=args.fetch, notify=args.notify, daily=args.daily, usage=args.daily))

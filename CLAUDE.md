@@ -7,6 +7,8 @@
 ## Claude-specific
 
 ### เริ่ม session
+ถ้ามี `docs/HANDOFF.md` ให้อ่านก่อน (สถานะ + งานค้าง + การตัดสินใจของ STP จาก session ก่อน)
+จบ session / context เตือน (hook `.claude/settings.json`): รัน `python3 scripts/pipeline.py handoff` เติมส่วน MANUAL แล้ว `handoff --commit` (ห้าม push เอง ถาม STP)
 รัน `python3 scripts/pipeline.py status` และ `python3 scripts/pipeline.py queue` ก่อนใช้ browser เสมอ
 งานที่ queue บอกว่าเป็น script ให้รันคำสั่ง ไม่ต้องทำเอง; AI เริ่มที่ caption / brief.json ที่ pending
 
