@@ -1,7 +1,7 @@
 """
 snippet_open — ลดงานมือรอบ link snippet: สร้าง snippet ทั้งสัปดาห์ (A/B/-V) + pbcopy + เปิด Chrome หน้า affiliate
 
-Usage: python3 scripts/snippet_open.py [--days 7] [--no-open]
+Usage: python3 scripts/snippet_open.py [--days 7] [--no-open] [--scrape]
 ทำให้: offer_snippet.py --week -> pbcopy ไฟล์ -> open affiliate.shopee.co.th -> พิมพ์ขั้นถัดไป (Cmd+V ใน Console)
 เตือนอายุ cookie ด้วย (ทำพร้อมรอบนี้ ถ้าใกล้หมดอายุ)
 """
@@ -9,6 +9,7 @@ Usage: python3 scripts/snippet_open.py [--days 7] [--no-open]
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -40,8 +41,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--scrape", action="store_true", help="scrape หมวดใหม่เข้า pool ด้วย (offer_snippet --packs --scrape) แทน --week")
     a = ap.parse_args()
-    r = subprocess.run([sys.executable, "scripts/offer_snippet.py", "--week", str(a.days)],
+    cmd = ["--packs", "--scrape"] if a.scrape else ["--week", str(a.days)]
+    r = subprocess.run([sys.executable, "scripts/offer_snippet.py", *cmd],
                        cwd=ROOT, capture_output=True, text=True)
     sys.stderr.write(r.stderr)
     if r.returncode != 0:
@@ -52,7 +55,8 @@ def main() -> int:
         return 0
     path = path if path.is_absolute() else ROOT / path
     if sys.platform == "darwin":
-        subprocess.run(["pbcopy"], input=path.read_bytes(), check=False)
+        subprocess.run(["pbcopy"], input=path.read_bytes(), check=False,
+                       env={**os.environ, "LC_ALL": "en_US.UTF-8"})  # locale ไม่ใช่ UTF-8 = pbcopy แปลงไทยเป็น mojibake
         if not a.no_open:
             subprocess.run(["open", "-a", "Google Chrome", AFFILIATE_URL], check=False)
         print("snippet อยู่ใน clipboard แล้ว" + ("" if a.no_open else " + เปิด Chrome หน้า affiliate"))

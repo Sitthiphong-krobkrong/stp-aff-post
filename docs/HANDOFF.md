@@ -193,4 +193,9 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
 - ทำแล้ว: gen_images ขนาน + timeout 240s/ใบ + retry 2 + kill process group ตัวเอง (env CODEX_TIMEOUT_S, GEN_RETRIES, GEN_PARALLEL); snippet เก็บ models ถ้า API ส่งมา + offer_apply เลือกตัวถูกสุดมีสต็อก (ยังไม่ยืนยันว่า API ส่ง models จริง); brief ห้ามโลโก้แบรนด์; QA composition gate
 - gap ที่เหลือ: (1) `prepare` ทิ้ง product_type ว่าง -> snippet ข้าม pack เงียบๆ (2) `room_plates.py` ไม่มี timeout/retry (3) hero กับ wide มุมใกล้กัน (4) fb_post dry-run ต้องใช้ชื่อ package `YYYY-MM-DD_HHMM-*` (5) session ยาวทำให้ cache read ~13M ควรเปิด session ใหม่ต่อสินค้า
 - ถัดไป (STP สั่ง): optimize 8 ข้อ แล้ว POC รอบใหม่ใน session ใหม่
+### Optimize 8 ข้อ + POC run3 (2026-12-12) -- run3 ค้าง
+- commit local แล้ว (ยังไม่ push): pre_qa.py, brief locks (กลางภาพ/ไม่มีโลโก้/1 ชิ้น, `multi_item`), multi-unit risk filter, auto_gen.py (`auto-prepare --gen`: Sonnet session ใหม่ + gen ขนาน + pre-QA + ntfy sheet), gen fail ntfy, weekly_links.py + plist, family `mop` + ตัดวรรณยุกต์ใน dedup, CLAUDE.md หัวข้อ Session + model
+- ต้องทำ: `bash scripts/install_launchd.sh` (ลง weekly-links + auto-prepare ที่มี --gen); push รอ STP
+- POC run3 ค้างที่ scrape/offer: pool ไม่เหลือสินค้าเหมาะ (เหลือแต่คอลลาเจน) ต้อง scrape ใหม่; paste snippet รอบแรกได้ 0 เพราะ pbcopy locale ไม่ใช่ UTF-8 (แก้แล้วใน snippet_open.py ใช้ LC_ALL=en_US.UTF-8; ยังไม่ commit) STP หยุดก่อน ยังไม่ได้ gen/วัดตัวเลข
+- รอบหน้า: `python3 scripts/snippet_open.py --scrape` -> Console (allow pasting ครั้งแรก) -> `offer_apply.py` -> เลือกสินค้า (ไม่ซ้ำ family) -> `auto_gen.py --handoff ...` วัดด้วย usage_log.py
 <!-- MANUAL:END -->
