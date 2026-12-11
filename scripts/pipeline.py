@@ -867,6 +867,16 @@ def status():
     else:
         print("  (none)")
 
+    # Reels 22:00 (เฉพาะ pack ที่เป็น video candidate)
+    from scripts.video_ingest import stage as video_stage
+    print("\n=== Reels 22:00 ===")
+    reel_rows = [(p.name, video_stage(p)) for d in (READY_DIR, SCHEDULED_DIR) if d.exists()
+                 for p in sorted(d.iterdir()) if p.is_dir() and video_stage(p) != "none"]
+    for name, st in reel_rows:
+        print(f"  {name}: {st}")
+    if not reel_rows:
+        print("  (none)")
+
     # Scheduled
     print(f"\n=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===")
     if SCHEDULED_DIR.exists():
