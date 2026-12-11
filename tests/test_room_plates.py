@@ -85,9 +85,9 @@ class BriefLockTests(unittest.TestCase):
         self.assertIn("ไม่รู้จัก", " ".join(brief_mod.validate_brief(_brief(room="garage"))))
 
     def test_never_list_words_rejected_but_product_word_allowed(self):
-        b = _brief(room="living_room", scene="coffee table near the TV and a mirror")
+        b = _brief(room="living_room", scene="coffee table near the ceiling fan and a mirror")
         errs = " | ".join(brief_mod.validate_brief(b))
-        self.assertIn("TV", errs)
+        self.assertIn("ceiling fan", errs)
         self.assertIn("mirror", errs)
         led = _brief(room="bedroom", product="round LED mirror with stand", scene="on the desk top")
         led["shots"]["hero"] = "mirror lit on desk"
@@ -137,7 +137,8 @@ class PlateApproveGenTests(unittest.TestCase):
 
         def runner(cmd, **kw):
             calls.append(cmd)
-            out = Path(cmd[-1].split("Save the result to exactly ")[1].split(" (create")[0])
+            msg = next(c for c in cmd if "Save the result to exactly " in c)
+            out = Path(msg.split("Save the result to exactly ")[1].split(" (create")[0])
             _img(out, (10, 10, 10))
             return SimpleNamespace(returncode=0)
 

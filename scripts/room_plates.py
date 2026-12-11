@@ -130,9 +130,11 @@ def codex_command(room: str, out: Path, anchor: Path | None) -> list[str]:
         "Reply with one line: OK or FAIL + reason.\n\nPROMPT:\n" + plate_prompt(room)
     )
     cmd = ["codex", "exec", "-C", str(ROOT), "-s", "workspace-write", "--ephemeral"]
+    # -i รับหลายค่า (variadic) ต้องวาง prompt ก่อน ไม่งั้น prompt ถูกกลืนเป็น path รูป
+    cmd.append(msg)
     if anchor:
         cmd += ["-i", str(anchor)]
-    return cmd + [msg]
+    return cmd
 
 
 def _archive(p: Path) -> None:
