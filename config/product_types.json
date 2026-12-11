@@ -15,6 +15,7 @@
     ["milk_frother", ["ตีฟองนม", "frother"]],
     ["dish_rack", ["ชั้นวางจาน", "ที่คว่ำจาน", "dish rack", "dish_rack"]],
     ["shoe_rack", ["ชั้นวางรองเท้า", "shoe rack", "shoe_rack"]],
+    ["curtain_rod", ["ราวผ้าม่าน", "ราวม่าน", "curtain rod"]],
     ["clothes_rack", ["ราวแขวน", "ราวตากผ้า", "hanging rack", "clothes rack"]],
     ["storage_box", ["กล่องเก็บ", "กล่องใส่ผ้า", "ลังเก็บ", "storage box", "storage_box"]],
     ["organizer", ["ชั้นวางของบนโต๊ะ", "organizer", "storage rack"]],
