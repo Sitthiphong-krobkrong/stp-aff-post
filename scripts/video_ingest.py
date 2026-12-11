@@ -61,8 +61,11 @@ def handoff(pack: Path) -> str:
     prompt = HANDOFF / f"flow-prompt-{pack.name}.txt"
     prompt.write_text(master_prompt() + "\n", encoding="utf-8")
     ann = pack / "annotated"
+    from scripts.video_prompt import write as write_prompt
+    alt = write_prompt(pack)["b"] if (pack / "product.json").exists() else None
     return "\n".join([
         f"[1] pbcopy < {prompt}        # prompt พร้อม paste ใน Flow (ห้ามแก้)",
+        *([f"[1b] pbcopy < {alt}   # ทางเลือก adaptive (experimental) ถ้า A เพี้ยน; ดู {pack}/video-prompt.md"] if alt else []),
         f"[2] open {ann}               # อัปโหลดตามลำดับ 01-hero, 02-close-up, 03-wide-angle, 04-context",
         "[3] Flow: 9:16, output 1, 10-15s -> Generate -> Download .mp4 (เก็บใน ~/Downloads)",
         f"[4] python3 -m scripts.video_ingest ingest {pack}   # QA + ย้ายเป็น video.mp4 อัตโนมัติ",

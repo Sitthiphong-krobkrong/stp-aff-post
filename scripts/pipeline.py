@@ -1381,6 +1381,10 @@ def main():
     vf = sub.add_parser("video-flow", help="สร้าง video-flow.md (Flow prompt + shot list + ข้อความบนจอ) ใน pack")
     vf.add_argument("pack", help="path ของ pack (มี caption.txt + annotated/)")
 
+    vp2 = sub.add_parser("video-prompt", help="สร้าง video-prompt.md (Flow prompt A universal + B adaptive) จาก pack หรือ --date")
+    vp2.add_argument("pack", nargs="?", help="path ของ pack")
+    vp2.add_argument("--date", help="YYYY-MM-DD: ทุก video candidate ของวันนั้น")
+
     q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
     q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
 
@@ -1515,6 +1519,12 @@ def main():
         print(json.dumps(p["offer_live_check"], ensure_ascii=False))
         return 0
 
+    if args.command == "video-prompt":
+        from scripts import video_prompt
+        if not (args.pack or args.date):
+            raise SystemExit("ระบุ pack หรือ --date")
+        sys.argv = ["video_prompt"] + ([args.pack] if args.pack else ["--date", args.date])
+        raise SystemExit(video_prompt.main())
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow
         print(write_video_flow(Path(args.pack)))
