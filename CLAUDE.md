@@ -12,7 +12,7 @@
 รัน `python3 scripts/pipeline.py status` และ `python3 scripts/pipeline.py queue` ก่อนใช้ browser เสมอ
 งานที่ queue บอกว่าเป็น script ให้รันคำสั่ง ไม่ต้องทำเอง; AI เริ่มที่ caption / brief.json ที่ pending
 
-### Skills (ใช้ Read tool อ่านไฟล์โดยตรง — Skill tool ไม่รองรับ custom project skills)
+### Skills (เรียกผ่าน Skill tool ได้ หรือใช้ Read อ่านไฟล์ SKILL.md โดยตรงก็ได้ — เนื้อหาเดียวกัน; หรือ `pipeline.py rules <stage>` ที่รวม core + stage + skill)
 
 | Step | Skill file |
 |---|---|

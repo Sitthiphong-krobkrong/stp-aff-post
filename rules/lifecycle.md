@@ -2,8 +2,8 @@
 
 ## Schedule + publish
 
-- STP ตั้งเวลาที่ 12:00, 21:00 ผ่าน Facebook แล้วแจ้ง Agent
-  → `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
+- รอบโพสต์ 12:00, 21:00 (Reels 22:00 ทดลอง): หลัง STP OK Agent รัน `python3 scripts/fb_post.py photos --package <dir> --live`
+  (default = dry-run) ตั้งเวลาผ่าน Graph API แล้ว `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
 - STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
   ถ้ายกเลิกโพสต์ ให้ย้าย package ออกจาก scheduled/ ก่อนถึงเวลานั้น
 - หลังเวลาโพสต์ launchd รัน `mark-published` ย้าย scheduled/ → published/ + อัปเดต `published_index.json` ให้เอง
@@ -20,7 +20,12 @@
 
 | Job | เวลา | คำสั่ง |
 |---|---|---|
-| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify --check-cookie` แจ้งเตือนถ้ารอบไหนยังไม่มี package หรือ cookie Shopee หมดอายุ |
+| `com.stp.picks.daily-shortlist` | 07:30 | `pipeline.py daily-shortlist --days-ahead 7 --min-days-left 4 --veto-hours 12 --mode first_sale --notify` |
+| `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` แจ้งเตือนถ้ารอบไหนยังไม่มี package (เช็ค cookie สดเอง: `--check-cookie`) |
+| `com.stp.picks.daily-report` | 08:00 | `pipeline.py weekly-report --daily --fetch --notify` |
+| `com.stp.picks.dashboard-sync` | 08:15 | `scripts/dashboard_sync.py` |
+| `com.stp.picks.weekly-report` | จันทร์ 09:00 | `pipeline.py weekly-report --fetch --notify` |
+| `com.stp.picks.auto-prepare` | 19:35 | `pipeline.py auto-prepare` |
 | `com.stp.picks.mark-published` | 12:15, 21:15 | `pipeline.py mark-published --notify` |
 | `com.stp.picks.import-reports` | ไฟล์ใหม่ใน `click-reports/` | `pipeline.py import-reports --notify` |
 
