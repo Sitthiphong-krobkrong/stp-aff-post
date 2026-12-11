@@ -1408,6 +1408,12 @@ def main():
     cp = sub.add_parser("check-pack", help="lint caption + validate brief ในคำสั่งเดียว (อ่านอย่างเดียว ไม่ sync)")
     cp.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
+    pw = sub.add_parser("prewrite", help="เขียน caption+brief ล่วงหน้า (cloud): export request -> AI เขียน result.json -> apply")
+    pw.add_argument("action", choices=["export", "status", "apply"])
+    pw.add_argument("--out", default="output/.handoff/prewrite", help="export: โฟลเดอร์ bundle ปลายทาง")
+    pw.add_argument("--bundle", default="output/.handoff/prewrite", help="status/apply: โฟลเดอร์ bundle ที่มี request/result")
+    pw.add_argument("--force", action="store_true", help="apply: ทับ caption/brief ที่มีอยู่")
+
     rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
     rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
@@ -1495,6 +1501,9 @@ def main():
         results = {pkg: check_package(Path(pkg)) for pkg in args.package}
         print(json.dumps(results, ensure_ascii=False, indent=2))
         raise SystemExit(0 if all(r["ok"] for r in results.values()) else 1)
+    if args.command == "prewrite":
+        from scripts import prewrite
+        raise SystemExit(prewrite.run(args))
     if args.command == "video-pick":
         raise SystemExit(run_video_pick(args))
     if args.command == "veto":

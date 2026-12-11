@@ -29,6 +29,10 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
                              (check-ready เตือนวันที่ยังไม่มี video candidate) → rules/lifecycle.md
 ```
 
+เขียน caption+brief ล่วงหน้า (cloud): หลัง auto-prepare รัน `pipeline.py prewrite export` -> bundle (request.json + ref.jpg ต่อ pack)
+ให้ cloud session เขียน `result.json` (caption A/B + brief) -> Mac รัน `pipeline.py prewrite apply` (lint + validate เดิมทั้งหมด, ไม่ทับของที่มีแล้วยกเว้น --force)
+เหลือแค่ gen รูป + QA ฝั่ง Mac; schema อยู่ใน request.json (`result_template`); caption ใช้ `{LINK}` ที่บรรทัดพิกัด; รายละเอียด: `docs/plans/prewrite.md`
+
 เลือกสินค้าล่วงหน้า: `pipeline.py daily-shortlist --days-ahead 3 --notify` บันทึก `output/.handoff/shortlist-<date>.json`
 ให้ STP veto ก่อน prepare (launchd 07:30 ทุกวัน)
 
