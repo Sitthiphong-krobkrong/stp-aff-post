@@ -61,7 +61,7 @@ def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) ->
             out.append({
                 "folder": pkg.name, "when": when, "slot": f"{m.group(2)}:{m.group(3)}",
                 "item_id": str(prod.get("item_id") or ""), "name": str(prod.get("name") or "")[:40],
-                "sub_id": sub, "variant": parse_variant(sub) or "-", "hook": hook[:50],
+                "sub_id": sub, "variant": parse_variant(sub) or "-", "hook": hook[:50], "hook_full": hook,
                 "fb_id": (post.get("fb_scheduled") or {}).get("photos"),
             })
     return sorted(out, key=lambda p: p["when"])
@@ -249,6 +249,14 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
             md += "\n## 5. token + เวลา (estimated/measured ดู `pipeline.py stats`)\n\n```\n" + run_stats(by="day", days=2) + "\n```\n"
         except Exception as e:  # noqa: BLE001
             md += f"\n(stats ไม่พร้อม: {type(e).__name__})\n"
+    if not daily:
+        try:  # ข้อเสนอ auto-tune (เขียน data/tune_pending.json เท่านั้น ไม่ apply เอง)
+            from scripts import auto_tune
+            prop = auto_tune.propose(auto_tune.collect(root, now), _read(root / "config" / "tune_active.json") or None)
+            auto_tune.save_pending(prop, root / "data" / "tune_pending.json")
+            md += "\n" + auto_tune.render(prop)
+        except Exception as e:  # noqa: BLE001
+            md += f"\n(auto-tune ไม่พร้อม: {type(e).__name__})\n"
     out = root / "output" / "reports" / f"{'daily' if daily else 'weekly'}-{now:%Y-%m-%d}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(md, encoding="utf-8")

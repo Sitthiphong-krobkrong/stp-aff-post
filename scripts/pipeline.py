@@ -668,6 +668,8 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
         print(f"WARNING: only {verified_count} candidates verified (need {count})")
 
     # Phase 3: generate caption + sub_id สำหรับทุก entry
+    from scripts.auto_tune import hook_plan  # config/tune_active.json (ว่าง = ไม่มี target); ไม่กระทบการเลือกสินค้า
+    hook_targets = hook_plan(len(selected_entries), target.toordinal())
     products_data = []
     for i, (product, _iid, _result) in enumerate(selected_entries):
         slot_time = POST_TIMES[i] if i < len(POST_TIMES) else POST_TIMES[-1]
@@ -694,6 +696,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
             "sub_id_4": s4,
             "sub_id": f"{s1}-{s2}-{s3}-{s4}",
             "selection_mode": mode,
+            "hook_type_target": hook_targets[i] if i < len(hook_targets) else None,  # แนะนำ hook type ให้ AI เขียน caption
             "ab_variant": assign_variant(product.item_id, day=target, slot=i),  # caption A/B (sub id field 5) สลับรายวัน
             "reference_images": [],  # จะ populate หลัง download
             "output_dir": "",        # จะ populate หลัง download
@@ -1427,8 +1430,14 @@ def main():
     wr.add_argument("--daily", action="store_true", help="สรุปสั้นรายวัน (เมื่อวาน-วันนี้) + token/เวลา -> output/reports/daily-<date>.md")
     wr.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อเสร็จ")
 
+    tn = sub.add_parser("tune", help="auto-tune hook mix + slot: show | propose | apply | revert (apply ต้อง STP สั่งเอง)")
+    tn.add_argument("action", nargs="?", default="show", choices=["show", "propose", "apply", "revert"])
+
     args = parser.parse_args()
 
+    if args.command == "tune":
+        from scripts.auto_tune import run as run_tune
+        raise SystemExit(run_tune(args.action))
     if args.command == "stats":
         from scripts.usage_stats import run as run_stats
         print(run_stats(by=args.by, days=args.days, projects_dir=Path(args.projects_dir) if args.projects_dir else None))
