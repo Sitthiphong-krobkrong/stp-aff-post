@@ -250,3 +250,22 @@ class BriefSourceTests(unittest.TestCase):
         self.assertEqual(runner.call_count, ALBUM_SIZE)
         self.assertEqual(len(results), ALBUM_SIZE)
         self.assertFalse(any(r["exists"] for r in results))
+
+
+class AlertFailuresTest(unittest.TestCase):
+    def test_alerts_only_when_attempts_exhausted(self):
+        sent = []
+        results = [
+            {"output_path": "/x/pack-a/generated/01-hero.png", "exists": False, "attempts": 3},
+            {"output_path": "/x/pack-a/generated/02-close-up.png", "exists": True, "attempts": 3},
+            {"output_path": "/x/pack-b/generated/01-hero.png", "exists": False, "attempts": 1},
+        ]
+        names = gen_images.alert_failures(results, retries=2, notify_fn=lambda *a, **k: sent.append(a))
+        self.assertEqual(names, ["pack-a/01-hero.png"])
+        self.assertEqual(len(sent), 1)
+
+    def test_no_alert_when_all_ok(self):
+        sent = []
+        gen_images.alert_failures([{"output_path": "/x/p/generated/a.png", "exists": True, "attempts": 1}],
+                                  retries=2, notify_fn=lambda *a, **k: sent.append(a))
+        self.assertEqual(sent, [])

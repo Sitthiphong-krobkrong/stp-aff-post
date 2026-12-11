@@ -1251,6 +1251,7 @@ def run_auto_prepare(args) -> int:
         print(json.dumps({"skipped": "nothing_due"}))
         return 0
     rc = 0
+    prepared: list[Path] = []
     for f in files:
         d = json.loads(f.read_text(encoding="utf-8"))
         date_s = f.stem.removeprefix("shortlist-")
@@ -1268,8 +1269,14 @@ def run_auto_prepare(args) -> int:
         auto_pick.record_attempt(f, ok=ok, reason=reason)
         if ok:
             auto_pick.mark_prepared(f)
+            prepared.append(Path(handoff_path))
         else:  # BLOCKED/ไม่มีลิงก์ผ่าน: handoff ถูกเขียนแล้วแต่ยังไม่นับว่าเสร็จ — status คง pending ลองใหม่รอบหน้า
             print(f"auto-prepare {date_s} BLOCKED (not marked prepared): {reason}", file=sys.stderr); rc = 1
+    if getattr(args, "gen", False) and prepared:  # gen + pre-QA + QA ใน background แล้ว ntfy review sheet
+        from scripts import auto_gen
+        res = auto_gen.run(prepared)
+        print(json.dumps({"auto_gen": res}, ensure_ascii=False))
+        rc = rc or (1 if res.get("error") else 0)
     return rc
 
 
@@ -1485,6 +1492,8 @@ def main():
     vt.add_argument("--reason", default="")
     ap_ = sub.add_parser("auto-prepare", help="prepare shortlist ที่พ้น veto_deadline แล้ว (ไม่ถูก veto)")
     ap_.add_argument("--dry-run", action="store_true")
+    ap_.add_argument("--gen", action="store_true",
+                     help="หลัง prepare: caption/brief (claude sonnet) -> gen -> pre-QA -> QA -> ntfy review sheet (background)")
 
     rl = sub.add_parser("run-log", help="สรุปเวลา + token ของแต่ละรอบที่รัน (output/logs/run_log.jsonl)")
     rl.add_argument("--days", type=int, default=7)

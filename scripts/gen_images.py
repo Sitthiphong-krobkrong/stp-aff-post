@@ -161,6 +161,20 @@ def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = N
     return results
 
 
+def alert_failures(results: list[dict], retries: int | None = None, notify_fn=None) -> list[str]:
+    """รูปที่ล้มจนใช้ attempt ครบ (default 3 ครั้ง) -> ntfy 1 ข้อความรวม; คืนชื่อไฟล์ที่ล้ม
+    (ไม่ใส่ link/token ในข้อความ)"""
+    need = (GEN_RETRIES if retries is None else retries) + 1
+    failed = [r for r in results if not r["exists"] and r.get("attempts", need) >= need]
+    names = [f"{Path(r['output_path']).parent.parent.name[:28]}/{Path(r['output_path']).name}" for r in failed]
+    if names:
+        if notify_fn is None:
+            from scripts.notify import notify as notify_fn
+        notify_fn("STP Picks: gen รูปล้ม", f"{len(names)} รูปล้มครบ {need} ครั้ง: " + ", ".join(names[:6]),
+                  tags="warning", priority="high")
+    return names
+
+
 def print_prompts(handoff: dict):
     """แสดง prompt ทั้งหมดสำหรับ manual gen"""
     prompts = [p for p in build_all_prompts(handoff) if "error" not in p]
@@ -217,6 +231,7 @@ def main():
     if args.run:
         results = run_codex(prompts)
         log_path = save_gen_log(handoff_path, prompts, results)
+        alert_failures(results)
         print(json.dumps({"results": results, "log": str(log_path)}, ensure_ascii=False, indent=2))
         sys.exit(0 if results and all(r["exists"] for r in results) and not missing else 1)
     elif args.prompts_only:

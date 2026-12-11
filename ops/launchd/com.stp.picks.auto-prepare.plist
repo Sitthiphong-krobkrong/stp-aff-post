@@ -5,14 +5,14 @@
 <dict>
   <key>Label</key><string>com.stp.picks.auto-prepare</string>
   <key>ProgramArguments</key><array>
-    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>auto-prepare</string>
+    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>auto-prepare</string><string>--gen</string>
   </array>
   <key>WorkingDirectory</key><string>__REPO__</string>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>PYTHONIOENCODING</key><string>utf-8</string>
   </dict>
-  <!-- 19:35 ทุกวัน: prepare shortlist ที่พ้น veto window (ไม่ถูก veto) -->
+  <!-- 19:35 ทุกวัน: prepare shortlist ที่พ้น veto window (ไม่ถูก veto) แล้ว gen+QA background (--gen) จบด้วย ntfy review sheet -->
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>35</integer></dict>
   <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.auto-prepare.log</string>
   <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.auto-prepare.log</string>
