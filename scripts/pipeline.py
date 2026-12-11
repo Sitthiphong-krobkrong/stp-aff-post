@@ -661,9 +661,11 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
     timing["live_verify_ms"] = (_time.monotonic() - t0) * 1000
 
     verified_count = sum(1 for _, _, r in selected_entries if r.matched)
+    blocked_reason = ""
     if verified_count == 0:
         print("BLOCKED: no verified candidates — run scrape session to populate pool")
         timing["scrape_blocked"] = True
+        blocked_reason = "no verified candidates"
     elif verified_count < count:
         print(f"WARNING: only {verified_count} candidates verified (need {count})")
 
@@ -754,6 +756,9 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
         "post_times": POST_TIMES[:len(products_data)],
         "products": products_data,
         "status": "research_pending_manual_verification",
+        # BLOCKED = ไม่มีลิงก์ผ่านเลย; auto-prepare อ่านค่านี้เพื่อตัดสินว่าห้าม mark_prepared
+        "prepare_status": "blocked" if blocked_reason else "ok",
+        "prepare_blocked_reason": blocked_reason,
         "timing": timing,
     }
     handoff_path = HANDOFF_DIR / f"handoff-{target_date}.json"
@@ -1239,10 +1244,17 @@ def run_auto_prepare(args) -> int:
         if args.dry_run:
             continue
         try:
-            prepare(date_s, len(ids), mode=d.get("mode", "first_sale"), items=ids)
-            auto_pick.mark_prepared(f)
+            handoff_path = prepare(date_s, len(ids), mode=d.get("mode", "first_sale"), items=ids)
         except (SystemExit, ValueError) as exc:  # prepare ล้ม — ไม่ mark เพื่อให้รอบหน้าลองใหม่
+            auto_pick.record_attempt(f, ok=False, reason=f"prepare error: {exc}")
             print(f"auto-prepare {date_s} failed: {exc}", file=sys.stderr); rc = 1
+            continue
+        ok, reason = auto_pick.prepare_outcome(handoff_path)
+        auto_pick.record_attempt(f, ok=ok, reason=reason)
+        if ok:
+            auto_pick.mark_prepared(f)
+        else:  # BLOCKED/ไม่มีลิงก์ผ่าน: handoff ถูกเขียนแล้วแต่ยังไม่นับว่าเสร็จ — status คง pending ลองใหม่รอบหน้า
+            print(f"auto-prepare {date_s} BLOCKED (not marked prepared): {reason}", file=sys.stderr); rc = 1
     return rc
 
 

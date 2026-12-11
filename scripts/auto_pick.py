@@ -89,6 +89,29 @@ def mark_prepared(f: Path) -> None:
     f.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def prepare_outcome(handoff_path: Path) -> tuple[bool, str]:
+    """อ่าน handoff ที่ prepare เพิ่งเขียน: (ผ่าน?, เหตุผล) — BLOCKED หรือไม่มีลิงก์ที่ matched เลย = ไม่ผ่าน"""
+    try:
+        h = json.loads(Path(handoff_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, f"handoff unreadable: {exc}"
+    if h.get("prepare_status") == "blocked":
+        return False, h.get("prepare_blocked_reason") or "blocked"
+    products = h.get("products") or []
+    passed = [p for p in products if (p.get("affiliate_link_destination_check") or {}).get("matched") is True]
+    if not passed:
+        return False, "no verified link in handoff"
+    return True, ""
+
+
+def record_attempt(f: Path, ok: bool, reason: str = "", now: datetime | None = None) -> None:
+    """เก็บผลที่ลองล่าสุดไว้ใน shortlist (ไม่เปลี่ยน status) — ใช้ debug/ลองใหม่"""
+    d = json.loads(f.read_text(encoding="utf-8"))
+    d["prepare_attempts"] = int(d.get("prepare_attempts", 0)) + 1
+    d["last_prepare_attempt"] = {"at": (now or now_bkk()).isoformat(), "ok": ok, "reason": reason}
+    f.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def veto_hint(date: str, primaries: list[dict]) -> list[str]:
     return [f"python3 scripts/pipeline.py veto {date} {i} # {str(e.get('name', ''))[:30]}"
             for i, e in enumerate(primaries, 1)]
