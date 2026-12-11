@@ -1,0 +1,22 @@
+{
+  "living_room": {
+    "sha256": "7713466d9f6283478e4dfa2d143de259dd5dd2c5217361baca23f24a97443d1d",
+    "file": "living_room.png"
+  },
+  "kitchen": {
+    "sha256": "d4a5c50e1a2eb08c73b360f306c502788f0e08e265441ed5cb6fd39f4cb10ca4",
+    "file": "kitchen.png"
+  },
+  "bedroom": {
+    "sha256": "c11cc74d7eb5fa5b6f42d26a2005aa0e861b8d510430fac61e60ae0288509d0b",
+    "file": "bedroom.png"
+  },
+  "bathroom": {
+    "sha256": "f5613797f35d7500b0c7d3d9eb25c1cc6de797aabc2dfbb0877030eb654386fb",
+    "file": "bathroom.png"
+  },
+  "patio": {
+    "sha256": "007990f2b0cb2530ff7d648482012eb6244a99469c61e3e5d65a443e04768dfb",
+    "file": "patio.png"
+  }
+}
