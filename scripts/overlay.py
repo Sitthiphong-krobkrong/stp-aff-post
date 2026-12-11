@@ -150,6 +150,11 @@ def draw_arrow_callout(
     line_h = max(m[3] - m[1] for m in metrics)
     gap = int(line_h * 0.25)
     total_h = line_h * len(lines) + gap * (len(lines) - 1)
+    # กันข้อความชิด/ล้นขอบรูป: ดันกล่องข้อความเข้ามาอยู่ในกรอบปลอดภัย (pad = 5.5% ของด้านสั้น)
+    pad = int(min(w, h) * 0.055)
+    box_w = max(m[2] - m[0] for m in metrics)
+    x = int(min(max(x, pad + box_w / 2), w - pad - box_w / 2))
+    y = int(min(max(y, pad + total_h / 2), h - pad - total_h / 2))
     top = y - total_h // 2
     max_w = 0
     for i, (t, m) in enumerate(zip(lines, metrics)):
@@ -197,6 +202,78 @@ def draw_arrow_callout(
     blurred = shadow.filter(ImageFilter.GaussianBlur(max(3, int(min(w, h) * 0.007))))
     return Image.alpha_composite(blurred, blurred)
 
+
+def _text_box_size(text: str, font: ImageFont.FreeTypeFont) -> tuple[int, int]:
+    """ขนาดกล่องข้อความหลายบรรทัด (px) ตามกติกาเดียวกับ draw_arrow_callout"""
+    lines = text.split("\n")
+    metrics = [font.getbbox(t) for t in lines]
+    line_h = max(m[3] - m[1] for m in metrics)
+    gap = int(line_h * 0.25)
+    return (max(m[2] - m[0] for m in metrics),
+            line_h * len(lines) + gap * (len(lines) - 1))
+
+
+def auto_place_text(img: Image.Image, text: str, tx: int, ty: int,
+                    font: ImageFont.FreeTypeFont) -> tuple[int, int]:
+    """เลือกตำแหน่งกลางกล่องข้อความอัตโนมัติ จากบริเวณที่รูปเรียบ (detail ต่ำ) และไม่สว่างจนตัวขาวกลืน
+    ห่างขอบ >= pad, ไม่ครอบจุดที่ต้องการชี้ และห่างจากจุดชี้ในระยะที่ลูกศรอ่านง่าย
+    """
+    import numpy as np
+
+    w, h = img.size
+    bw, bh = _text_box_size(text, font)
+    pad = int(min(w, h) * 0.055)
+    gray = img.convert("L").resize((w // 4, h // 4))
+    g = np.asarray(gray, dtype=np.float32) / 255.0
+    gy, gx = np.gradient(g)
+    detail = np.hypot(gx, gy)
+    # integral image ของ detail และ luminance เพื่อหาค่าเฉลี่ยในกล่องเร็วๆ
+    def integral(a):
+        return np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    idet, ilum = integral(detail), integral(g)
+
+    def mean(ii, x0, y0, x1, y1):
+        area = max(1, (x1 - x0) * (y1 - y0))
+        return (ii[y1, x1] - ii[y0, x1] - ii[y1, x0] + ii[y0, x0]) / area
+
+    best, best_cost = None, float("inf")
+    step = max(8, int(min(w, h) * 0.03))
+    short = min(w, h)
+    for cy in range(pad + bh // 2, h - pad - bh // 2 + 1, step):
+        for cx in range(pad + bw // 2, w - pad - bw // 2 + 1, step):
+            x0, y0, x1, y1 = cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2
+            m = int(short * 0.04)
+            if x0 - m <= tx <= x1 + m and y0 - m <= ty <= y1 + m:
+                continue
+            d = math.hypot(cx - tx, cy - ty) / short
+            if d < 0.12:
+                continue
+            q = lambda v: int(v / 4)
+            box = (q(max(0, x0)), q(max(0, y0)), max(q(x0) + 1, q(min(w, x1))), max(q(y0) + 1, q(min(h, y1))))
+            det = mean(idet, *box)
+            lum = mean(ilum, *box)
+            cost = det * 6.0 + max(0.0, lum - 0.72) * 3.0 + abs(d - 0.28) * 0.6
+            if cost < best_cost:
+                best, best_cost = (cx, cy), cost
+    return best if best else (min(max(tx, pad), w - pad), min(max(ty + int(short * 0.2), pad), h - pad))
+
+
+def lint_arrow_callout(c: dict, w: int, h: int, font: ImageFont.FreeTypeFont) -> list[str]:
+    """ตรวจ callout แบบลูกศรหลังวางตำแหน่ง: ข้อความอยู่ในกรอบ, จุดชี้อยู่ในรูป, ไม่ครอบจุดชี้"""
+    problems = []
+    tx, ty = c["tx"] * w, c["ty"] * h
+    if not (0 < c["tx"] < 1 and 0 < c["ty"] < 1):
+        problems.append("target_out_of_image")
+    bw, bh = _text_box_size(c["text"], font)
+    pad = int(min(w, h) * 0.055)
+    cx = min(max(c["x"] * w, pad + bw / 2), w - pad - bw / 2)
+    cy = min(max(c["y"] * h, pad + bh / 2), h - pad - bh / 2)
+    if abs(cx - c["x"] * w) > 1 or abs(cy - c["y"] * h) > 1:
+        problems.append("text_moved_to_fit_margin")
+    if cx - bw / 2 <= tx <= cx + bw / 2 and cy - bh / 2 <= ty <= cy + bh / 2:
+        problems.append("target_inside_text_box")
+    return problems
+
 # ---------------------------------------------------------------------------
 # High-level API
 # ---------------------------------------------------------------------------
@@ -226,13 +303,15 @@ def overlay_callouts(
 
     shadows = []
     for c in callouts:
-        cx = int(c["x"] * w)
-        cy = int(c["y"] * h)
+        cx = int(c.get("x", 0.5) * w)
+        cy = int(c.get("y", 0.5) * h)
         anchor = c.get("anchor", "center")
 
         if c.get("style") == "arrow" and "tx" in c and "ty" in c:
             # ข้อความขาว + เงา + ลูกศรชี้ (ใช้ font ใหญ่กว่า pill เล็กน้อย)
             arrow_font = _find_arrow_font(int(min(w, h) * 0.056)) if not explicit_size else font
+            if "x" not in c or "y" not in c or c.get("auto"):
+                cx, cy = auto_place_text(img, c["text"], int(c["tx"] * w), int(c["ty"] * h), arrow_font)
             shadows.append(draw_arrow_callout(overlay, c["text"], cx, cy,
                                               int(c["tx"] * w), int(c["ty"] * h), arrow_font,
                                               -1 if c.get("bend", 1) < 0 else 1))

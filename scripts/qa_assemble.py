@@ -264,7 +264,11 @@ def validate(
                 continue
             callout = entries[0]
             words = str(callout.get("text", "")).split()
-            coords = ("x", "y")
+            is_arrow = callout.get("style") == "arrow"
+            if is_arrow:
+                coords = ("tx", "ty") if (callout.get("auto") or "x" not in callout) else ("x", "y", "tx", "ty")
+            else:
+                coords = ("x", "y")
             if not 2 <= len(words) <= 6 or any(
                 not isinstance(callout.get(coord), (int, float))
                 or isinstance(callout.get(coord), bool)
