@@ -62,10 +62,12 @@ def _exclude_ids() -> set[str]:
 
 
 def parse_force(spec: str, variant: str | None = None) -> list[str]:
-    """item_id:shop_id:product_type:YYYY-MM-DD → [item_id, shop_id, Slug, FBYYYYMMDD, A|B] (field 5 = caption A/B)"""
+    """item_id:shop_id:product_type:YYYY-MM-DD[:A|B] → [item_id, shop_id, Slug, FBYYYYMMDD, A|B] (field 5 = caption A/B)"""
     from scripts.ab_variant import assign_variant
-    iid, shop, ptype, d = spec.split(":")[:4]
-    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", variant or assign_variant(iid)]
+    parts = spec.split(":")
+    iid, shop, ptype, d = parts[:4]
+    spec_variant = parts[4].upper() if len(parts) > 4 and parts[4].upper() in ("A", "B") else None  # field 5 ระบุ variant ตรงๆ ได้
+    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", variant or spec_variant or assign_variant(iid)]
 
 
 def force_from_pick(alias: str, root: Path = Path("output")) -> list[str]:

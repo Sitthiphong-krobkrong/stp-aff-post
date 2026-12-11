@@ -35,3 +35,9 @@ class OfferSnippetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_parse_force_accepts_explicit_variant():
+    from scripts.offer_snippet import parse_force
+    assert parse_force("111:222:gps_tracker:2026-12-14:b")[4] == "B"
+    assert parse_force("111:222:gps_tracker:2026-12-14", "A")[4] == "A"
