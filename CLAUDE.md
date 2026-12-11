@@ -25,6 +25,13 @@
 เขียน caption **ทุก pack** (`lint-caption --sync`) → เติม brief.json **ทุก pack** (`render-brief`) → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**
 อย่าทำ pack A จบแล้วค่อยทำ pack B — handoff เสียเวลา
 
+### Session + model (ลด token)
+- 1 session ต่อ 1 batch/stage: ใช้ session ใหม่ ไม่ resume ของเก่า (cache read ของ session ยาวคือต้นทุนหลัก; POC run1 15.5M cache read)
+- งานประจำ (caption, brief, QA + callout) ใช้ Sonnet; Opus เฉพาะ design/debug ที่ต้องคิดหนัก
+- background ตอน 19:35: `pipeline.py auto-prepare --gen` -> `scripts/auto_gen.py` เปิด `claude -p --model sonnet` ใหม่ 1 ครั้งต่อ stage (caption+brief, QA+callout)
+  gen (parallel) + `scripts/pre_qa.py` เป็น script ไม่ใช้ token; จบด้วย ntfy review sheet ให้ STP approve จากมือถือ (ไม่ตั้งเวลาเอง)
+- `scripts/weekly_links.py` (launchd อาทิตย์ 18:00) ส่ง ntfy คำสั่ง paste snippet ลิงก์ 7 วันข้างหน้า; วัด token: `scripts/usage_log.py`
+
 ### Browser / Chrome MCP
 - ใช้ ChatGPT web ผ่าน Chrome MCP ได้เฉพาะ **headless/background ที่ไม่เปิดหน้าต่างหรือสลับจอ**
 - อย่าเรียก OpenAI API โดยตรง
