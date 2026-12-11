@@ -106,3 +106,10 @@ class RiskScreenTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MopFamilyTest(unittest.TestCase):
+    def test_mop_spelling_variants_share_family(self):
+        from scripts.product_type import infer_type_family as fam
+        for name in ("SJEASYMOP ไม้ม๊อบพร้อมถังรีดน้ำ", "ไม้ถูพื้นม็อบผ้า1ผืน", "SJ ไม้ถูพืัน ถังปั่นม็อบ", "spin_mop"):
+            self.assertEqual(fam(name), "mop", name)

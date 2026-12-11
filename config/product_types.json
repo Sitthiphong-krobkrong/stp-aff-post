@@ -41,6 +41,7 @@
     ["yoga_mat", ["เสื่อโยคะ", "แผ่นรองโยคะ", "yoga mat"]],
     ["digital_scale", ["เครื่องชั่ง", "ตาชั่ง", "scale"]],
     ["umbrella", ["ร่ม", "umbrella"]],
+    ["mop", ["ไม้ม็อบ", "ม็อบถูพื้น", "ถังปั่นม็อบ", "ผ้าม็อบ", "ไม้ถู", "spin mop", "spin_mop", "mop"]],
     ["cleaner", ["น้ำยาทำความสะอาด", "ผลิตภัณฑ์ทำความสะอาด", "cleaner", "clean spray"]],
     ["body_lotion", ["โลชั่น", "lotion"]],
     ["power_strip", ["ปลั๊กไฟ", "ปลั๊กพ่วง", "power strip"]],

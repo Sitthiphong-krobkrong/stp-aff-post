@@ -17,6 +17,9 @@ _ASCII_RE = re.compile(r"^[a-z0-9 ]+$")
 _MAX_SLUG_WORDS = 4
 
 
+_TONE_RE = re.compile("[\u0e47-\u0e4c]")  # วรรณยุกต์ + ไม้ไต่คู้ + การันต์ (ม๊อบ = ม็อบ)
+
+
 @lru_cache(maxsize=1)
 def _load_families() -> tuple[tuple[str, tuple[re.Pattern[str] | str, ...]], ...]:
     """โหลด family list; keyword ภาษาอังกฤษ match แบบ word boundary, ภาษาไทย match แบบ substring"""
@@ -28,7 +31,7 @@ def _load_families() -> tuple[tuple[str, tuple[re.Pattern[str] | str, ...]], ...
     for family, keywords in raw:
         compiled: list[re.Pattern[str] | str] = []
         for kw in keywords:
-            kw_norm = kw.lower().replace("_", " ").strip()
+            kw_norm = _TONE_RE.sub("", kw.lower().replace("_", " ")).strip()
             if _ASCII_RE.match(kw_norm):
                 compiled.append(re.compile(rf"(?<![a-z0-9]){re.escape(kw_norm)}(?![a-z0-9])"))
             else:
@@ -39,7 +42,7 @@ def _load_families() -> tuple[tuple[str, tuple[re.Pattern[str] | str, ...]], ...
 
 def _prepare_text(text: str) -> str:
     """lowercase + แปลง _ - เป็นช่องว่าง เพื่อให้ slug กับชื่อสินค้าเทียบแบบเดียวกัน"""
-    return re.sub(r"[_\-/]+", " ", (text or "").lower())
+    return _TONE_RE.sub("", re.sub(r"[_\-/]+", " ", (text or "").lower()))
 
 
 def infer_type_family(text: str) -> str:
