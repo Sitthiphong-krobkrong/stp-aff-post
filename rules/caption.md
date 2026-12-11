@@ -9,6 +9,7 @@
   lint ตรวจ CTA บรรทัดสุดท้าย `พิกัดสินค้า: <URL>`, hashtag (จำนวน + #STPPicks/#ShopeeAffiliate บรรทัดเดียวก่อน CTA),
   banned phrase, emoji, bullet, style label — ค่าทั้งหมดอยู่ที่ `scripts/caption_lint.py`
   `--sync` แก้บรรทัดพิกัดให้ตรง link ล่าสุด และเขียน caption เข้า `post.json` เมื่อผ่าน
+- Hook (บรรทัดแรก): อ่าน `rules/caption-hooks.md` (template 8 แบบ + สิ่งที่ห้าม)
 - แก้เฉพาะ error ที่ lint แจ้ง ไม่ต้องเขียนใหม่ทั้งหมด
 
 ## A/B variant (caption hook)

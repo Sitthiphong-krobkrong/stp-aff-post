@@ -35,7 +35,7 @@ Caption ภาษาไทยสำหรับ Facebook Affiliate ที่อ�
 ## Default Template V1 (required)
 
 ```text
-[Hook: ปัญหาหรือสถานการณ์ที่เป็นธรรมชาติ]
+[Hook: ปัญหาหรือสถานการณ์ที่เป็นธรรมชาติ — เลือกแบบจาก rules/caption-hooks.md]
 
 [ชื่อสินค้า + ประโยชน์หลัก]
 

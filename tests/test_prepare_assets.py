@@ -293,3 +293,27 @@ class HookLintTests(unittest.TestCase):
 
     def test_situation_hook_with_body_passes(self):
         self.assertEqual(self._codes(GOOD_CAPTION), set())
+
+
+class HookTypeTests(unittest.TestCase):
+    def _codes(self, hook):
+        cap = f"{hook}\n\nตัวนี้ใช้ดีมาก\n\n• จุดเด่น\n\n#STPPicks #ของใช้ในบ้าน #ShopeeAffiliate\nพิกัดสินค้า: {LINK}"
+        return [c for c, _ in caption_lint.lint_caption(cap, LINK)]
+
+    def test_generic_opener_rejected(self):
+        for h in ("แนะนำถังขยะใบใหญ่สำหรับบ้าน", "สินค้าใหม่ ถังขยะมีล้อเลื่อน", "ต้องมีติดบ้านไว้เลยนะ"):
+            self.assertIn("HOOK_GENERIC", self._codes(h))
+
+    def test_scenario_hook_not_generic(self):
+        self.assertNotIn("HOOK_GENERIC", self._codes("ขยะเต็มทีไรก็ต้องออกแรงยกจนเหนื่อย"))
+
+    def test_classify(self):
+        c = caption_lint.classify_hook
+        self.assertEqual(c("เคยไหม ตากผ้าเสร็จแล้วราวหักกลางคัน"), "question")
+        self.assertEqual(c("อยากให้ห้องดูโปร่ง แต่ไม่อยากรื้อของทั้งห้อง"), "wish_but")
+        self.assertEqual(c("ขยะเต็มทีไรก็ต้องออกแรงยกจนเหนื่อย"), "recurring")
+        self.assertEqual(c("หน้าฝนมาทีไร รองเท้าเปียก"), "recurring")
+        self.assertEqual(c("หน้าฝนรองเท้าเปียกไม่มีที่วาง"), "season")
+        self.assertEqual(c("ลุกมาตอนเช้าแล้วหาของไม่เจอ"), "moment")
+        self.assertEqual(c("แนะนำของดี"), "generic")
+        self.assertEqual(c("ห้องนี้โล่งดี"), "other")

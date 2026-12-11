@@ -74,6 +74,41 @@ BODY_MIN_LINES = 2
 URL_RE = re.compile(r"https?://|shp\.ee|s\.shopee", re.IGNORECASE)
 
 
+# hook ที่เปิดแบบโฆษณา/บอกชื่อสินค้าตรง ๆ ไม่ใช่สถานการณ์ (ดู rules/caption-hooks.md) — เช็คแค่คำขึ้นต้น
+GENERIC_HOOK_PREFIXES = (
+    "แนะนำ", "สินค้าใหม่", "สินค้าขายดี", "ขายดี", "มาแล้ว", "ใครกำลังมองหา", "กำลังมองหา",
+    "ต้องมี", "โปรโมชัน", "โปรโมชั่น", "ลดราคา", "ของดี", "ราคาพิเศษ",
+)
+
+# ประเภท hook (heuristic, ใช้จัดกลุ่มใน hook_report และใส่ใน lint_package result; ไม่ใช่ error)
+# ลำดับสำคัญ: ตัวที่เฉพาะกว่ามาก่อน
+HOOK_TYPES: tuple[tuple[str, re.Pattern], ...] = (
+    ("question", re.compile(r"เคย.{0,30}(ไหม|มั้ย|หรือเปล่า)|[?？]")),
+    ("wish_but", re.compile(r"(อยาก|อยากได้|ต้องการ).+(แต่|แต่ไม่|แต่ก็ไม่)")),
+    ("contrast", re.compile(r"(แต่|แต่พอ|ก่อนหน้านี้|เมื่อก่อน).+(ตอนนี้|แล้ว|กลับ)|ไม่ต้อง.+(อีกต่อไป|อีกแล้ว)")),
+    ("recurring", re.compile(r"(ทุกที|ทุกครั้ง|ทีไร|ทุกวัน|ทุกเช้า|ทุกคืน|ซ้ำ ๆ|ซ้ำๆ|บ่อย ๆ|บ่อยๆ|เรื่อย)")),
+    ("moment", re.compile(r"(ตอน|พอ|เช้า|เย็น|ก่อนนอน|หลังเลิกงาน|กลับบ้าน|ตื่น|เปิด.{0,10}ตู้|วันหยุด|สุดสัปดาห์)")),
+    ("season", re.compile(r"(หน้าฝน|หน้าร้อน|หน้าหนาว|ฝนตก|อากาศร้อน|ปีใหม่|สงกรานต์|เปิดเทอม|ปิดเทอม)")),
+    ("audience", re.compile(r"(บ้านที่มี|คนที่|สายที่|ใครที่|คนมีลูก|คนเลี้ยง|ห้องเช่า|คอนโด|หอพัก)")),
+)
+
+
+def classify_hook(hook: str) -> str:
+    """คืนประเภท hook (question/wish_but/contrast/recurring/moment/season/audience/generic/other)"""
+    h = (hook or "").strip()
+    if h.startswith(GENERIC_HOOK_PREFIXES):
+        return "generic"
+    for name, rx in HOOK_TYPES:
+        if rx.search(h):
+            return name
+    return "other"
+
+
+def caption_hook(caption: str) -> str:
+    content = [l.strip() for l in caption.splitlines() if l.strip()]
+    return content[0] if content else ""
+
+
 def _hook_errors(lines: list[str]) -> list[tuple[str, str]]:
     """insights 26 พ.ย.-10 ธ.ค.: โพสต์ที่มีแต่ 'พิกัด : ลิงก์' ได้ 0 คลิก, hook เล่าสถานการณ์ได้คลิกมากสุด
     ตรวจแบบ structural เท่านั้น (ไม่รู้ว่าเป็น 'สถานการณ์' จริงไหม — ต้องให้ AI/STP ตัดสิน)"""
@@ -82,6 +117,8 @@ def _hook_errors(lines: list[str]) -> list[tuple[str, str]]:
     if not hook or hook.startswith(("พิกัด", "#", "•")) or URL_RE.search(hook):
         return [("HOOK_MISSING", "บรรทัดแรกต้องเป็น hook เล่าสถานการณ์ในชีวิตประจำวัน (ห้ามเป็นพิกัด/ลิงก์/hashtag)")]
     errors = []
+    if hook.startswith(GENERIC_HOOK_PREFIXES):
+        errors.append(("HOOK_GENERIC", f"hook ขึ้นต้นแบบโฆษณา ไม่ใช่สถานการณ์: {hook!r} (ดู rules/caption-hooks.md)"))
     if len(hook) < HOOK_MIN_CHARS:
         errors.append(("HOOK_TOO_SHORT", f"hook สั้นเกินไป (<{HOOK_MIN_CHARS} ตัวอักษร): {hook!r}"))
     body = [l for l in content[1:] if not l.startswith(("พิกัด", "#")) and not URL_RE.search(l)]
@@ -117,4 +154,5 @@ def lint_package(pkg: Path, sync: bool = False) -> dict:
                 synced = True
             elif not sync:
                 errors.append(("CAPTION_MISMATCH", "caption.txt != post.json:caption (ใช้ --sync)"))
-    return {"ok": not errors, "errors": [list(e) for e in errors], "synced": synced}
+    return {"ok": not errors, "errors": [list(e) for e in errors], "synced": synced,
+            "hook_type": classify_hook(caption_hook(caption))}
