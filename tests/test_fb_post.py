@@ -88,7 +88,7 @@ class FbPostTest(unittest.TestCase):
             plan = fb_post.photo_plan(pkg, "1", "v27.0", now=NOW)
             self.assertEqual([Path(u["file"]).name for u in plan["uploads"]], ["02-b.png", "01-a.png"])
             fb_post.record_scheduled(pkg, "photos", "1_2")
-            self.assertEqual(fb_post.manual_pending([Path(d)]), [pkg.name])
+            self.assertEqual(fb_post.manual_pending([Path(d)]), [])
             self.assertEqual(json.loads(post.read_text())["fb_scheduled"], {"photos": "1_2"})
 
     def test_run_photos_sets_ai_label_after_feed(self):
@@ -104,7 +104,7 @@ class FbPostTest(unittest.TestCase):
             self.assertEqual(last.kwargs["data"]["is_ai_generated"], "true")
             self.assertTrue(res["ai_label"])
             fb_post.record_scheduled(pkg, "photos", "1_9")
-            self.assertEqual(json.loads((pkg / "post.json").read_text())["fb_manual_pending"], ["shopee_basket"])
+            self.assertEqual(json.loads((pkg / "post.json").read_text())["fb_manual_pending"], [])
 
 
 if __name__ == "__main__":

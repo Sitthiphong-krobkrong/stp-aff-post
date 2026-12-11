@@ -85,7 +85,7 @@ def _caption(pkg: Path) -> str:
 # Graph API ปักตะกร้าไม่ได้ แต่ FB detect affiliate link ใน caption แล้วขึ้นปุ่ม "ปรับแต่ง" → STP กด 1 tap
 # ป้าย AI: photos ใส่ผ่าน API (is_ai_generated) ทันทีหลังสร้าง; reel ยังไม่ได้ทดสอบ → ให้ STP ใส่เอง
 # ห้ามแก้โพสต์ผ่าน API หลัง STP ปักตะกร้าแล้ว (ทดสอบ 10 ธ.ค.: ตะกร้าหายหลังแก้)
-MANUAL_TODO = {"photos": ["shopee_basket"], "reel": ["shopee_basket", "ai_label"]}
+MANUAL_TODO = {"photos": [], "reel": ["shopee_basket", "ai_label"]}
 
 
 def _image_order(pkg: Path) -> list[Path]:
