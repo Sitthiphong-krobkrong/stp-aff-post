@@ -16,6 +16,7 @@ Scrape flow:
 import argparse
 import json
 import sys
+from zoneinfo import ZoneInfo
 from datetime import datetime
 from pathlib import Path
 
@@ -157,7 +158,7 @@ def import_json(file_path: str, batch_name: str = ""):
         return
 
     # แปลงเป็น Product objects
-    now = datetime.now().isoformat()
+    now = datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).isoformat()
     products = []
     for i, p in enumerate(raw_products):
         item_id = p.get("item_id", "") or f"scraped-{i}"
@@ -190,7 +191,7 @@ def import_json(file_path: str, batch_name: str = ""):
 
     # Save เข้า DB
     if not batch_name:
-        batch_name = f"scrape-{datetime.now().strftime('%Y%m%d-%H%M')}"
+        batch_name = f"scrape-{datetime.now(ZoneInfo("Asia/Bangkok")).replace(tzinfo=None).strftime('%Y%m%d-%H%M')}"
 
     repo = SQLiteProductRepository()
     batch_id = repo.save_batch(filtered, batch_name=batch_name)

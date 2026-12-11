@@ -77,7 +77,8 @@ class FbPostTest(unittest.TestCase):
         s.get.return_value = FakeResp({"access_token": "PAGE", "id": "1"})
         self.assertEqual(fb_post.resolve_page_token(s, "USER", "1", "v27.0"), "PAGE")
         s.get.return_value = FakeResp({"error": {"message": "x"}}, 400)
-        self.assertEqual(fb_post.resolve_page_token(s, "USER", "1", "v27.0"), "USER")
+        with self.assertRaises(RuntimeError):  # ห้าม fallback เงียบๆ ไปใช้ user token
+            fb_post.resolve_page_token(s, "USER", "1", "v27.0")
 
     def test_image_order_from_post_json_and_manual_pending(self):
         with tempfile.TemporaryDirectory() as d:
@@ -145,3 +146,17 @@ class PostingRulesTest(unittest.TestCase):
             errs = fb_post.check_posting_rules(me, (root / "a", root / "b"), idx)
             self.assertTrue(any("published_index" in e for e in errs))
             self.assertTrue(any("caption ซ้ำ" in e for e in errs))
+
+
+class FailClosedTest(unittest.TestCase):
+    def test_page_day_count_raises_on_error(self):
+        s = mock.Mock()
+        s.get.return_value = FakeResp({"error": {"message": "token expired"}}, 400)
+        with self.assertRaises(RuntimeError):
+            fb_post.page_day_count(s, "T", "1", "v27.0", NOW)
+
+    def test_find_scheduled_by_caption(self):
+        s = mock.Mock()
+        s.get.return_value = FakeResp({"data": [{"id": "9_1", "message": "hello world"}]})
+        self.assertEqual(fb_post.find_scheduled_by_caption(s, "T", "1", "v27.0", "hello world"), "9_1")
+        self.assertIsNone(fb_post.find_scheduled_by_caption(s, "T", "1", "v27.0", "other"))

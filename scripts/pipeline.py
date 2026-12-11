@@ -33,7 +33,7 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -346,6 +346,8 @@ class ShortlistResult:
                 "commission_rate": p.commission_rate,
                 "sales_count": p.sales_count,
                 "rating": p.rating,
+                "image_url": (getattr(p, "image_urls", None) or [""])[0],
+                "affiliate_link": getattr(p, "affiliate_link", ""),
                 "score": round(e.score, 4),
                 "data_age_h": round(e.data_age_h, 1) if e.data_age_h >= 0 else None,
             }
@@ -805,6 +807,15 @@ def status():
     """แสดง status ปัจจุบัน"""
     today = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
 
+    try:
+        from scripts.pack_status import render as _render_plan
+        print(_render_plan() + "\n")
+    except Exception as exc:  # noqa: BLE001 - แผนล้มเหลวต้องไม่ทำให้ status เดิมพัง
+        print(f"(pack plan unavailable: {exc})\n")
+
+    for j in stale_jobs():
+        print(f"WARNING: launchd job ไม่รันเกิน {HEARTBEAT_MAX_HOURS} ชม.: {j}\n")
+
     # Handoff files
     print("=== Handoff Files ===")
     if HANDOFF_DIR.exists():
@@ -865,6 +876,16 @@ def status():
                 status_icon = "ready" if (has_images and has_caption) else "incomplete"
                 print(f"  {pkg.name}: {status_icon}")
     else:
+        print("  (none)")
+
+    # Reels 22:00 (เฉพาะ pack ที่เป็น video candidate)
+    from scripts.video_ingest import stage as video_stage
+    print("\n=== Reels 22:00 ===")
+    reel_rows = [(p.name, video_stage(p)) for d in (READY_DIR, SCHEDULED_DIR) if d.exists()
+                 for p in sorted(d.iterdir()) if p.is_dir() and video_stage(p) != "none"]
+    for name, st in reel_rows:
+        print(f"  {name}: {st}")
+    if not reel_rows:
         print("  (none)")
 
     # Scheduled
@@ -982,6 +1003,29 @@ LIFECYCLE_COMMANDS = ("mark-scheduled", "mark-published", "check-ready", "import
 IMPORT_STATE_PATH = Path("output/.state/imported_reports.json")
 
 
+HEARTBEAT_PATH = Path("output/logs/last_run.json")
+HEARTBEAT_MAX_HOURS = 26  # job รายวัน: เก่ากว่านี้ = launchd ไม่ได้รัน
+
+
+def _heartbeat(job: str) -> None:
+    """บันทึกเวลารัน job สำเร็จล่าสุด (launchd ล้มเงียบ -> status เตือน)"""
+    HEARTBEAT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(HEARTBEAT_PATH.read_text(encoding="utf-8")) if HEARTBEAT_PATH.exists() else {}
+    data[job] = datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(timespec="seconds")
+    HEARTBEAT_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def stale_jobs(now: datetime | None = None) -> list[str]:
+    if not HEARTBEAT_PATH.exists():
+        return []
+    now = now or datetime.now(ZoneInfo("Asia/Bangkok"))
+    out = []
+    for job, ts in json.loads(HEARTBEAT_PATH.read_text(encoding="utf-8")).items():
+        if job in ("check-ready", "mark-published") and now - datetime.fromisoformat(ts) > timedelta(hours=HEARTBEAT_MAX_HOURS):
+            out.append(f"{job} (last {ts})")
+    return out
+
+
 def run_lifecycle(args) -> int:
     """คืน exit code: 0 = ปกติ, 1 = ต้องให้ STP ดู (ขาด package / มีรายการถูกข้าม)"""
     from scripts import lifecycle
@@ -1095,6 +1139,15 @@ def run_daily_shortlist(args) -> int:
     from scripts import lifecycle
     today = datetime.now(ZoneInfo("Asia/Bangkok")).date()
     dates = [(today + timedelta(days=o)).isoformat() for o in range(1, args.days_ahead + 1)]
+    if getattr(args, "min_days_left", 0):  # โหมด batch: รันเฉพาะเมื่อวันที่เติมแล้วติดกันจาก today+1 เหลือน้อยกว่า N วัน
+        covered = 0
+        for d in dates:
+            if not (_date_filled(d) or (HANDOFF_DIR / f"shortlist-{d}.json").exists()):
+                break
+            covered += 1
+        if covered >= args.min_days_left:
+            print(json.dumps({"skipped": "enough_days_covered", "covered": covered}, ensure_ascii=False))
+            return 0
     report: list[dict] = []
     insufficient = False
     for d in dates:
@@ -1123,15 +1176,31 @@ def run_daily_shortlist(args) -> int:
             report.append({"date": d, "insufficient": True, "primaries": []}); continue
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        report.append({"date": d, "file": str(out), "insufficient": data["insufficient"],
+        grid = None
+        try:  # grid รูปผู้สมัคร: ล้มเหลวต้องไม่ทำให้ shortlist พัง
+            from scripts.candidate_grid import build_grid
+            grid = str(build_grid(data, out.with_suffix(".png"), title=d))
+        except Exception as exc:  # noqa: BLE001
+            print(f"grid skipped {d}: {exc}", file=sys.stderr)
+        report.append({"date": d, "file": str(out), "grid": grid, "insufficient": data["insufficient"],
                        "primaries": [{k: e.get(k) for k in ("item_id", "name", "product_type", "price_range",
                                                             "commission_rate", "sales_count", "rating")}
                                      for e in data["primaries"]]})
+    batch_grid = None
+    try:  # grid รวมทุกวัน: ตอบเลขครั้งเดียว
+        from scripts.candidate_grid import build_grid, merge_batch
+        days = [(r["date"], json.loads(Path(r["file"]).read_text(encoding="utf-8"))) for r in report if r.get("file")]
+        if len(days) > 1:
+            batch_grid = str(build_grid(merge_batch(days), HANDOFF_DIR / f"shortlist-batch-{today.isoformat()}.png",
+                                        title=f"batch {days[0][0]}..{days[-1][0]}"))
+            report.append({"batch_grid": batch_grid})
+    except Exception as exc:  # noqa: BLE001
+        print(f"batch grid skipped: {exc}", file=sys.stderr)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     picked = [r for r in report if "primaries" in r]
     if args.notify and picked:
         msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
-        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ถ้าโอเครัน prepare")
+        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open {batch_grid or 'output/.handoff/shortlist-*.png'}")
     return 1 if insufficient else 0
 
 
@@ -1287,7 +1356,9 @@ def main():
 
     ds = sub.add_parser("daily-shortlist", help="shortlist ทุกวันที่ว่างถึง today+N → output/.handoff/shortlist-<date>.json + notify")
     ds.add_argument("--force", action="store_true", help="ทำ shortlist ใหม่แม้มีไฟล์อยู่แล้ว")
-    ds.add_argument("--days-ahead", type=int, default=3)
+    ds.add_argument("--days-ahead", type=int, default=4)
+    ds.add_argument("--min-days-left", type=int, default=0,
+                    help="ข้ามถ้าวันที่เติมแล้วติดกันจาก today+1 >= N (ใช้กับ job 07:30 ให้รันเมื่อเหลือ <N วัน)")
     ds.add_argument("--count", type=int, default=2)
     ds.add_argument("--spares", type=int, default=2)
     ds.add_argument("--mode", choices=["normal", "first_sale"], default="normal")
@@ -1296,8 +1367,26 @@ def main():
     rl = sub.add_parser("run-log", help="สรุปเวลา + token ของแต่ละรอบที่รัน (output/logs/run_log.jsonl)")
     rl.add_argument("--days", type=int, default=7)
 
+    st = sub.add_parser("stats", help="สรุป token + เวลา ต่อวัน/สัปดาห์ (Claude session JSONL + run-log) -> data/usage_log.jsonl")
+    st.add_argument("--by", choices=["day", "week"], default="day")
+    st.add_argument("--days", type=int, default=14)
+    st.add_argument("--projects-dir", help="default ~/.claude/projects")
+
+    wr = sub.add_parser("weekly-report", help="รายงานรายสัปดาห์ (ภาษาไทย): FB insights + Shopee clicks + A/B -> output/reports/")
+    wr.add_argument("--days", type=int, default=7)
+    wr.add_argument("--fetch", action="store_true", help="ดึง FB insights ใหม่ก่อน (ต้องมี token ใน .env; GET only)")
+    wr.add_argument("--daily", action="store_true", help="สรุปสั้นรายวัน (เมื่อวาน-วันนี้) + token/เวลา -> output/reports/daily-<date>.md")
+    wr.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อเสร็จ")
+
     args = parser.parse_args()
 
+    if args.command == "stats":
+        from scripts.usage_stats import run as run_stats
+        print(run_stats(by=args.by, days=args.days, projects_dir=Path(args.projects_dir) if args.projects_dir else None))
+        raise SystemExit(0)
+    if args.command == "weekly-report":
+        from scripts.weekly_report import run as run_weekly
+        raise SystemExit(run_weekly(days=args.days, fetch=args.fetch, notify=args.notify, daily=args.daily, usage=args.daily))
     if args.command == "run-log":
         from scripts.run_log import summarize
         print(json.dumps(summarize(args.days), ensure_ascii=False, indent=2))
@@ -1324,7 +1413,9 @@ def main():
         return 0
 
     if args.command in LIFECYCLE_COMMANDS:
-        raise SystemExit(run_lifecycle(args))
+        code = run_lifecycle(args)
+        _heartbeat(args.command)
+        raise SystemExit(code)
     if args.command == "check-candidate":
         passed = check_candidate(args.item_id, args.product_type)
         raise SystemExit(0 if passed else 1)

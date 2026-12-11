@@ -87,13 +87,40 @@ def parse_force(spec: str, variant: str | None = None) -> list[str]:
     return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", variant or spec_variant or assign_variant(iid)]
 
 
+def _pack_files(root: Path) -> list[Path]:
+    return list((root / "ready-to-post").glob("*/product.json")) + \
+        list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))
+
+
+def packs_needing_refresh(root: Path = Path("output")) -> tuple[list[list[str]], list[list[str]]]:
+    """pack ที่ยังไม่ตั้งเวลาและ offer/link ยังไม่ผ่าน gate (หลักฐานไม่ใช่ของวันนี้ ฯลฯ)
+    → (force specs, backfill [item_id, คำค้นจากชื่อ] เพื่อดึงราคา/คอม/สต็อกสดจาก list API)"""
+    from scripts.offer_evidence import offer_problems
+    force, backfill, seen = [], [], set()
+    for f in sorted(_pack_files(root)):
+        j = json.loads(f.read_text(encoding="utf-8"))
+        iid = str(j.get("item_id", ""))
+        if not iid or iid in seen or not j.get("target_post_date") or not j.get("product_type") or not offer_problems(j):
+            continue
+        seen.add(iid)
+        shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
+        force.append(parse_force(f"{iid}:{shop}:{j['product_type']}:{j['target_post_date']}", j.get("ab_variant")))
+        backfill.append([iid, " ".join(str(j.get("name", "")).split()[:4])[:40]])
+    return force, backfill
+
+
+def save_snippet(js: str, name: str = "offer", out_dir: Path = Path("output/.handoff")) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{name}-{date.today():%Y-%m-%d}.js"
+    path.write_text(js, encoding="utf-8")
+    return path
+
+
 def force_from_pick(alias: str, root: Path = Path("output")) -> list[str]:
     """--pick <product_type> → หา product.json ของ pack ที่ยังไม่ตั้งเวลา (ready-to-post / prepare-*) แล้วคืน force spec
     ใช้แทน item_id ยาวๆ ในคำสั่ง (แชทบาง client ซ่อนตัวเลขยาวเพราะดูเหมือนเลขบัตร)"""
-    dirs = list((root / "ready-to-post").glob("*/product.json")) + \
-        list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))
     hits = {}
-    for f in dirs:
+    for f in _pack_files(root):
         j = json.loads(f.read_text(encoding="utf-8"))
         if j.get("product_type") == alias:
             hits[str(j["item_id"])] = j
@@ -148,19 +175,43 @@ def main() -> int:
                     help="ดึงราคา/คอม/สต็อก (ถ้า API ส่งมา) ของ --force ผ่าน offer list ในครั้งเดียวกับสร้างลิงก์")
     ap.add_argument("--sort-types", nargs="*", type=int, default=[1],
                     help="sort_type ของ offer list API (default 1; ลอง 1 2 เพื่อให้ได้ผลทั้งสองแบบ)")
+    ap.add_argument("--packs", action="store_true",
+                    help="รวม pack ที่ยังไม่ตั้งเวลาและ offer/link ไม่ผ่าน gate (link A/B + ราคา/คอม/สต็อก) ใน paste เดียว")
+    ap.add_argument("--scrape", action="store_true", help="ใช้คู่ --packs: scrape หมวด DEFAULT_KEYWORDS ด้วย (ไม่ใส่ = เฉพาะ pack)")
     ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
     force = [parse_force(f) for f in args.force] + [force_from_pick(a) for a in args.pick]
+    if args.packs:
+        pf, pb = packs_needing_refresh()
+        force += pf
+        if not (args.scrape or args.link_date):
+            cfg = build_config(None, force, [], pb, exclude, 0)
+            return _emit(cfg, keywords, sort_types=args.sort_types)
+        backfill = _backfill_items(args.backfill_limit, exclude) + pb
+        cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
+                           force, keywords if args.scrape else [], backfill, exclude, args.top_n)
+        return _emit(cfg, keywords, sort_types=args.sort_types)
     if args.links_only:
         cfg = build_config(None, force, [], _force_backfill(force) if args.verify_force else [], exclude, 0)
     else:
         cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
                            force, keywords,
                            _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
-    cfg["sort_types"] = args.sort_types
-    sys.stdout.write(build_snippet(cfg))
+    return _emit(cfg, keywords, to_file=False, sort_types=args.sort_types)
+
+
+def _emit(cfg: dict, keywords: list, to_file: bool = True, sort_types: list | None = None) -> int:
+    cfg["sort_types"] = sort_types or [1]
+    js = build_snippet(cfg)
+    if to_file:  # เซฟไฟล์เสมอ + พิมพ์คำสั่ง copy-paste บรรทัดเดียว (กฎ STP: ห้ามพึ่ง clipboard อย่างเดียว)
+        path = save_snippet(js)
+        print(f"pbcopy < {path}", file=sys.stdout)
+        print("ต่อไป: เปิด affiliate.shopee.co.th > DevTools Console > Cmd+V > Enter แล้วรัน: "
+              "python3 scripts/offer_apply.py", file=sys.stderr)
+    else:
+        sys.stdout.write(js)
     print(f"keywords={len(keywords)} backfill={len(cfg['backfill'])} force={len(cfg['force'])} "
           f"link_top_n={(cfg['link'] or {}).get('top_n', 0)}", file=sys.stderr)
     return 0
