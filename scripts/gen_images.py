@@ -27,7 +27,7 @@ from scripts.run_log import add_tokens, parse_codex_tokens
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
 CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
-CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "240"))  # ต่อรูป; codex เคยค้างเกิน 10 นาที
+CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "120"))  # ต่อรูป; ปกติ <= 90 วิ, ค้าง = kill + retry; codex เคยค้างเกิน 10 นาที
 GEN_RETRIES = int(os.environ.get("GEN_RETRIES", "2"))
 GEN_PARALLEL = int(os.environ.get("GEN_PARALLEL", "4"))
 
@@ -86,17 +86,15 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     plate = next((it.get("room_plate") for it in items if it.get("room_plate")), "")
     plate_note = (f" Also attach the room plate ({plate}) to EVERY call as the environment reference." if plate else "")
     lines = [
-        "Generate product images with your image_gen tool. Use the attached reference image "
-        f"({REF_PATH}) for EVERY call.{plate_note} Send each prompt below verbatim; do not edit prompts. "
-        "Generate the 01-hero item first, then the remaining items in parallel. "
-        "Save each result to its exact output path (create folders if needed). "
-        "Do not modify any other files. Reply with one line per output path: OK or FAIL + reason.",
+        f"Use image_gen with the attached reference ({REF_PATH}).{plate_note} Send each prompt verbatim, unedited. "
+        "Save to the exact output path. Touch no other files. Reply per path: OK or FAIL.",
     ]
     for it in items:
         lines += ["", f"OUTPUT: {it['output_path']}", "PROMPT:", it["prompt"]]
     images = ["-i", str(ref)] + (["-i", str(Path.cwd() / plate)] if plate else [])
     return [
         "codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
+        "-c", "model_reasoning_effort=low",
         *images, "-o", str(output_dir / "generated" / "codex-last-message.txt"),
         "\n".join(lines),
     ]

@@ -129,7 +129,8 @@ def codex_command(room: str, out: Path, anchor: Path | None) -> list[str]:
         + f". Save the result to exactly {out} (create folders if needed). Do not modify any other files. "
         "Reply with one line: OK or FAIL + reason.\n\nPROMPT:\n" + plate_prompt(room)
     )
-    cmd = ["codex", "exec", "-C", str(ROOT), "-s", "workspace-write", "--ephemeral"]
+    cmd = ["codex", "exec", "-C", str(ROOT), "-s", "workspace-write", "--ephemeral",
+           "-c", "model_reasoning_effort=low"]
     # -i รับหลายค่า (variadic) ต้องวาง prompt ก่อน ไม่งั้น prompt ถูกกลืนเป็น path รูป
     cmd.append(msg)
     if anchor:
