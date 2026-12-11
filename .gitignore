@@ -29,3 +29,6 @@ stp_aff_post.egg-info/
 # SQLite databases (local state)
 *.db
 .playwright-cli/
+
+# Machine-written usage log
+data/usage_log.jsonl
