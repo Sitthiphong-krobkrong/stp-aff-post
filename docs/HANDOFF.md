@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-12T00:02+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-12T00:26+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -10,21 +10,25 @@
 - uncommitted:
 ```
  M README.md
- M rules/image.md
+ M rules/lifecycle.md
+ M rules/video.md
  M scripts/fb_post.py
+ M scripts/install_launchd.sh
  M scripts/offer_snippet.py
 ?? assets/rooms/archive/
 ?? assets/rooms/review.jpg
+?? ops/launchd/com.stp.picks.reel-watch.plist
 ?? scripts/reel_watch.py
+?? tests/test_reel_watch.py
 ```
 - unpushed: (none/unknown)
 - recent commits:
 ```
+367eb87 docs: align README, lifecycle rules and CLAUDE.md with current code
+4492a3c docs: update room library status, pytest venv and handoff state
 6246d25 feat: lived-in room library style with props and approved plates
 3a7888f fix: place codex prompt before variadic -i in room plate gen
 4b67d06 fix: stamp link checked_at only on real check and recheck cache across Bangkok days
-db06870 fix: do not mark shortlist prepared when prepare is BLOCKED or has no passing link
-a6c9529 ci: install numpy so overlay tests run
 ```
 
 ### Pipeline status
@@ -158,14 +162,14 @@ a6c9529 ci: install numpy so overlay tests run
 ```
 
 ### Run-log ล่าสุด
-- 2026-12-11T23:47:57+07:00 pipeline room-plates --approve ok 0.12s
-- 2026-12-11T23:49:21+07:00 pipeline room-plates --approve ok 0.15s
-- 2026-12-11T23:51:08+07:00 pipeline room-plates --approve ok 0.16s
-- 2026-12-11T23:51:09+07:00 pipeline room-plates --dry-run ok 0.0s
-- 2026-12-11T23:58:42+07:00 pipeline status ok 0.04s
-- 2026-12-11T23:58:42+07:00 pipeline queue ok 0.01s
-- 2026-12-12T00:02:47+07:00 pipeline status ok 0.07s
-- 2026-12-12T00:02:47+07:00 pipeline queue ok 0.01s
+- 2026-12-12T00:05:48+07:00 pipeline rules ok 0.0s
+- 2026-12-12T00:18:15+07:00 pipeline check-ready --help ok 0.01s
+- 2026-12-12T00:18:33+07:00 pipeline status ok 0.06s
+- 2026-12-12T00:18:33+07:00 pipeline queue ok 0.01s
+- 2026-12-12T00:23:12+07:00 pipeline status ok 0.07s
+- 2026-12-12T00:23:12+07:00 pipeline queue ok 0.01s
+- 2026-12-12T00:26:06+07:00 pipeline status ok 0.04s
+- 2026-12-12T00:26:06+07:00 pipeline queue ok 0.01s
 
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
@@ -174,15 +178,16 @@ a6c9529 ci: install numpy so overlay tests run
 - คลังห้อง (option B): เสร็จแล้ว (2026-12-12) plate v3 สไตล์ห้องจริง approve ครบ 5 ห้อง (commit `6246d25`); ยังไม่ได้ทดสอบ gen pack จริงด้วย plate ใหม่ ให้เช็ค scene ตรงกันทั้ง 4 รูปด้วย `room-check` ตอน pack แรก; อาจต้องระวังสัดส่วนสินค้า (เช่น ชั้นวางติดผนัง) เทียบห้อง
 - script ตัวเช็ค callout/สี ก่อนส่งรีวิว (overlay.py มี clamp ขอบแล้ว + auto_place_text/lint_arrow_callout เป็นตัวเสริม ยังไม่ต่อเข้า qa_assemble; auto-place ยังชอบวางทับสินค้า ใช้พิกัดมือเป็นค่าหลัก)
 - self_clicks.json: ยังค้าง (คลิกตัวเองทำให้ข้อมูล click เพี้ยน)
-- ntfy แจ้งเตือนมือถือ: เสนอแล้ว STP ยังไม่ตัดสินใจ
-- scripts/analysis/fb_insights.py ยังไม่ได้ commit (STP ยังไม่สั่ง); data/usage_log.jsonl เป็น log ที่ระบบเขียนเอง
+- ntfy แจ้งเตือนมือถือ: ตั้งค่าแล้วบน Mac (`NTFY_TOPIC` ใน .env); launchd ครบ 8 job (doctor 6 OK / 2 WARN / 0 FAIL: check-ready ยังไม่มี heartbeat จะหายหลังรอบ 08:00; pack dust-mite-spray 13 ธ.ค. product_type sofa ซ้ำ ปล่อยไปตามเดิม)
+- Reels candidate: ชั้นวางติดผนัง pack 17 ธ.ค. 21:00 VSS 95 Tier S (ระวังสัดส่วนชั้นเทียบห้องตอน gen); มี flow-prompt ใน output/shopee-video/
+- data/usage_log.jsonl เป็น log ที่ระบบเขียนเอง (ไม่ต้อง commit)
 - คิวบนเพจ: รูป 15 โพสต์ (12 ธ.ค. 12:00 ถึง 18 ธ.ค. 21:00) + Reels 22:00 อีก 4; pack อยู่ใน output/scheduled/ (ready-to-post ว่างเป็นเรื่องปกติ)
 
 ### สถานะอื่นๆ (2026-12-12)
 - Reels `-V` Sub ID: อยู่บน main แล้ว (`3bebbaf`, ดู rules/video.md)
 - auto-schedule Reels จากโฟลเดอร์: IN PROGRESS (อีก thread กำลังทำ; working tree มีแก้ค้างใน `scripts/fb_post.py` และ `scripts/offer_snippet.py` ที่ยังไม่ commit ห้ามเก็บเข้า commit อื่น)
 - Shopee Video แยกไฟล์ `.shopee.txt` / `.facebook.txt`: เป็นไฟล์ output บน Mac เท่านั้น (ไม่ใช่โค้ด) ทำโดย thread "Prepare videos for Shopee Video" สำหรับ wall-shelf (`output/shopee-video/2026-12-17-wall-shelf.*.txt` และ `~/Desktop/stp-picks/shopee-video/`); pack เก่ายังเป็น `.txt` เดียว
-- test: ต้องรันด้วย venv + pytest (ดู README หัวข้อ Requirements); `python3 -m unittest` ล้ม 5 ไฟล์เพราะไม่มี pytest ไม่ใช่บั๊ก; ผล 556 passed
+- test: ต้องรันด้วย venv + pytest (ดู README หัวข้อ Requirements); `python3 -m unittest` ล้ม 5 ไฟล์เพราะไม่มี pytest ไม่ใช่บั๊ก; ผล 567 passed (`.venv/` อยู่ใน .gitignore แล้ว)
 - scripts/room_plates.py: แก้บั๊ก `-i` กลืน prompt แล้ว (commit `3a7888f`); gen plate ให้ทีละห้อง ไม่รันขนาน
 
 ### STP ตัดสินใจแล้วแต่ยังไม่อยู่ใน rules/
@@ -190,10 +195,9 @@ a6c9529 ci: install numpy so overlay tests run
 - คลังห้องแบบ B (ใช้ห้องซ้ำทุก pack ให้เพจดูเป็นบ้านเดียวกัน); plate ต้องไม่ดู AI (STP 2026-12-12: v1/v2 ถูกตีกลับว่า 'ดูโคตร AI')
 - ลูกศร/ข้อความต้องไม่ชิดขอบ ไม่ทับสินค้า; ชี้ถูกจุด
 - ราวม่าน close-up ให้เป็นมือจับปลายราว (ไม่ถ่ายติดผนัง)
-- STP อนุญาต git commit/push ใน repo นี้เมื่อสั่งแล้ว (main ถูก push ถึง b646dc6 แล้ว)
+- STP อนุญาต git commit/push ใน repo นี้เมื่อสั่งแล้ว (main ถูก push ถึง `367eb87` แล้ว; งาน Reels watcher ของอีก thread ยังไม่ commit ห้ามแตะ)
 
 ### คำถามที่ยังรอ STP
-- ตัดสินเรื่อง ntfy แจ้งเตือนมือถือ
-- ต้องการ commit fb_insights.py ไหม
+- (ไม่มีคำถามค้างเรื่อง ntfy แล้ว)
 - ไฟโซล่า 18 ธ.ค. 21:00: สต็อกเหลือ ~150 ชิ้น ควรเช็คสดอีกครั้งก่อนเวลาโพสต์ (ต้องผ่าน session Shopee)
 <!-- MANUAL:END -->

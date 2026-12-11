@@ -179,6 +179,7 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 |---|---|---|
 | `com.stp.picks.daily-shortlist` | 07:30 | `pipeline.py daily-shortlist --days-ahead 7 --min-days-left 4 --veto-hours 12 --mode first_sale --notify` |
 | `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` |
+| `com.stp.picks.reel-watch` | เมื่อ `~/Desktop/Personal/video-aff` เปลี่ยน + ทุก 15 นาที | `reel_watch.py` คลิปใหม่ -> 1080x1920 + caption -> `fb_post.py reel` 22:00 (live เมื่อ `REEL_AUTO_LIVE=1`) |
 | `com.stp.picks.daily-report` | 08:00 | `pipeline.py weekly-report --daily --fetch --notify` |
 | `com.stp.picks.dashboard-sync` | 08:15 | `scripts/dashboard_sync.py` |
 | `com.stp.picks.weekly-report` | จันทร์ 09:00 | `pipeline.py weekly-report --fetch --notify` |
@@ -203,4 +204,4 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 - Claude Code CLI + Chrome MCP extension (Claude workflow)
 - Codex with `image_gen` enabled (Codex workflow)
 - Chrome: Shopee Affiliate session (background/headless)
-- รัน test บน Mac (ครั้งเดียว): `python3 -m venv .venv && .venv/bin/pip install pytest requests Pillow numpy` แล้ว `.venv/bin/python -m pytest -q` (ชุดเดียวกับ `.github/workflows`; ถ้า `.venv` ยังไม่อยู่ใน `.gitignore` ให้เพิ่มก่อน commit)
+- รัน test บน Mac (ครั้งเดียว): `python3 -m venv .venv && .venv/bin/pip install pytest requests Pillow numpy` แล้ว `.venv/bin/python -m pytest -q` (ชุดเดียวกับ `.github/workflows`; `.venv/` ถูก ignore แล้ว)
