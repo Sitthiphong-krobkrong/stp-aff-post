@@ -1304,6 +1304,7 @@ def main():
     wr = sub.add_parser("weekly-report", help="รายงานรายสัปดาห์ (ภาษาไทย): FB insights + Shopee clicks + A/B -> output/reports/")
     wr.add_argument("--days", type=int, default=7)
     wr.add_argument("--fetch", action="store_true", help="ดึง FB insights ใหม่ก่อน (ต้องมี token ใน .env; GET only)")
+    wr.add_argument("--daily", action="store_true", help="สรุปสั้นรายวัน (เมื่อวาน-วันนี้) + token/เวลา -> output/reports/daily-<date>.md")
     wr.add_argument("--notify", action="store_true", help="แจ้ง macOS notification เมื่อเสร็จ")
 
     args = parser.parse_args()
@@ -1314,7 +1315,7 @@ def main():
         raise SystemExit(0)
     if args.command == "weekly-report":
         from scripts.weekly_report import run as run_weekly
-        raise SystemExit(run_weekly(days=args.days, fetch=args.fetch, notify=args.notify))
+        raise SystemExit(run_weekly(days=args.days, fetch=args.fetch, notify=args.notify, daily=args.daily, usage=args.daily))
     if args.command == "run-log":
         from scripts.run_log import summarize
         print(json.dumps(summarize(args.days), ensure_ascii=False, indent=2))

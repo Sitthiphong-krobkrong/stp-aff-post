@@ -140,7 +140,7 @@ def _n(v) -> str:
 
 
 def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
-          days: int, now: datetime) -> str:
+          days: int, now: datetime, title: str = "รายงานรายสัปดาห์") -> str:
     by_item = defaultdict(list)
     for c in clicks:
         by_item[c["item_id"]].append(c)
@@ -151,7 +151,7 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
         ins = insights.get(p["fb_id"] or "", {})
         p["views"], p["reactions"], p["comments"] = ins.get("views"), ins.get("reactions"), ins.get("comments")
     start = (now - timedelta(days=days)).strftime("%d %b")
-    L = [f"# STP Picks — รายงานรายสัปดาห์ ({start} - {now.strftime('%d %b %Y')})", "",
+    L = [f"# STP Picks — {title} ({start} - {now.strftime('%d %b %Y')})", "",
          f"> sample: **{len(posts)} โพสต์**, **{len(clicks)} คลิก** — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)", ""]
     L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิก Shopee (FB) | hook |", "|---|---|---|---|---|---|---|"]
     for p in posts:
@@ -202,8 +202,11 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     return "\n".join(L) + "\n"
 
 
-def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = ROOT, now: datetime | None = None) -> int:
+def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = ROOT, now: datetime | None = None,
+        daily: bool = False, usage: bool = False) -> int:
     now = now or datetime.now(TZ)
+    if daily:
+        days = 2  # เมื่อวาน (12:00 + 21:00) + วันนี้ถึงเวลารัน
     posts = load_posts(root, now, days)
     if fetch:
         try:
@@ -212,12 +215,19 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
             print(f"fetch insights ไม่สำเร็จ: {type(e).__name__}")
     md = build(posts, load_clicks(root / "click-reports", now - timedelta(days=days)),
                _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
-               _read(root / "data" / "report_exclusions.json"), days, now)
-    out = root / "output" / "reports" / f"weekly-{now:%Y-%m-%d}.md"
+               _read(root / "data" / "report_exclusions.json"), days, now,
+               title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
+    if usage:
+        try:
+            from scripts.usage_stats import run as run_stats
+            md += "\n## 5. token + เวลา (estimated/measured ดู `pipeline.py stats`)\n\n```\n" + run_stats(by="day", days=2) + "\n```\n"
+        except Exception as e:  # noqa: BLE001
+            md += f"\n(stats ไม่พร้อม: {type(e).__name__})\n"
+    out = root / "output" / "reports" / f"{'daily' if daily else 'weekly'}-{now:%Y-%m-%d}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(md, encoding="utf-8")
     print(out)
     if notify:
         from scripts.lifecycle import notify as _notify
-        _notify("STP Picks", f"รายงานรายสัปดาห์พร้อมแล้ว ({len(posts)} โพสต์)")
+        _notify("STP Picks", f"{'สรุปรายวัน' if daily else 'รายงานรายสัปดาห์'}พร้อมแล้ว ({len(posts)} โพสต์)")
     return 0

@@ -136,3 +136,16 @@ class WeeklyReportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DailyReportTest(unittest.TestCase):
+    def test_daily_writes_daily_file_with_usage(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            now = datetime(2026, 12, 11, 8, 0, tzinfo=TZ)
+            from unittest import mock
+            with mock.patch("scripts.usage_stats.run", return_value="STATS"):
+                self.assertEqual(wr.run(root=root, now=now, daily=True, usage=True), 0)
+            md = (root / "output" / "reports" / "daily-2026-12-11.md").read_text(encoding="utf-8")
+            self.assertIn("สรุปรายวัน", md)
+            self.assertIn("STATS", md)
