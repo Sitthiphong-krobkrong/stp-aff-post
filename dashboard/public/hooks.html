@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>STP Picks - hook & A/B</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--bd:#e5e7eb;--ok:#15803d;--bad:#b91c1c;--wa:#b45309;--a:#2563eb;--b:#c026d3}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--tx:#e8eaed;--mu:#9aa3af;--bd:#2a2f38;--ok:#4ade80;--bad:#f87171;--wa:#fbbf24;--a:#60a5fa;--b:#e879f9}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Sarabun",sans-serif;background:var(--bg);color:var(--tx)}
+header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:2}
+h1{font-size:16px;margin:0}small,.mu{color:var(--mu);font-size:12px}a{color:var(--a)}
+main{padding:12px;max-width:760px;margin:0 auto;display:grid;gap:12px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+h2{font-size:14px;margin:0 0 8px}
+.card{border-top:1px solid var(--bd);padding:8px 0}.card:first-of-type{border-top:0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bar{height:6px;border-radius:3px;background:var(--a);margin-top:4px}
+.bar.B{background:var(--b)}.bar.w{background:var(--mu)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wa{color:var(--wa)}.A{color:var(--a);font-weight:600}.B{color:var(--b);font-weight:600}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 6px;border-top:1px solid var(--bd);text-align:left;white-space:nowrap}
+button,input{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+#login[hidden]{display:none}#login{max-width:420px;margin:30vh auto;padding:12px;display:grid;gap:8px}
+</style>
+</head>
+<body>
+<div id="login" hidden><b>STP Picks - hook & A/B</b><input id="tok" type="password" placeholder="view token" autocomplete="current-password"><button id="go">เข้าสู่ระบบ</button><small id="err" class="bad"></small></div>
+<div id="app" hidden>
+<header><h1>Hook &amp; A/B</h1><div style="text-align:right"><small id="sync"></small><br><a href="/" style="font-size:12px">monitor</a> <button id="rf" style="padding:2px 8px;font-size:12px">refresh</button></div></header>
+<main id="main"></main>
+</div>
+<script>
+// read-only; ใช้ token เดียวกับหน้า monitor (localStorage); render ด้วย textContent เท่านั้น (ไม่มี innerHTML กับข้อมูล)
+const $=s=>document.querySelector(s), KEY="stp_dash_token";
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const nf=v=>v==null?"-":Number(v).toLocaleString("en-US");
+const HOOK_TH={question:"คำถาม",wish_but:"อยากได้แต่...",contrast:"เทียบก่อน/หลัง",recurring:"เจอซ้ำ ๆ",moment:"ช่วงเวลา",season:"ฤดูกาล",audience:"กลุ่มคน",generic:"ทั่วไป (พิกัด/รีวิว)",other:"อื่น ๆ",unclassified:"ยังไม่จัดประเภท"};
+const th=k=>HOOK_TH[k]||k;
+const sec=t=>{const s=el("section");s.append(el("h2",null,t));return s};
+
+// การ์ดต่อ arm: แท่ง = คลิกต่อ 1,000 views เทียบ arm สูงสุด; ติดป้าย n เล็กถ้ายังไม่ถึงเกณฑ์ของ auto-tune
+function armCards(rows,label,cls){
+  const mx=Math.max(0.0001,...rows.map(r=>r.per_1k||0));
+  return rows.map(r=>{
+    const c=el("div","card"),t=el("div","top");
+    const nm=el("b",cls&&cls(r.arm),label(r.arm));
+    t.append(nm,el("span",null,r.per_1k==null?"ยังไม่มี views":r.per_1k+" คลิก/1k views"));
+    const bar=el("div","bar"+(cls&&cls(r.arm)==="B"?" B":""));bar.style.width=Math.round((r.per_1k||0)/mx*100)+"%";
+    const meta=el("small","mu",r.posts+" โพสต์ ("+r.posts_with_views+" มี views) · "+nf(r.views)+" views · "+r.clicks+" คลิกจริง"+(r.p_best!=null?" · P(ดีสุด) "+Math.round(r.p_best*100)+"%":""));
+    c.append(t,bar,meta);
+    if(!r.enough)c.append(el("div","wa","n เล็ก - ยังไม่พอสรุป"));
+    return c});
+}
+function mixLine(m){const e=Object.entries(m||{}).sort((a,b)=>b[1]-a[1]);return e.length?e.map(([k,v])=>th(k)+" "+Math.round(v*100)+"%").join(" · "):"ยังไม่ตั้ง (สุ่มเท่ากัน)"}
+
+async function load(){
+  const t=localStorage.getItem(KEY);
+  if(!t){$("#login").hidden=false;$("#app").hidden=true;return}
+  let r;try{r=await fetch("/api/data",{headers:{authorization:"Bearer "+t}})}catch{$("#err").textContent="เชื่อมต่อไม่ได้";return}
+  if(r.status===401){localStorage.removeItem(KEY);$("#login").hidden=false;$("#app").hidden=true;$("#err").textContent="token ไม่ถูกต้อง";return}
+  if(!r.ok){$("#err").textContent="error "+r.status;return}
+  render(await r.json());$("#login").hidden=true;$("#app").hidden=false;
+}
+function render(d){
+  $("#sync").textContent="sync "+(d.synced_at?new Date(d.synced_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"short",timeStyle:"short"}):"-");
+  const m=$("#main");m.replaceChildren();
+  const i=d.insights;
+  if(!i){const s=sec("ยังไม่มีข้อมูล");s.append(el("div","mu","snapshot ยังไม่มี insights - รัน dashboard_sync.py ใหม่บน Mac"));m.append(s);return}
+  const th_=i.thresholds||{};
+  // A/B
+  const sa=sec("A/B (โพสต์ที่ publish แล้ว)");
+  sa.append(...armCards(i.ab||[],a=>"ฝั่ง "+a,a=>a));
+  if(!(i.ab||[]).length)sa.append(el("div","mu","ยังไม่มีโพสต์ที่มี variant"));
+  sa.append(el("div","mu","เกณฑ์ auto-tune: >="+th_.min_posts+" โพสต์, >="+nf(th_.min_views)+" views, >="+th_.min_clicks+" คลิกต่อ arm. คลิกนับเฉพาะ real (ไม่รวมของ STP เอง)"));m.append(sa);
+  // hook type
+  const sh=sec("Hook ต่อประเภท");sh.append(...armCards(i.hooks||[],th));
+  if(!(i.hooks||[]).length)sh.append(el("div","mu","ยังไม่มีโพสต์ที่ publish"));
+  sh.append(el("div","mu","คลิก/1k views นับเฉพาะโพสต์ที่รู้ views; sample เล็กอย่าเพิ่งเปลี่ยน mix"));m.append(sh);
+  // auto-tune
+  const tu=i.tune||{},st=sec("Auto-tune");
+  const ac=tu.active||{};
+  st.append(el("div",null,"ใช้อยู่ (rev "+(ac.rev||0)+"): "+mixLine(ac.hook_mix)+(ac.slot_best?" · slot ดีสุด "+ac.slot_best:"")));
+  const pn=tu.pending;
+  if(!pn)st.append(el("div","mu","ไม่มีข้อเสนอค้าง"));
+  else{
+    const b=el("div","card");b.append(el("span","pill "+(pn.changed?"wa":"ok"),pn.changed?"รอ STP อนุมัติ":"ไม่เปลี่ยน"),
+      el("div",null,"เสนอ: "+mixLine(pn.hook_mix)+(pn.slot_best?" · slot "+pn.slot_best:"")));
+    if(pn.reason_hook)b.append(el("small","mu","hook: "+pn.reason_hook));
+    if(pn.reason_slot)b.append(el("div","mu","slot: "+pn.reason_slot));
+    st.append(b);
+  }
+  st.append(el("div","mu","แสดงอย่างเดียว - apply/revert สั่งที่ Mac (auto_tune.py)"));m.append(st);
+  // recent
+  const sr=sec("โพสต์ล่าสุด"),t2=el("table"),hr=el("tr");
+  ["วัน","v","hook","views","คลิก"].forEach(x=>hr.append(el("th",null,x)));t2.append(hr);
+  (i.recent||[]).forEach(p=>{const tr=el("tr");
+    [[p.date.slice(5)+" "+p.slot,""],[p.variant,p.variant],[th(p.hook_type),""],[nf(p.views),""],[p.clicks,""]].forEach(([x,c])=>tr.append(el("td",c,x)));t2.append(tr)});
+  const w=el("div","scroll");w.append(t2);sr.append(w);
+  if(!(i.recent||[]).length)sr.append(el("div","mu","ไม่มีข้อมูล"));m.append(sr);
+}
+$("#go").onclick=()=>{localStorage.setItem(KEY,$("#tok").value.trim());$("#tok").value="";load()};
+$("#tok").addEventListener("keydown",e=>{if(e.key==="Enter")$("#go").click()});
+$("#rf").onclick=load;load();
+</script>
+</body>
+</html>

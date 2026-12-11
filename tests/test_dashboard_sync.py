@@ -89,3 +89,28 @@ def test_post_snapshot_sends_bearer_only_to_api_sync():
 
 def test_scrub():
     assert ds.scrub(f"a {LINK} b /Users/stp/x {SECRET}") == "a b"
+
+
+def test_insights_hooks_ab_tune_no_secrets(tmp_path):
+    _setup(tmp_path)
+    (tmp_path / "data" / "tune_pending.json").write_text(json.dumps({
+        "id": "abc12345", "changed": True, "hook_mix": {"question": 0.6, "other": 0.4}, "slot_best": "21:00",
+        "evidence": {"hook": {"reason": "question ชนะ " + LINK}, "slot": {"reason": "ยังไม่ชัด"}}, "fb_token": SECRET}))
+    ins = ds.build_snapshot(tmp_path, NOW)["insights"]
+    blob = json.dumps(ins, ensure_ascii=False)
+    assert SECRET not in blob and "shopee" not in blob and "http" not in blob
+    ab = {r["arm"]: r for r in ins["ab"]}
+    assert set(ab) == {"A"}  # B ยังไม่ publish
+    assert ab["A"]["views"] == 120 and ab["A"]["clicks"] == 1 and ab["A"]["enough"] is False
+    assert ins["tune"]["pending"]["changed"] is True and ins["tune"]["pending"]["slot_best"] == "21:00"
+    assert len(ins["recent"]) == 1 and ins["hooks"][0]["posts"] == 1
+
+
+def test_arm_rows_p_best_and_missing_views():
+    posts = [
+        {"variant": "A", "views": 1000, "clicks_real": 30}, {"variant": "B", "views": 1000, "clicks_real": 2},
+        {"variant": "B", "views": None, "clicks_real": 5},
+    ]
+    rows = {r["arm"]: r for r in ds._arm_rows(ds._arms(posts, "variant"))}
+    assert rows["A"]["p_best"] > 0.9 and rows["B"]["views"] == 1000 and rows["B"]["clicks"] == 2
+    assert rows["B"]["clicks_all"] == 7 and rows["B"]["posts_with_views"] == 1

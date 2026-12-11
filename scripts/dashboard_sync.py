@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from scripts.ab_variant import parse_variant  # noqa: E402
+from scripts.auto_tune import MIN_CLICKS, MIN_POSTS, MIN_VIEWS, classify_hook_type, p_best  # noqa: E402
 from scripts.weekly_report import classify_click, load_clicks  # noqa: E402
 
 TZ = ZoneInfo("Asia/Bangkok")
@@ -80,6 +81,7 @@ def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: 
                 "status": "published" if status == "scheduled" and when <= now else status,
                 "item_id": scrub(item, 20), "name": scrub(prod.get("name"), 40),
                 "variant": parse_variant(sub) or "-", "sub_id": scrub(sub, 60), "hook": scrub(hook, 50),
+                "hook_type": scrub(classify_hook_type(hook), 20),
                 "clicks_real": sum(1 for c in cs if c["kind"] == "real"), "clicks_total": len(cs),
                 "views": _num(ins.get("views")), "reactions": _num(ins.get("reactions")), "comments": _num(ins.get("comments")),
             })
@@ -120,6 +122,62 @@ def collect_usage(root: Path, days: int) -> list[dict]:
             for r in rows]
 
 
+def _arms(posts: list[dict], key: str) -> dict[str, dict]:
+    """รวมต่อ arm จากโพสต์ที่ publish แล้ว; views/rate นับเฉพาะโพสต์ที่รู้ views (ไม่เดา denominator)"""
+    arms: dict[str, dict] = {}
+    for p in posts:
+        a = arms.setdefault(p[key], {"posts": 0, "posts_with_views": 0, "views": 0, "clicks": 0, "clicks_all": 0})
+        a["posts"] += 1
+        a["clicks_all"] += p["clicks_real"]
+        if p["views"] is not None:
+            a["posts_with_views"] += 1
+            a["views"] += int(p["views"])
+            a["clicks"] += p["clicks_real"]
+    return arms
+
+
+def _arm_rows(arms: dict[str, dict]) -> list[dict]:
+    comparable = {k: a for k, a in arms.items() if a["views"] > 0}
+    pb = p_best(comparable) if len(comparable) >= 2 else {}
+    rows = []
+    for k, a in arms.items():
+        rows.append({"arm": scrub(k, 20), "posts": a["posts"], "posts_with_views": a["posts_with_views"], "views": a["views"],
+                     "clicks": a["clicks"], "clicks_all": a["clicks_all"],
+                     "per_1k": round(a["clicks"] / a["views"] * 1000, 2) if a["views"] else None,
+                     "p_best": round(pb[k], 3) if k in pb else None,
+                     "enough": a["posts_with_views"] >= MIN_POSTS and a["views"] >= MIN_VIEWS and a["clicks"] >= MIN_CLICKS})
+    return sorted(rows, key=lambda r: -(r["per_1k"] or 0))
+
+
+def _mix(d) -> dict:
+    return {scrub(k, 20): round(float(v), 3) for k, v in (d or {}).items() if isinstance(v, (int, float))}
+
+
+def collect_tune(root: Path) -> dict:
+    """active + pending จาก auto_tune (read-only, whitelist; reason เป็นข้อความ scrub แล้ว)"""
+    act, pen = _read(root / "config" / "tune_active.json"), _read(root / "data" / "tune_pending.json")
+    ev = pen.get("evidence") or {}
+    return {
+        "active": {"rev": int(act.get("rev") or 0), "hook_mix": _mix(act.get("hook_mix")), "slot_best": scrub(act.get("slot_best"), 5) or None},
+        "pending": ({"id": scrub(pen.get("id"), 12), "changed": bool(pen.get("changed")), "hook_mix": _mix(pen.get("hook_mix")),
+                     "slot_best": scrub(pen.get("slot_best"), 5) or None, "created": scrub(pen.get("created"), 30),
+                     "reason_hook": scrub((ev.get("hook") or {}).get("reason"), 120),
+                     "reason_slot": scrub((ev.get("slot") or {}).get("reason"), 120)} if pen else None),
+    }
+
+
+def build_insights(root: Path, posts: list[dict]) -> dict:
+    pub = [p for p in posts if p["status"] == "published"]
+    return {
+        "hooks": _arm_rows(_arms(pub, "hook_type")),
+        "ab": _arm_rows(_arms([p for p in pub if p["variant"] in ("A", "B")], "variant")),
+        "recent": [{"date": p["date"], "slot": p["slot"], "name": p["name"], "variant": p["variant"], "hook_type": p["hook_type"],
+                    "hook": p["hook"], "views": p["views"], "clicks": p["clicks_real"]} for p in pub[-15:][::-1]],
+        "tune": collect_tune(root),
+        "thresholds": {"min_posts": MIN_POSTS, "min_views": MIN_VIEWS, "min_clicks": MIN_CLICKS},
+    }
+
+
 def build_snapshot(root: Path = ROOT, now: datetime | None = None, days: int = 30) -> dict:
     now = now or datetime.now(TZ)
     clicks = load_clicks(root / "click-reports", now - timedelta(days=days))
@@ -134,6 +192,7 @@ def build_snapshot(root: Path = ROOT, now: datetime | None = None, days: int = 3
         "posts": posts,
         "click_kinds": click_kinds(clicks, posts, self_ranges),
         "sub_clicks": [{"sub_id": k, "clicks": v} for k, v in sorted(by_sub.items(), key=lambda kv: -kv[1])[:30]],
+        "insights": build_insights(root, posts),
         "usage": collect_usage(root, days),
         "jobs": collect_jobs(root, now),
     }

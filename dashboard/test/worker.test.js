@@ -61,3 +61,18 @@ test("normalize caps and coerces", () => {
   assert.equal(n.posts[0][11], 3);
   assert.throws(() => normalize({ posts: [], usage: [], jobs: Array(2001).fill({ job: "a" }) }));
 });
+
+test("insights: normalized, stored in meta, url-like rejected", async () => {
+  const ins = { hooks: [{ arm: "question", posts: 3, views: 100, clicks: 2, per_1k: 20, p_best: 0.5, enough: false }], ab: [],
+    recent: [{ date: "2026-12-10", slot: "12:00", name: "x", variant: "A", hook_type: "other", hook: "hi", views: null, clicks: 0 }],
+    tune: { active: { rev: 1, hook_mix: { question: 0.5 } }, pending: null }, thresholds: { min_posts: 6 }, evil: "https://x.y" };
+  const n = normalize(snap({ insights: ins }));
+  assert.equal(n.insights.hooks[0].arm, "question");
+  assert.equal(n.insights.evil, undefined);
+  assert.equal(normalize(snap()).insights, null);
+  assert.throws(() => normalize(snap({ insights: { ...ins, hooks: [{ arm: "shopee.co.th/x" }] } })));
+  assert.throws(() => normalize(snap({ insights: { ...ins, tune: { active: {}, pending: { reason_hook: "see https://s.shopee.co.th/x" } } } })));
+  const e = env();
+  const ok = await worker.fetch(req("/api/sync", { method: "POST", token: "sync-secret-1", body: JSON.stringify(snap({ insights: ins })) }), e);
+  assert.equal(ok.status, 200);
+});
