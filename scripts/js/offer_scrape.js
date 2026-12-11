@@ -68,11 +68,14 @@
           price_range: pmin ? (pmax && pmax !== pmin ? `฿${Math.round(pmin)}-${Math.round(pmax)}` : `฿${Math.round(pmin)}`) : "",
           rating: rating && rating <= 5 ? Math.round(rating * 100) / 100 : null,
           review_count: Array.isArray(rc) ? Number(rc[0]) || null : Number(rc) || null,
+          // ใช้พิสูจน์ stock ได้เฉพาะเมื่อ API ส่งค่ามาจริง (ไม่มี = null ห้ามเดา)
+          stock: (() => { const v = find(it, ["stock", "normal_stock", "current_stock"]); return v === undefined ? null : Number(v); })(),
+          item_status: find(it, ["item_status", "status"]) ?? null,
         };
   };
   // เรียก offer list API (endpoint เดียวกับที่หน้าเว็บใช้) → array ของ item ดิบ
-  const offerList = async (keyword, limit) => {
-    const url = `/api/v3/offer/product/list?list_type=0&sort_type=1&page_offset=0&page_limit=${limit}` +
+  const offerList = async (keyword, limit, offset = 0, sortType = 1) => {
+    const url = `/api/v3/offer/product/list?list_type=0&sort_type=${sortType}&page_offset=${offset}&page_limit=${limit}` +
       `&client_type=1&keyword=${encodeURIComponent(keyword)}`;
     const r = await fetch(url, { credentials: "include" });
     const raw = await r.text();
@@ -88,13 +91,16 @@
   for (const [kw, slug] of KEYWORDS) {
     let status = 0, count = 0, err = null;
     try {
-      const res = await offerList(kw, PAGE_LIMIT);
-      status = res.status; err = res.err;
-      for (const it of res.list) {
-        if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
-        const p = parse(it, kw);
-        if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
-        products[p.item_id] = p; slugOf[p.item_id] = slug; count++;
+      for (const st of (CFG.sort_types || [1])) {
+        const res = await offerList(kw, PAGE_LIMIT, 0, st);
+        status = res.status; err = res.err;
+        for (const it of res.list) {
+          if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
+          const p = parse(it, kw);
+          if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
+          products[p.item_id] = p; slugOf[p.item_id] = slug; count++;
+        }
+        await sleep(800);
       }
     } catch (e) { err = String(e); }
     debug.requests.push({ kw, status, count, err });
@@ -106,9 +112,20 @@
   for (const [itemId, query] of CFG.backfill) {
     if (products[itemId]) continue;
     try {
-      const res = await offerList(query, 20);
-      const hit = res.list.find((it) => String(find(it, ["itemid", "item_id", "itemId"]) || "") === String(itemId));
-      if (hit) { const p = parse(hit, "backfill"); if (p) { products[itemId] = p; debug.backfill.found++; } }
+      // ลองหลายคำค้น/หลายหน้า จนเจอ item_id ที่ตรง (คำค้นสั้นลง = ผลกว้างขึ้น)
+      const words = query.split(/\s+/);
+      const qs = [query, words.slice(0, 3).join(" "), words.slice(0, 2).join(" ")].filter((x, i, a) => x && a.indexOf(x) === i);
+      let hit = null;
+      for (const q of qs) {
+        for (const off of [0, 50]) {
+          const res = await offerList(q, 50, off);
+          hit = res.list.find((it) => String(find(it, ["itemid", "item_id", "itemId"]) || "") === String(itemId));
+          if (hit || !res.list.length) break;
+          await sleep(600);
+        }
+        if (hit) break;
+      }
+      if (hit) { const p = parse(hit, "backfill"); if (p) { products[itemId] = p; debug.backfill.found++; (debug.hits = debug.hits || {})[itemId] = JSON.stringify(hit).slice(0, 3000); } }
     } catch (e) { /* ข้ามตัวที่ error */ }
     await sleep(1000);
   }

@@ -55,6 +55,23 @@ def _backfill_items(limit: int, exclude: set[str]) -> list[list[str]]:
     return [[iid, q] for _, iid, q in out[:limit]]
 
 
+def _force_backfill(force: list[list[str]]) -> list[list[str]]:
+    """[item_id, คำค้น] ของสินค้า force จากชื่อใน product.json ของ pack (ค้นหา offer list แล้วจับคู่ด้วย item_id)"""
+    names = {}
+    for f in (Path("output") / "research" / "01-scrapes").glob("prepare-*/*/product.json"):
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        names[str(j.get("item_id"))] = j.get("name") or j.get("product_name") or ""
+    out = []
+    for spec in force:
+        name = names.get(str(spec[0]), "")
+        if name:
+            out.append([str(spec[0]), " ".join(name.replace("[", " ").replace("]", " ").split()[:4])[:40]])
+    return out
+
+
 def _exclude_ids() -> set[str]:
     from scripts import pipeline
     veto_ids, _ = pipeline._load_veto()
@@ -127,17 +144,22 @@ def main() -> int:
     ap.add_argument("--backfill-limit", type=int, default=40)
     ap.add_argument("--keywords", nargs="*", help="keyword:Slug (default = DEFAULT_KEYWORDS)")
     ap.add_argument("--pick", nargs="*", default=[], help="product_type ของ pack ที่เลือกแล้ว (แทน --force)")
+    ap.add_argument("--verify-force", action="store_true",
+                    help="ดึงราคา/คอม/สต็อก (ถ้า API ส่งมา) ของ --force ผ่าน offer list ในครั้งเดียวกับสร้างลิงก์")
+    ap.add_argument("--sort-types", nargs="*", type=int, default=[1],
+                    help="sort_type ของ offer list API (default 1; ลอง 1 2 เพื่อให้ได้ผลทั้งสองแบบ)")
     ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
     force = [parse_force(f) for f in args.force] + [force_from_pick(a) for a in args.pick]
     if args.links_only:
-        cfg = build_config(None, force, [], [], exclude, 0)
+        cfg = build_config(None, force, [], _force_backfill(force) if args.verify_force else [], exclude, 0)
     else:
         cfg = build_config(date.fromisoformat(args.link_date) if args.link_date else None,
                            force, keywords,
                            _backfill_items(args.backfill_limit, exclude), exclude, args.top_n)
+    cfg["sort_types"] = args.sort_types
     sys.stdout.write(build_snippet(cfg))
     print(f"keywords={len(keywords)} backfill={len(cfg['backfill'])} force={len(cfg['force'])} "
           f"link_top_n={(cfg['link'] or {}).get('top_n', 0)}", file=sys.stderr)
