@@ -33,4 +33,7 @@
   วางใน `click-reports/` → launchd import ให้เอง (เฉพาะไฟล์ใหม่/เปลี่ยน)
   manual: `python3 scripts/import_performance.py --rebuild --csv click-reports/<click>.csv click-reports/<conversion>.csv`
 - import ซ้ำได้ (จำ click id / order id); แยก `clicks_facebook` กับ `clicks_other` (Others มักเป็น self-click)
+- Conversion report ถูก attribute ระดับ order -> `data/orders.json` (post item + variant A/B จาก Sub ID, pack, organic?)
+  ดูสรุป: `python3 scripts/order_attribution.py --show`; weekly/daily report section 4 ใช้ข้อมูลนี้
+  non-organic: ใส่ `order_ids` (หรือ `items`) ใน `data/report_exclusions.json`; order ก่อนเวลาโพสต์/Sub ID ไม่ชี้โพสต์ ถูกตัดอัตโนมัติ
 - ถ้าคอลัมน์ Conversion report ไม่ตรง ให้รัน `--show-columns` แล้วเพิ่มชื่อ column ในสคริปต์

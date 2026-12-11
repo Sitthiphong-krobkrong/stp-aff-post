@@ -159,7 +159,8 @@ def _n(v) -> str:
 
 
 def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
-          days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None) -> str:
+          days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None,
+          orders: dict | None = None) -> str:
     when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
     for c in clicks:
         c["kind"] = classify_click(c, when_by_item.get(c["item_id"]), self_ranges or [])
@@ -219,10 +220,23 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     if not by_sub:
         L.append("| (ไม่มีคลิก) | 0 | 0 |")
 
-    org, excl = orders_organic(perf, exclusions, {p["item_id"] for p in posts if p["item_id"]})
-    L += ["", "## 4. ออเดอร์", "",
-          f"- organic จากโพสต์ในช่วงนี้: **{org}** (หัก non-organic {excl} ตาม `data/report_exclusions.json`)",
-          "- non-organic ที่ไม่นับเสมอ: ออเดอร์ 4 ธ.ค. (cookie จากลิงก์เมาส์ที่ส่งให้เพื่อน), ออเดอร์โคมไฟ (พี่/น้องสาว)",
+    L += ["", "## 4. ออเดอร์", ""]
+    if orders:  # ระดับ order จาก Conversion report (map ผ่าน Sub ID) — แม่นกว่านับต่อ item
+        from scripts.order_attribution import summarize
+        since = now - timedelta(days=days)
+        win = {k: o for k, o in orders.items() if not o.get("order_time") or datetime.fromisoformat(o["order_time"]) >= since}
+        s_ = summarize(win)
+        L.append(f"- organic จากโพสต์ในช่วงนี้: **{s_['organic']}** order, ค่าคอม ฿{s_['commission_thb']:,.2f} "
+                 f"(ไม่นับ {s_['excluded']}, ยกเลิก {s_['cancelled']})")
+        for v in ("A", "B"):
+            e = s_["by_variant"].get(v, {"orders": 0})
+            L.append(f"  - variant {v}: {e['orders']} order")
+        for o in s_["non_organic"]:
+            L.append(f"  - ไม่นับ {o['order_id']}: {o['reason']}")
+    else:
+        org, excl = orders_organic(perf, exclusions, {p["item_id"] for p in posts if p["item_id"]})
+        L.append(f"- organic จากโพสต์ในช่วงนี้: **{org}** (หัก non-organic {excl} ตาม `data/report_exclusions.json`)")
+    L += ["- non-organic ที่ไม่นับเสมอ: ออเดอร์ 4 ธ.ค. (cookie จากลิงก์เมาส์ที่ส่งให้เพื่อน), ออเดอร์โคมไฟ (พี่/น้องสาว)",
           "- orders มาจาก Conversion report ที่ import แล้วเท่านั้น; ยังไม่ import = 0 ไม่ได้แปลว่าไม่มีขาย"]
     return "\n".join(L) + "\n"
 
@@ -242,6 +256,7 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
                _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
                _read(root / "data" / "report_exclusions.json"), days, now,
                self_ranges=_read(root / "data" / "self_clicks.json").get("ranges", []),
+               orders=_read(root / "data" / "orders.json").get("orders") or None,
                title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
     if usage:
         try:

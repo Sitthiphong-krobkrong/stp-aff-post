@@ -1,4 +1,6 @@
 {
-  "_doc": "ออเดอร์ non-organic ที่หักออกจากรายงาน: {item_id, orders, note}. ใส่ item_id ของสินค้าที่ถูกซื้อจริง (ดูจาก Conversion report)",
-  "orders": []
+  "_doc": "non-organic ที่หักออกจากรายงาน. order_ids: [{order_id, note}] (แนะนำ แม่นสุด — ดู order id จาก Conversion report); items: [{item_id, note}] หักทุก order ของ item นั้น (ตรงกับ post item หรือ item ที่ถูกซื้อ); orders: legacy {item_id, orders, note} ใช้เฉพาะ report แบบไม่มี orders.json",
+  "orders": [],
+  "order_ids": [],
+  "items": []
 }
