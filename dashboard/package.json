@@ -1,0 +1,15 @@
+{
+  "name": "stp-picks-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply stp-picks-dashboard --local",
+    "db:remote": "wrangler d1 migrations apply stp-picks-dashboard --remote",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

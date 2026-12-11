@@ -1,0 +1,91 @@
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from scripts import dashboard_sync as ds
+
+TZ = ZoneInfo("Asia/Bangkok")
+NOW = datetime(2026, 12, 11, 8, 0, tzinfo=TZ)
+SECRET = "EAAB" + "x" * 40
+LINK = "https://s.shopee.co.th/abc123"
+
+
+def _pkg(root, d, name, item, sub, status_dir="scheduled", fb="999_111"):
+    p = root / "output" / status_dir / name
+    p.mkdir(parents=True)
+    (p / "product.json").write_text(json.dumps({
+        "item_id": item, "name": "พัดลม " + LINK, "affiliate_sub_id": sub,
+        "affiliate_url": LINK, "fb_token": SECRET}), encoding="utf-8")
+    (p / "post.json").write_text(json.dumps({
+        "caption": f"ร้อนจัด {SECRET}\nพิกัด : {LINK}", "fb_scheduled": {"photos": fb}}), encoding="utf-8")
+
+
+def _setup(tmp_path):
+    _pkg(tmp_path, "", "2026-12-10_1200-fan", "11111111", "stp-11111111-fb-A", "published")
+    _pkg(tmp_path, "", "2026-12-12_2100-mop", "22222222", "stp-22222222-fb-B", fb="999_222")
+    (tmp_path / "click-reports").mkdir()
+    (tmp_path / "click-reports" / "r.csv").write_text(
+        "id,time,Sub_id,Referrer\n1,2026-12-10 13:00:00,stp-11111111-fb-A,Facebook\n"
+        "2,2026-12-10 09:00:00,stp-11111111-fb-A,Facebook\n3,2026-12-10 14:00:00,stp-11111111-fb-A,Other\n", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "fb_insights.json").write_text(json.dumps({"999_111": {"views": 120, "reactions": 7, "access_token": SECRET}}))
+    (tmp_path / "output" / "logs").mkdir(parents=True)
+    (tmp_path / "output" / "logs" / "last_run.json").write_text(json.dumps({
+        "check-ready": "2026-12-11T07:00:00+07:00", "mark-published": "2026-12-08T07:00:00+07:00"}))
+
+
+def test_snapshot_has_no_secrets_or_links(tmp_path):
+    _setup(tmp_path)
+    snap = ds.build_snapshot(tmp_path, NOW)
+    blob = json.dumps(snap, ensure_ascii=False)
+    assert SECRET not in blob and "shopee" not in blob and "http" not in blob
+    assert "999_111" not in blob  # fb post id ไม่ออกไป
+
+
+def test_posts_status_and_click_split(tmp_path):
+    _setup(tmp_path)
+    posts = {p["item_id"]: p for p in ds.build_snapshot(tmp_path, NOW)["posts"]}
+    fan, mop = posts["11111111"], posts["22222222"]
+    assert fan["status"] == "published" and mop["status"] == "scheduled"
+    assert fan["variant"] == "A" and mop["variant"] == "B"
+    assert fan["clicks_total"] == 3 and fan["clicks_real"] == 1  # 1 FB หลังโพสต์, 1 ก่อนโพสต์, 1 referrer อื่น
+    assert fan["views"] == 120 and mop["views"] is None
+
+
+def test_self_click_range_excluded(tmp_path):
+    _setup(tmp_path)
+    (tmp_path / "data" / "self_clicks.json").write_text(json.dumps(
+        {"ranges": [{"start": "2026-12-10 12:30", "end": "2026-12-10 13:30", "note": "x"}]}))
+    snap = ds.build_snapshot(tmp_path, NOW)
+    assert snap["click_kinds"]["self"] == 1 and snap["click_kinds"]["real"] == 0
+
+
+def test_jobs_health(tmp_path):
+    _setup(tmp_path)
+    jobs = {j["job"]: j for j in ds.build_snapshot(tmp_path, NOW)["jobs"]}
+    assert jobs["check-ready"]["ok"] and not jobs["mark-published"]["ok"] and not jobs["daily-report"]["ok"]
+
+
+def test_empty_repo_does_not_crash(tmp_path):
+    snap = ds.build_snapshot(tmp_path, NOW)
+    assert snap["posts"] == [] and len(snap["jobs"]) == len(ds.JOBS)
+
+
+def test_post_snapshot_sends_bearer_only_to_api_sync():
+    seen = {}
+
+    class R:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    def opener(req, timeout):
+        seen["url"], seen["auth"] = req.full_url, req.get_header("Authorization")
+        return R()
+
+    assert ds.post_snapshot("https://x.workers.dev/", "tok", {"posts": []}, opener) == 200
+    assert seen == {"url": "https://x.workers.dev/api/sync", "auth": "Bearer tok"}
+
+
+def test_scrub():
+    assert ds.scrub(f"a {LINK} b /Users/stp/x {SECRET}") == "a b"

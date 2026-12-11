@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stp.picks.dashboard-sync</string>
+  <key>ProgramArguments</key><array>
+    <string>__PYTHON__</string><string>scripts/dashboard_sync.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONIOENCODING</key><string>utf-8</string>
+  </dict>
+  <!-- ทุกวัน 08:15 (หลัง daily-report 08:00) (เครื่องหลับ = launchd รันตอนตื่น) -->
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>8</integer>
+    <key>Minute</key><integer>15</integer>
+  </dict>
+  <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.dashboard-sync.log</string>
+  <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.dashboard-sync.log</string>
+</dict>
+</plist>
