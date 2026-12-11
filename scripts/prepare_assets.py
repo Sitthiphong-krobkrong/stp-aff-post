@@ -140,7 +140,9 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
 
     brief_path = pkg / "brief.json"
     if not brief_path.exists():
-        brief_path.write_text(json.dumps(BRIEF_TEMPLATE, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        from scripts.room_plates import room_for_type
+        template = dict(BRIEF_TEMPLATE, room=room_for_type(product.get("product_type", "")))  # AI แก้ได้ถ้า mapping ไม่เหมาะ
+        brief_path.write_text(json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def offer_live_ok(product: dict) -> bool:
@@ -195,7 +197,7 @@ def queue_state(pkg: Path) -> dict:
         "ref_512": (pkg / "original" / REF_NAME).exists(),
         "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and link_problem(product) is None,
         "caption": caption_ok,
-        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief),
+        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", "")),
         "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in IMAGE_NAMES),
         "images": all((gen / n).exists() for n in IMAGE_NAMES),
     }

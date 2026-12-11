@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.brief import REF_PATH, parse_final_prompts
+from scripts.brief import REF_PATH, parse_final_prompts, parse_room_plate
 from scripts.offer_evidence import offer_problems
 from scripts.run_log import add_tokens, parse_codex_tokens
 
@@ -53,7 +53,9 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
                                 "error": "offer_unverified", "problems": [c for c, _ in problems]})
             continue
         brief_md = output_dir / "image-generation.md"
-        prompts = parse_final_prompts(brief_md.read_text(encoding="utf-8")) if brief_md.exists() else {}
+        brief_text = brief_md.read_text(encoding="utf-8") if brief_md.exists() else ""
+        prompts = parse_final_prompts(brief_text)
+        room_plate = parse_room_plate(brief_text)  # plate ที่ approve ตอน render-brief (relative repo root)
         if len(prompts) < ALBUM_SIZE:
             all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "brief_missing"})
             continue
@@ -67,26 +69,30 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
                 "image_index": idx,
                 "prompt": prompts[name],
                 "reference_image": str(output_dir / REF_PATH),
+                "room_plate": room_plate,
                 "output_path": str(output_path),
             })
     return all_prompts
 
 
 def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
-    """argv ของ `codex exec` สำหรับ 1 pack: 01-hero ก่อน แล้ว 02-04 parallel; ref-512 แนบทุก call"""
+    """argv ของ `codex exec` สำหรับ 1 pack: 01-hero ก่อน แล้ว 02-04 parallel; ref-512 (+ room plate) แนบทุก call"""
     ref = output_dir / REF_PATH
+    plate = next((it.get("room_plate") for it in items if it.get("room_plate")), "")
+    plate_note = (f" Also attach the room plate ({plate}) to EVERY call as the environment reference." if plate else "")
     lines = [
         "Generate product images with your image_gen tool. Use the attached reference image "
-        f"({REF_PATH}) for EVERY call. Send each prompt below verbatim; do not edit prompts. "
+        f"({REF_PATH}) for EVERY call.{plate_note} Send each prompt below verbatim; do not edit prompts. "
         "Generate the 01-hero item first, then the remaining items in parallel. "
         "Save each result to its exact output path (create folders if needed). "
         "Do not modify any other files. Reply with one line per output path: OK or FAIL + reason.",
     ]
     for it in items:
         lines += ["", f"OUTPUT: {it['output_path']}", "PROMPT:", it["prompt"]]
+    images = ["-i", str(ref)] + (["-i", str(Path.cwd() / plate)] if plate else [])
     return [
         "codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
-        "-i", str(ref), "-o", str(output_dir / "generated" / "codex-last-message.txt"),
+        *images, "-o", str(output_dir / "generated" / "codex-last-message.txt"),
         "\n".join(lines),
     ]
 

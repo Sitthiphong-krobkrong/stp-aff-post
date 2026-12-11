@@ -26,7 +26,7 @@ GOOD_CAPTION = (
 
 def _good_brief(**over) -> dict:
     b = json.loads(json.dumps(brief_mod.BRIEF_TEMPLATE))
-    b.update(product="white plastic storage box with clear lid", scene="clean bedroom shelf",
+    b.update(room="bedroom", product="white plastic storage box with clear lid", scene="clean bedroom shelf",
              grounding="a wooden shelf")
     b["shots"] = {"hero": "box with lid on", "close_up": "lid latch detail",
                   "wide_angle": "shelf and wall visible", "context": "a hand lifting the lid"}

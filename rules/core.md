@@ -17,7 +17,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 5. BRIEF     AI              เติม brief.json → pipeline.py render-brief --package <dir>
                                                                      → rules/image.md
 6. IMAGE     Codex           image_gen ตาม prompt ใน image-generation.md
-7. QA        script + AI     pipeline.py qa --check-only → AI visual QA + callout → overlay.py
+7. QA        script + AI     pipeline.py room-check + qa --check-only → AI visual QA + callout → overlay.py
                                                                      → rules/qa-package.md
 8. SCHEDULE  script + STP    fb_post.py photos --package <dir> --live (ตั้งเวลา + ป้าย AI อัตโนมัติ)
                              → ตะกร้า Shopee ขึ้นเองจาก affiliate link ใน caption (ยืนยัน 11 ธ.ค. 2026:

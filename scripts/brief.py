@@ -48,8 +48,9 @@ SHOTS = (
 
 # โครง brief.json ที่ prepare สร้างให้ — AI เติมเฉพาะค่าว่าง
 BRIEF_TEMPLATE = {
+    "room": "",             # room library id (config/room_plates.json) — prepare เติมจาก product_type; ว่าง = ใช้ mapping
     "product": "",          # EN: รูปร่าง สี วัสดุ แบรนด์ที่เห็นใน ref-512 (product truth)
-    "scene": "",            # EN: ห้อง/แสง/ของประกอบ 1-2 ชิ้น ใช้ร่วม 4 shot
+    "scene": "",            # EN: ตำแหน่งสินค้าใน room (zone) เท่านั้น — ห้อง/เฟอร์นิเจอร์/แสง lock ใน room plate แล้ว
     "grounding": "",        # EN: สินค้าวางบนอะไร เช่น "wooden kitchen counter"
     "is_electric": False,   # true -> ต้องมี cord ทุก shot
     "cord_exit": "",        # EN: เช่น "the back of the base" (เมื่อ is_electric)
@@ -62,9 +63,39 @@ _PERCENT_RE = re.compile(r"\d+\s*%")
 _HAND_RE = re.compile(r"\b(hand|hands|forearm|arm|fingers|wrist)\b", re.I)
 
 
-def validate_brief(brief: dict) -> list[str]:
+def resolve_room(brief: dict, product_type: str = "") -> str:
+    """brief.room ชนะ; ว่าง -> mapping จาก product_type (config/room_plates.json)"""
+    from scripts.room_plates import room_for_type
+    return str(brief.get("room") or "").strip() or room_for_type(product_type)
+
+
+def _forbidden_hits(brief: dict, room: str) -> list[str]:
+    """คำใน never list ของห้องที่โผล่ใน scene/shots (ยกเว้นคำที่เป็นตัวสินค้าเอง เช่น LED mirror)"""
+    from scripts.room_plates import never_list
+    product = str(brief.get("product", "")).lower()
+    text = " ".join([str(brief.get("scene", ""))] + [str(v) for v in (brief.get("shots") or {}).values()]).lower()
+    hits = []
+    for item in never_list(room):
+        term = item.lower()
+        if len(term.split()) > 2 or term.split()[0] in ("second", "extra", "people", "pets"):
+            continue  # วลีกว้าง/บริบท ให้ QA ภาพตัดสิน
+        if re.search(rf"\b{re.escape(term)}s?\b", text) and term not in product:
+            hits.append(item)
+    return hits
+
+
+def validate_brief(brief: dict, product_type: str = "") -> list[str]:
     """คืน list error (ว่าง = ผ่าน)"""
+    from scripts.room_plates import room_ids
     errors: list[str] = []
+    room = resolve_room(brief, product_type)
+    if not room:
+        errors.append(f"room: ว่าง และ product_type {product_type!r} ไม่มี mapping — ใส่ room เป็น 1 ใน {room_ids()}")
+    elif room not in room_ids():
+        errors.append(f"room: ไม่รู้จัก {room!r} (มี {room_ids()})")
+    else:
+        for hit in _forbidden_hits(brief, room):
+            errors.append(f"scene/shots: มี '{hit}' ซึ่งอยู่ใน never list ของ {room}")
     for key in ("product", "scene", "grounding"):
         if not str(brief.get(key, "")).strip():
             errors.append(f"{key}: ว่าง")
@@ -82,15 +113,31 @@ def validate_brief(brief: dict) -> list[str]:
     return errors
 
 
-def build_prompt(brief: dict, key: str) -> str:
-    """ประกอบ final prompt ของ shot เดียว — ลำดับ: role, reference, product, scene, shot, extras, camera, negatives"""
+def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
+    """ประกอบ final prompt ของ shot เดียว — ลำดับ: role, reference, product, scene, shot, extras, camera, negatives
+    room: lock ฉากจาก room library; plate: path plate ที่ approve แล้ว (แนบตอน gen)
+    """
     _k, file_name, role, keyword = next(s for s in SHOTS if s[0] == key)
+    if room:
+        from scripts.room_plates import never_list, scene_lock
+        scene_parts = [f"Locked home scene (identical in every shot of every post): {scene_lock(room)}"]
+        if plate:
+            scene_parts.append(
+                f"Use attached room plate {plate} as the environment reference: same walls, floor, window position, "
+                "furniture, colours and light direction; reframe the camera for this shot but never add, move or "
+                "recolour room elements.")
+        scene_parts.append(f"Product placement in this room: {brief['scene'].strip()}")
+        scene_text = " ".join(scene_parts)
+        negatives = f"{NEGATIVE_BLOCK}, NOT " + ", NOT ".join(never_list(room))
+    else:
+        scene_text = f"Shared scene across the set: {brief['scene'].strip()}"
+        negatives = NEGATIVE_BLOCK
     parts = [
         f"Create one square 1:1 Authentic Commercial UGC smartphone photo for {file_name}, role {role}.",
         f"Use attached {REF_PATH} as the sole source of product truth for shape, color and material; "
         "ignore listing marketing graphics, claims, background and composition.",
         f"Product truth: {brief['product'].strip()}",
-        f"Shared scene across the set: {brief['scene'].strip()}",
+        scene_text,
         f"Product rests firmly on {brief['grounding'].strip()} with visible contact and a soft shadow.",
         f"Follow this shot brief exactly: {keyword} - {brief['shots'][key].strip()}",
     ]
@@ -99,19 +146,25 @@ def build_prompt(brief: dict, key: str) -> str:
     if brief.get("is_electric"):
         parts.append(CORD_TEMPLATE.format(exit=brief["cord_exit"].strip(), route=brief["cord_route"].strip()) + ".")
     parts.append(f"Camera: {CAMERA_BLOCK}.")
-    parts.append(f"Negatives: {NEGATIVE_BLOCK}.")
+    parts.append(f"Negatives: {negatives}.")
     return " ".join(parts)
 
 
 def render_markdown(brief: dict, product: dict, today: str | None = None) -> str:
+    from scripts.room_plates import ROOT, approved_plate
     today = today or datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
     name = product.get("product_name") or product.get("name") or ""
+    room = resolve_room(brief, product.get("product_type", ""))
+    plate_path = approved_plate(room) if room else None
+    plate = str(plate_path.relative_to(ROOT)) if plate_path else ""
     lines = [
         f"# Image Generation Brief — {name}",
         "",
         f"**item_id:** {product.get('item_id', '')}",
         f"**product_type:** {product.get('product_type', '')}",
         f"**ref_image:** {REF_PATH}",
+        f"**room:** {room}",
+        f"**room_plate:** {plate or '(ยังไม่ approve — lock ด้วยข้อความอย่างเดียว)'}",
         f"**created_at:** {today}",
         "**status:** brief_ready",
         "**source:** brief.json (rendered by scripts/brief.py — แก้ที่ brief.json แล้ว render ใหม่)",
@@ -123,7 +176,7 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
         "",
     ]
     for key, file_name, _role, _kw in SHOTS:
-        lines += [f"### {file_name}", "", "```text", build_prompt(brief, key), "```", ""]
+        lines += [f"### {file_name}", "", "```text", build_prompt(brief, key, room, plate), "```", ""]
     lines += [
         "## Provenance log",
         "| Shot | Provider | Generated at | File |",
@@ -132,6 +185,15 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
     for _key, file_name, role, _kw in SHOTS:
         lines.append(f"| {role} | | | generated/{file_name} |")
     return "\n".join(lines) + "\n"
+
+
+_ROOM_PLATE_RE = re.compile(r"^\*\*room_plate:\*\* (\S+\.png)\s*$", re.M)
+
+
+def parse_room_plate(markdown: str) -> str:
+    """path plate (relative repo root) จาก header image-generation.md; "" ถ้าไม่มี/ยังไม่ approve"""
+    m = _ROOM_PLATE_RE.search(markdown)
+    return m.group(1) if m else ""
 
 
 _PROMPT_BLOCK_RE = re.compile(r"^### (\S+\.png)\s*\n+```text\n(.*?)\n```", re.M | re.S)
@@ -148,10 +210,10 @@ def render_package(pkg: Path) -> dict:
     if not brief_path.exists():
         return {"ok": False, "errors": [f"ไม่พบ {brief_path}"]}
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
-    errors = validate_brief(brief)
+    product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
+    errors = validate_brief(brief, product.get("product_type", ""))
     if errors:
         return {"ok": False, "errors": errors}
-    product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
     out = pkg / "image-generation.md"
     out.write_text(render_markdown(brief, product), encoding="utf-8")
     return {"ok": True, "errors": [], "output": str(out)}

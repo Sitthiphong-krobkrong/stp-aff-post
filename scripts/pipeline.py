@@ -1391,6 +1391,15 @@ def main():
     rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
     rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
+    rp = sub.add_parser("room-plates", help="room library: gen plate ห้องเปล่า (codex) + review.jpg ให้ STP approve")
+    rp.add_argument("rooms", nargs="*", help="room id (default: ทุกห้องใน config/room_plates.json)")
+    rp.add_argument("--force", action="store_true", help="gen ใหม่แม้มีไฟล์ (ของเดิมเข้า archive/)")
+    rp.add_argument("--dry-run", action="store_true", help="แสดง prompt อย่างเดียว")
+    rp.add_argument("--approve", nargs="+", metavar="ROOM", help="STP OK แล้ว: room id หรือ all -> บันทึก hash")
+
+    rc = sub.add_parser("room-check", help="เทียบรูป 4 ใบกับ room plate + กันเอง (histogram/warmth) flag ใบที่ฉากหลุด")
+    rc.add_argument("--package", required=True, nargs="+", help="package dir(s)")
+
     vp = sub.add_parser("video-pick", help="เลือก video candidate 1 ตัว/วันด้วย VSS → video-candidate.md")
     vp.add_argument("--date", required=True, help="วันโพสต์ YYYY-MM-DD")
     vp.add_argument("--dry-run", action="store_true")
@@ -1453,6 +1462,15 @@ def main():
         from scripts.run_log import summarize
         print(json.dumps(summarize(args.days), ensure_ascii=False, indent=2))
         raise SystemExit(0)
+    if args.command == "room-plates":
+        from scripts.room_plates import run as run_room_plates
+        args.rooms = args.rooms or None
+        raise SystemExit(run_room_plates(args))
+    if args.command == "room-check":
+        from scripts.room_check import check_package
+        results = {pkg: check_package(Path(pkg)) for pkg in args.package}
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+        raise SystemExit(0 if all(r["ok"] for r in results.values()) else 1)
     if args.command == "video-pick":
         raise SystemExit(run_video_pick(args))
     if args.command == "veto":
