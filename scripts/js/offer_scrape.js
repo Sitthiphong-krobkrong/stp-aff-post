@@ -65,6 +65,7 @@
             "commission_rate", "commissionRate"].map((k) => pct(find(it, [k])) || 0)) || null,
           sales_count: Number(find(it, ["historical_sold", "sold", "sales", "historicalSold"])) || null,
           category,
+          stock: Number(find(it, ["stock", "normal_stock", "current_stock"])) || null,
           price_range: pmin ? (pmax && pmax !== pmin ? `฿${Math.round(pmin)}-${Math.round(pmax)}` : `฿${Math.round(pmin)}`) : "",
           rating: rating && rating <= 5 ? Math.round(rating * 100) / 100 : null,
           review_count: Array.isArray(rc) ? Number(rc[0]) || null : Number(rc) || null,
@@ -153,7 +154,16 @@
     console.log("STP links:", Object.values(links).filter((x) => x.link).length, "/", jobs.length);
   }
 
-  const out = { scraped_at: new Date().toISOString(), products: Object.values(products), links, debug };
+  // offers = ข้อมูลสดของ pack ที่เลือกแล้ว (ราคา/คอม/สต็อก) ให้ offer_apply.py บันทึก evidence แทนการกรอกเอง
+  const offers = {};
+  for (const f of CFG.force || []) {
+    const p = products[String(f[0])];
+    if (!p) { offers[f[0]] = { found: false }; continue; }
+    const nums = (p.price_range.match(/[\d.]+/g) || []).map(Number);
+    offers[f[0]] = { found: true, price_min: nums[0] || null, price_max: nums[nums.length - 1] || null,
+      commission_rate: p.commission_rate, stock: p.stock };
+  }
+  const out = { scraped_at: new Date().toISOString(), products: Object.values(products), links, offers, debug };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
   a.download = `offer-scrape-${new Date().toISOString().slice(0, 10)}.json`;
