@@ -13,12 +13,29 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+
+
+TZ = ZoneInfo("Asia/Bangkok")
+
+
+def _now() -> datetime:
+    """นาฬิกาเดียวของโมดูล (เทสต์ patch ตรงนี้); ใช้ตอนตรวจลิงก์จริงเท่านั้น"""
+    return datetime.now(TZ)
+
+
+def _same_bangkok_day(checked_at: str, today: date) -> bool:
+    """checked_at ต้องมี timezone และตรงกับวันนี้ตาม Asia/Bangkok; ไม่มี/อ่านไม่ได้ = ไม่ใช่วันนี้"""
+    try:
+        at = datetime.fromisoformat(str(checked_at))
+    except ValueError:
+        return False
+    return at.tzinfo is not None and at.astimezone(TZ).date() == today
 
 
 class ErrorKind(str, Enum):
@@ -37,6 +54,9 @@ class LinkCheckResult:
     found_item_id: str
     error: str
     error_kind: ErrorKind = field(default=ErrorKind.NONE)
+    # เวลาที่ตรวจปลายทางลิงก์จริง (ISO, Asia/Bangkok); ว่าง = ไม่เคยตรวจจริง
+    # หมายเหตุ: นี่คือหลักฐานปลายทางลิงก์เท่านั้น ไม่เกี่ยวกับราคา/สต็อก (offer_live_check)
+    checked_at: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -47,7 +67,7 @@ class LinkCheckResult:
             "found_item_id": self.found_item_id,
             "error": self.error,
             "error_kind": self.error_kind.value,
-            "checked_at": datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(),
+            "checked_at": self.checked_at,
         }
 
 
@@ -146,6 +166,8 @@ def check_link(
     - retries: จำนวนครั้งลองซ้ำสำหรับ transient errors ต่อ hop (default 2, รวมครั้งแรก = 3)
     """
 
+    checked_at = _now().isoformat()  # ตั้งตอนตรวจจริงเท่านั้น (link ว่างไม่ถือว่าตรวจ)
+
     def _fail(error: str, kind: ErrorKind, final_url: str = "") -> LinkCheckResult:
         return LinkCheckResult(
             affiliate_link=affiliate_link,
@@ -155,6 +177,7 @@ def check_link(
             found_item_id="",
             error=error,
             error_kind=kind,
+            checked_at="" if not affiliate_link else checked_at,
         )
 
     if not affiliate_link:
@@ -181,6 +204,7 @@ def check_link(
         found_item_id=found_id,
         error="" if matched else f"item_id mismatch: found {found_id!r} expected {expected_item_id!r}",
         error_kind=ErrorKind.NONE if matched else ErrorKind.INVALID,
+        checked_at=checked_at,
     )
 
 
@@ -203,10 +227,15 @@ def _save_verify_cache(cache: dict[str, dict]) -> None:
     VERIFY_CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def _cached_result(cache: dict[str, dict], link: str, item_id: str) -> LinkCheckResult | None:
-    """คืนผลจาก cache เฉพาะที่ matched แล้ว และ item_id ตรงกัน"""
+def _cached_result(
+    cache: dict[str, dict], link: str, item_id: str, today: date | None = None
+) -> LinkCheckResult | None:
+    """คืนผลจาก cache เฉพาะที่ matched, item_id ตรงกัน และตรวจจริงเมื่อวันนี้ (Asia/Bangkok)
+    ข้ามวัน/ไม่มี timestamp = None → ต้องตรวจใหม่ ห้ามใช้ผลเก่าแทน; checked_at เดิมถูกคืนตามจริง"""
     entry = cache.get(link)
     if not entry or not entry.get("matched") or str(entry.get("expected_item_id")) != str(item_id):
+        return None
+    if not _same_bangkok_day(entry.get("checked_at", ""), today or _now().date()):
         return None
     return LinkCheckResult(
         affiliate_link=link,
@@ -216,6 +245,7 @@ def _cached_result(cache: dict[str, dict], link: str, item_id: str) -> LinkCheck
         found_item_id=entry.get("found_item_id", ""),
         error="",
         error_kind=ErrorKind.NONE,
+        checked_at=str(entry["checked_at"]),
     )
 
 
@@ -223,7 +253,7 @@ def check_links_parallel(
     links: list[tuple[str, str]], max_workers: int = 5, use_cache: bool = True
 ) -> list[LinkCheckResult]:
     """ตรวจหลาย link พร้อมกัน — input: [(affiliate_link, expected_item_id), ...]
-    use_cache=True: link ที่เคย matched แล้วไม่ยิงซ้ำ และบันทึกผล matched ใหม่ลง cache
+    use_cache=True: link ที่ matched และตรวจเมื่อวันนี้ (Bangkok) ไม่ยิงซ้ำ ข้ามวันตรวจใหม่ และบันทึกผล matched ใหม่ลง cache
     """
     results: list[LinkCheckResult | None] = [None] * len(links)
     cache = _load_verify_cache() if use_cache else {}
@@ -262,7 +292,7 @@ def check_package_dir(package_dir: Path) -> LinkCheckResult:
     data = json.loads(product_json.read_text(encoding="utf-8"))
     link = data.get("affiliate_link", "")
     item_id = str(data.get("item_id", ""))
-    # ถ้า product.json มีผลที่ matched กับ link เดิมอยู่แล้ว ไม่ต้องยิงซ้ำ
+    # ถ้า product.json มีผลที่ matched กับ link เดิม และตรวจเมื่อวันนี้ ไม่ต้องยิงซ้ำ (ข้ามวัน -> ตรวจใหม่)
     prev = data.get("affiliate_link_destination_check")
     if isinstance(prev, dict) and prev.get("matched") and prev.get("affiliate_link") == link:
         hit = _cached_result({link: prev}, link, item_id)
