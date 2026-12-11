@@ -42,15 +42,22 @@ def evidence_for(offer: dict | None) -> tuple[dict | None, str]:
             "commission_rate": float(offer["commission_rate"])}, ""
 
 
-def apply(data: dict, packs: list[Path], file: Path, verify=None) -> dict[str, dict]:
+def apply(data: dict, packs: list[Path], file: Path, verify=None, video_only: set[str] | None = None) -> dict[str, dict]:
     from scripts.browser_link import apply_links
     from scripts.prepare_assets import record_offer_check
-    links = apply_links(file, packs, verify=verify)
+    links = apply_links(file, packs, verify=verify, video_only=video_only)
     offers = data.get("offers") or {}
     out: dict[str, dict] = {}
     for pkg in packs:
         pj = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
         res = {"link": links.get(pkg.name, "skipped"), "evidence": "skipped"}
+        if f"{pkg.name}#V" in links:
+            res["video"] = links[f"{pkg.name}#V"]
+        lk = data.get("links") or {}
+        if f"{pj.get('item_id')}:V" in lk and str(pj.get("item_id")) not in lk:  # มีแต่ลิงก์ -V: ไม่เกี่ยวกับ offer evidence ของโพสต์รูป
+            res["evidence"] = "n/a (video link only)"
+            out[pkg.name] = res
+            continue
         kw, why = evidence_for(offers.get(str(pj.get("item_id"))))
         mode = pj.get("selection_mode")
         if kw and not mode:
@@ -76,9 +83,18 @@ def main() -> int:
     data = json.loads(file.read_text(encoding="utf-8"))
     run_scrape.import_json(str(file))
     packs = sorted({f.parent for f in _pack_files(Path("output"))})
-    res = apply(data, [p for p in packs if str(json.loads((p / "product.json").read_text(encoding="utf-8")).get("item_id")) in (data.get("links") or {})], file)
+    lk = data.get("links") or {}
+    sel = [p for p in packs if (iid := str(json.loads((p / "product.json").read_text(encoding="utf-8")).get("item_id")))
+           in lk or f"{iid}:V" in lk]
+    sched = Path("output") / "scheduled"
+    vonly = []
+    for f_ in sorted(sched.glob("*/product.json")) if sched.exists() else []:  # pack ที่ตั้งเวลาแล้ว: รับเฉพาะลิงก์ -V
+        iid = str(json.loads(f_.read_text(encoding="utf-8")).get("item_id"))
+        if f"{iid}:V" in lk and f_.parent not in sel:
+            vonly.append(f_.parent)
+    res = apply(data, sel + vonly, file, video_only={p.name for p in vonly})
     for name, r in res.items():
-        print(f"{name}: link={r['link']} evidence={r['evidence']}")
+        print(f"{name}: link={r['link']} video_link={r.get('video', '-')} evidence={r['evidence']}")
         if r.get("cmd"):
             print(f"  {r['cmd']}")
     return 0

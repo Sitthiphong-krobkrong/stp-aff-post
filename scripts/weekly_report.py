@@ -30,6 +30,8 @@ REPORT_DIR = ROOT / "output" / "reports"
 VIEW_METRICS = ("post_media_view", "post_impressions_unique")
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
 _SUB_COL = ("sub_id", "sub id", "subid")
+VIDEO_CREDITS = 50  # Google Flow credit ต่อคลิป (STP 11 ธ.ค.) — override ได้ด้วย product.json "video_credits"
+VIDEO_SLOT = (22, 0)  # Reels 22:00 วันเดียวกับ pack
 _MIN_PER_ARM = 30  # click ต่อ variant ที่ถือว่าเริ่มพอดูทิศทาง (ไม่ใช่ significance)
 
 
@@ -63,6 +65,10 @@ def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) ->
                 "item_id": str(prod.get("item_id") or ""), "name": str(prod.get("name") or "")[:40],
                 "sub_id": sub, "variant": parse_variant(sub) or "-", "hook": hook[:50], "hook_full": hook,
                 "fb_id": (post.get("fb_scheduled") or {}).get("photos"),
+                # Reels ของ pack นี้ (ตั้งเวลาแล้ว + มีลิงก์ -V) — นับ credit และเวลาโพสต์วิดีโอ
+                "reel": bool((post.get("fb_scheduled") or {}).get("reel")) and parse_variant(str(prod.get("video_sub_id") or "")) == "V",
+                "video_credits": float(prod.get("video_credits") or VIDEO_CREDITS),
+                "video_when": when.replace(hour=VIDEO_SLOT[0], minute=VIDEO_SLOT[1]),
             })
     return sorted(out, key=lambda p: p["when"])
 
@@ -154,6 +160,39 @@ def classify_click(c: dict, when: datetime | None, self_ranges: list[dict]) -> s
     return "real" if c["ref"].lower() == "facebook" else "other"
 
 
+def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, now: datetime, days: int) -> list[str]:
+    """ช่องทาง: รูป A / รูป B / FB Reels (-V) แยกกัน + credit ต่อคลิก/ต่อ order
+    Shopee Video (ติดสินค้าในแอป) ไม่มี Sub ID — ดูยอดใน Shopee เอง ไม่อยู่ในตารางนี้"""
+    reels = [p for p in posts if p.get("reel")]
+    vclicks = sum(1 for c in clicks if c.get("variant") == "V" and c["kind"] == "real")
+    vall = sum(1 for c in clicks if c.get("variant") == "V")
+    ord_by = {"A": 0, "B": 0, "V": 0}
+    if orders:
+        since = now - timedelta(days=days)
+        from scripts.order_attribution import summarize
+        win = {k: o for k, o in orders.items() if not o.get("order_time") or datetime.fromisoformat(o["order_time"]) >= since}
+        for v, e in summarize(win)["by_variant"].items():
+            if v in ord_by:
+                ord_by[v] = e["orders"]
+    L = ["", "## 2b. ช่องทาง: รูป A / รูป B / FB Reels (-V)", "",
+         "| ช่องทาง | โพสต์ | คลิก คนอื่น | order |", "|---|---|---|---|"]
+    for v in ("A", "B"):
+        g = [p for p in posts if p["variant"] == v]
+        L.append(f"| รูป {v} | {len(g)} | {sum(p['clicks'] for p in g)} | {ord_by[v]} |")
+    L.append(f"| FB Reels (-V) | {len(reels)} | {vclicks} (ทั้งหมด {vall}) | {ord_by['V']} |")
+    credits = sum(p["video_credits"] for p in reels)
+    if reels:
+        per_click = f"{credits / vclicks:,.0f}" if vclicks else "-"
+        per_order = f"{credits / ord_by['V']:,.0f}" if ord_by["V"] else "-"
+        L += ["", f"ต้นทุนวิดีโอ: {len(reels)} คลิป x ~{credits / len(reels):.0f} = **{credits:,.0f} Flow credits** | "
+              f"credits ต่อคลิก {per_click} | credits ต่อ order {per_order}",
+              "(sample เล็ก อ่านเป็นทิศทาง; คลิกต่อคลิปวิดีโอเทียบกับรูปได้หยาบๆ เพราะ reach คนละแบบ)"]
+    else:
+        L += ["", "(ยังไม่มี Reels ที่ตั้งเวลาด้วยลิงก์ -V ในช่วงนี้)"]
+    L.append("- Shopee Video: ติดสินค้าในแอป Shopee ยอดนับในระบบ Shopee เอง (ไม่มี Sub ID) — ดูใน Shopee Affiliate > รายงาน ไม่รวมในตารางนี้")
+    return L
+
+
 def _n(v) -> str:
     return "-" if v is None else f"{v:,}"
 
@@ -162,15 +201,20 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
           days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None,
           orders: dict | None = None) -> str:
     when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
+    video_when = {p["item_id"]: p["video_when"] for p in posts if p["item_id"] and p.get("reel")}
     for c in clicks:
-        c["kind"] = classify_click(c, when_by_item.get(c["item_id"]), self_ranges or [])
+        if c.get("variant") == "V":  # ช่อง Reels: เทียบเวลากับ 22:00 ของวิดีโอ ไม่ใช่เวลาโพสต์รูป
+            c["kind"] = classify_click(c, video_when.get(c["item_id"]), self_ranges or [])
+        else:
+            c["kind"] = classify_click(c, when_by_item.get(c["item_id"]), self_ranges or [])
     kinds = {k: sum(1 for c in clicks if c["kind"] == k) for k in ("real", "pre", "other", "self")}
     by_item = defaultdict(list)
     for c in clicks:
         by_item[c["item_id"]].append(c)
     for p in posts:
-        cs = by_item.get(p["item_id"], []) if p["item_id"] else []
+        cs = [c for c in by_item.get(p["item_id"], []) if c.get("variant") != "V"] if p["item_id"] else []  # -V ไม่ปนโพสต์รูป
         p["clicks"] = sum(1 for c in cs if c["kind"] == "real")  # นับเฉพาะคลิกที่น่าจะเป็นคนอื่น
+        p["video_clicks"] = sum(1 for c in by_item.get(p["item_id"], []) if c.get("variant") == "V" and c["kind"] == "real") if (p["item_id"] and p.get("reel")) else 0
         p["clicks_fb"] = len(cs)  # ทั้งหมดรวมทุกประเภท (แสดงในวงเล็บ)
         ins = insights.get(p["fb_id"] or "", {})
         p["views"], p["reactions"], p["comments"] = ins.get("views"), ins.get("reactions"), ins.get("comments")
@@ -211,6 +255,7 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     if min(arm.values()) < _MIN_PER_ARM:
         L += ["", f"คลิกต่อ variant: A={arm['A']}, B={arm['B']} — ต่ำกว่า {_MIN_PER_ARM} ต่อฝั่ง ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้ (ความต่างอาจเป็น noise / ผลของสินค้า+เวลา)"]
 
+    L += _video_section(posts, clicks, orders, now, days)
     L += ["", "## 3. Shopee clicks ตาม Sub ID", "", "| Sub ID | คลิกทั้งหมด | คนอื่น (FB หลังโพสต์) |", "|---|---|---|"]
     by_sub: dict[str, list] = defaultdict(list)
     for c in clicks:
@@ -228,9 +273,9 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
         s_ = summarize(win)
         L.append(f"- organic จากโพสต์ในช่วงนี้: **{s_['organic']}** order, ค่าคอม ฿{s_['commission_thb']:,.2f} "
                  f"(ไม่นับ {s_['excluded']}, ยกเลิก {s_['cancelled']})")
-        for v in ("A", "B"):
+        for v in ("A", "B", "V"):
             e = s_["by_variant"].get(v, {"orders": 0})
-            L.append(f"  - variant {v}: {e['orders']} order")
+            L.append(f"  - {'FB Reels (-V)' if v == 'V' else 'variant ' + v}: {e['orders']} order")
         for o in s_["non_organic"]:
             L.append(f"  - ไม่นับ {o['order_id']}: {o['reason']}")
     else:
@@ -288,5 +333,6 @@ def notify_text(posts: list[dict]) -> str:
         return "ไม่มีโพสต์ในช่วงนี้"
     views = [p["views"] for p in posts if p.get("views") is not None]
     ab = {v: sum(p["clicks"] for p in posts if p["variant"] == v) for v in ("A", "B")}
+    vid = sum(p.get("video_clicks", 0) for p in posts)
     return (f"{len(posts)} โพสต์ | views {sum(views):,}" if views else f"{len(posts)} โพสต์ | views -") + \
-        f" | คลิกคนอื่น {sum(p['clicks'] for p in posts)} (A {ab['A']} / B {ab['B']})"
+        f" | คลิกคนอื่น {sum(p['clicks'] for p in posts)} (A {ab['A']} / B {ab['B']}" + (f" / Reels {vid})" if any(p.get("reel") for p in posts) else ")")

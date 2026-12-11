@@ -9,7 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_FILE = ROOT / "data" / "ab_state.json"
-VARIANTS = ("A", "B")
+VARIANTS = ("A", "B")  # caption A/B ของโพสต์รูป (auto-tune ใช้เฉพาะสองตัวนี้)
+VIDEO = "V"            # ช่องทาง FB Reels (ไม่ใช่ caption variant) — แยกยอดจากโพสต์รูปใน Conversion report
+CHANNELS = VARIANTS + (VIDEO,)
 # report display: STPPicks-Type-itemid-FB20261213-A  (field 5 = variant)
 _ITEM_RE = re.compile(r"^\d{8,}$")
 _SUB_COL = ("sub_id", "sub id", "subid")
@@ -69,10 +71,18 @@ def parse_variant(sub_id: str) -> str | None:
     for i, t in enumerate(tokens):
         if _ITEM_RE.match(t) or re.match(r"^\d{8,}FB\d{8}$", t):
             rest = [x for x in tokens[i + 1:] if x]
-            if rest and rest[-1] in VARIANTS and len(rest) >= 2:
+            if rest and rest[-1] in CHANNELS and len(rest) >= 2:
                 return rest[-1]
             return None
     return None
+
+
+def video_sub_id(sub_id: str) -> str:
+    """Sub ID ของ Reels: ตัด -A/-B/-V ท้ายเดิมออกแล้วต่อ -V (ยังมี item ID + FB<date> ครบ)"""
+    tokens = [t for t in (sub_id or "").strip().split("-") if t]
+    if tokens and tokens[-1] in CHANNELS and len(tokens) > 1:
+        tokens = tokens[:-1]
+    return "-".join(tokens + [VIDEO])
 
 
 def report(csv_dir: Path = ROOT / "click-reports") -> dict[str, dict]:

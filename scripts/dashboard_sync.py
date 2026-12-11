@@ -71,7 +71,7 @@ def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: 
             item = str(prod.get("item_id") or "")
             fb_id = (post.get("fb_scheduled") or {}).get("photos") if isinstance(post.get("fb_scheduled"), dict) else None
             ins = insights.get(fb_id or "", {}) if fb_id else {}
-            cs = [c for c in clicks if item and c["item_id"] == item]
+            cs = [c for c in clicks if item and c["item_id"] == item and c.get("variant") != "V"]  # -V = Reels ไม่ปนโพสต์รูป
             for c in cs:
                 c["kind"] = classify_click(c, when, self_ranges)
             caption = str(post.get("caption") or "")

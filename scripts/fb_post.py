@@ -91,6 +91,26 @@ def _caption(pkg: Path) -> str:
     return (pkg / "caption.txt").read_text(encoding="utf-8").strip()
 
 
+def reel_caption(pkg: Path) -> str:
+    """caption ของ Reels = caption โพสต์รูป แต่ลิงก์เป็นลิงก์ -V (Sub ID แยกช่อง) — fail closed ถ้าไม่มี/ผิดรูปแบบ"""
+    from scripts.sub_id import sub_id_problem
+    try:
+        prod = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ValueError(f"อ่าน product.json ไม่ได้: {pkg}") from None
+    vlink, vsub = str(prod.get("video_affiliate_link") or ""), str(prod.get("video_sub_id") or "")
+    if not vlink:
+        raise ValueError("ไม่มี video_affiliate_link (ลิงก์ -V) — รัน offer_snippet.py --week แล้ว paste/apply ก่อน")
+    problem = sub_id_problem(vsub, str(prod.get("item_id", "")), video=True)
+    if problem:
+        raise ValueError(f"video_sub_id ใช้ไม่ได้: {problem}")
+    cap = _caption(pkg)
+    photo_link = str(prod.get("affiliate_link") or "")
+    if not photo_link or photo_link not in cap:
+        raise ValueError("caption ไม่มีลิงก์โพสต์รูปให้แทนด้วยลิงก์ -V — รัน pipeline.py lint-caption --sync ก่อน")
+    return cap.replace(photo_link, vlink)
+
+
 # Graph API ปักตะกร้าไม่ได้ แต่ FB detect affiliate link ใน caption แล้วขึ้นปุ่ม "ปรับแต่ง" → STP กด 1 tap
 # ป้าย AI: photos ใส่ผ่าน API (is_ai_generated) ทันทีหลังสร้าง; reel ยังไม่ได้ทดสอบ → ให้ STP ใส่เอง
 # ห้ามแก้โพสต์ผ่าน API หลัง STP ปักตะกร้าแล้ว (ทดสอบ 10 ธ.ค.: ตะกร้าหายหลังแก้)
@@ -290,7 +310,7 @@ def reel_plan(pkg: Path, video: Path, page_id: str, version: str, hhmm: str = "2
             "upload_phase": "finish",
             "video_state": "SCHEDULED",
             "scheduled_publish_time": str(int(when.timestamp())),
-            "description": _caption(pkg),
+            "description": reel_caption(pkg),
         }},
     }
 

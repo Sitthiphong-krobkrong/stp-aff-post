@@ -19,3 +19,9 @@
   - `video_ingest.py ingest <pack>` หา .mp4 ใหม่ใน ~/Downloads -> QA (duration, 9:16, ขนาด, codec ด้วย ffprobe) -> ย้ายเป็น `<pack>/video.mp4`
   - `video_ingest.py qa <file>` ตรวจไฟล์เดี่ยว; `video_ingest.py stage <pack>` ดูสถานะ (แสดงใน `pipeline.py status` ด้วย)
   - script ไม่ยิง Facebook เอง: หลัง ingest ผ่านจะพิมพ์คำสั่ง `fb_post.py reel` แบบ dry-run ให้ STP ตรวจก่อน `--live`
+- **Sub ID ช่อง Reels `-V` (แยกจากรูป A/B):** Reels ใช้ลิงก์ Sub ID `STPPicks-<Type>-<item_id>-FB<date>-V` (ยังมี item ID)
+  - สร้างใน snippet เดียวกับ A/B: `offer_snippet.py --week` ใส่ลิงก์ -V ให้ pack ที่ `video_recommended` (รัน `video-pick` ก่อน) และยังไม่มี `video_sub_id`; `offer_snippet.py --videos` = เฉพาะ -V
+  - `offer_apply.py` เก็บลง product.json `video_affiliate_link` / `video_sub_id` (ไม่ทับลิงก์/sub_id/ab_variant ของรูป และไม่แตะ post.json); pack ที่ตั้งเวลาแล้วแตะได้เฉพาะ -V
+  - `fb_post.py reel` ใช้ `reel_caption` (แทนลิงก์รูปด้วย -V) และ fail closed ถ้าไม่มี/Sub ID ไม่ลงท้าย -V; โพสต์รูปห้ามใช้ -V (`sub_id_problem`)
+  - -V ไม่เข้า A/B และ auto-tune; weekly report ตาราง 2b แยก รูป A / รูป B / FB Reels + Flow credits (default 50/คลิป, override `video_credits` ใน product.json) ต่อคลิก/ต่อ order
+  - Shopee Video: ดู `videos/SHOPEE_VIDEO_CHECKLIST.md` (ติดสินค้าในแอป ยอดอยู่ในระบบ Shopee ไม่มี Sub ID)

@@ -77,7 +77,31 @@ def build_snippet(items: list[tuple[str, str, str]], post_date: date) -> str:
             .replace("__FILE__", f"links-{post_date.isoformat()}.json"))
 
 
-def apply_links(links_path: Path, packages: list[Path], verify=None) -> dict:
+def _is_video(sub_id: str) -> bool:
+    from scripts.ab_variant import VIDEO, parse_variant
+    return parse_variant(sub_id) == VIDEO
+
+
+def _apply_video_link(pkg: Path, product: dict, entry: dict | None, verify) -> str | None:
+    """ลิงก์ Reels (-V) เก็บแยกใน product.json (video_affiliate_link/video_sub_id)
+    ห้ามทับ affiliate_link/sub_id/ab_variant ของโพสต์รูป และไม่แตะ post.json"""
+    if not entry:
+        return None
+    link = entry.get("link") or ""
+    if not link.startswith("https://s.shopee.co.th/"):
+        return "no_video_link" if not link else "not_short_link"
+    if not _is_video(entry.get("sub_id", "")):
+        return "sub_id_not_video"
+    res = verify([(link, str(product["item_id"]))])
+    if not res or not res[0].matched:
+        return "verify_failed"
+    product["video_affiliate_link"] = link
+    product["video_sub_id"] = entry["sub_id"]
+    (pkg / "product.json").write_text(json.dumps(product, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return "ok"
+
+
+def apply_links(links_path: Path, packages: list[Path], verify=None, video_only: set[str] | None = None) -> dict:
     """ใส่ link จาก links-<date>.json ลง product.json ของ package ที่ item_id ตรงกัน (verify redirect ก่อน)
     แล้ว lint-caption --sync จะแก้บรรทัดพิกัดให้เอง"""
     if verify is None:
@@ -89,7 +113,14 @@ def apply_links(links_path: Path, packages: list[Path], verify=None) -> dict:
     for pkg in packages:
         pf = pkg / "product.json"
         product = json.loads(pf.read_text(encoding="utf-8"))
+        vres = _apply_video_link(pkg, product, links.get(f"{product.get('item_id')}:V"), verify)
+        if vres:
+            out[f"{pkg.name}#V"] = vres
         entry = links.get(str(product.get("item_id")))
+        if pkg.name in (video_only or set()):
+            continue  # pack ที่ตั้งเวลาไปแล้ว: แตะได้เฉพาะลิงก์ -V ห้ามเปลี่ยนลิงก์โพสต์รูปที่ขึ้นแล้ว
+        if entry and entry.get("sub_id") and _is_video(entry["sub_id"]):
+            entry = None  # ลิงก์ -V ห้ามเข้าช่องโพสต์รูป
         if not entry or not entry.get("link"):
             out[pkg.name] = "no_link_in_file"
             continue

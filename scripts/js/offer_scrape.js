@@ -156,7 +156,8 @@
     const alt = (i) => ((L.start_variant === "B") === (i % 2 === 0) ? "B" : "A");
     const jobs = (CFG.force || []).concat(cands.map((p, i) => [p.item_id, p.shop_id, slugOf[p.item_id] || "Item", L.sub4, alt(i)]));
     for (const [itemId, shopId, slug, sub4, sub5] of jobs) {
-      if (links[itemId]) continue;
+      const key = sub5 === "V" ? itemId + ":V" : itemId;  // ลิงก์ Reels (-V) แยก key จาก A/B ของสินค้าเดียวกัน
+      if (links[key]) continue;
       const sub = ["STPPicks", slug, String(itemId), sub4].concat(sub5 ? [sub5] : []);
       const body = { operationName: "batchGetProductOfferLink", query: L.query, variables: {
         productOfferLinkParams: [{ itemId: String(itemId), shopId: Number(shopId) || shopId, trace: "" }],
@@ -169,8 +170,8 @@
         let j = null; try { j = JSON.parse(raw); } catch (e) {}
         const l = (((j || {}).data || {}).productOfferLinks || [])[0];
         const link = (l && l.productOfferLink) || null;
-        links[itemId] = { link, sub_id: sub.join("-"), status: r.status, debug: link ? undefined : raw.slice(0, 500) };
-      } catch (e) { links[itemId] = { link: null, sub_id: sub.join("-"), error: String(e) }; }
+        links[key] = { link, sub_id: sub.join("-"), status: r.status, debug: link ? undefined : raw.slice(0, 500) };
+      } catch (e) { links[key] = { link: null, sub_id: sub.join("-"), error: String(e) }; }
       await sleep(1000);
     }
     debug.links = Object.keys(links);

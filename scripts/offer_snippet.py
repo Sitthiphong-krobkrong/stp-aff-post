@@ -79,12 +79,14 @@ def _exclude_ids() -> set[str]:
 
 
 def parse_force(spec: str, variant: str | None = None) -> list[str]:
-    """item_id:shop_id:product_type:YYYY-MM-DD[:A|B] → [item_id, shop_id, Slug, FBYYYYMMDD, A|B] (field 5 = caption A/B)"""
+    """item_id:shop_id:product_type:YYYY-MM-DD[:A|B|V] → [item_id, shop_id, Slug, FBYYYYMMDD, A|B|V] (field 5 = caption A/B หรือ V = FB Reels)"""
     from scripts.ab_variant import assign_variant
     parts = spec.split(":")
     iid, shop, ptype, d = parts[:4]
-    spec_variant = parts[4].upper() if len(parts) > 4 and parts[4].upper() in ("A", "B") else None  # field 5 ระบุ variant ตรงๆ ได้
-    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", variant or spec_variant or assign_variant(iid)]
+    spec_variant = parts[4].upper() if len(parts) > 4 and parts[4].upper() in ("A", "B", "V") else None  # field 5 ระบุ variant ตรงๆ ได้
+    ch = "V" if spec_variant == "V" else (variant or spec_variant)  # V มาจาก spec เท่านั้น (ไม่ปนกับ ab_variant ของรูป)
+    # assign_variant บันทึกลง ab_state — ห้ามเรียกกับ V เพราะ V ไม่ใช่ caption variant
+    return [iid, shop, _pascal(ptype) or "Item", f"FB{date.fromisoformat(d):%Y%m%d}", ch or assign_variant(iid)]
 
 
 def _pack_files(root: Path) -> list[Path]:
@@ -112,6 +114,33 @@ def packs_needing_refresh(root: Path = Path("output"), within_days: int | None =
         force.append(parse_force(f"{iid}:{shop}:{j['product_type']}:{j['target_post_date']}", j.get("ab_variant")))
         backfill.append([iid, " ".join(str(j.get("name", "")).split()[:4])[:40]])
     return force, backfill
+
+
+def _video_pack_dirs(root: Path) -> list[Path]:
+    return [p.parent for p in list((root / "ready-to-post").glob("*/product.json"))
+            + list((root / "scheduled").glob("*/product.json"))
+            + list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))]
+
+
+def video_packs_needing_link(root: Path = Path("output"), within_days: int | None = None,
+                             today: date | None = None) -> list[list[str]]:
+    """pack ที่ vss เลือกเป็น video candidate (video_recommended) แต่ยังไม่มี Sub ID -V → force spec (V)
+    วันของ Sub ID = วันโพสต์ของ pack (Reels 22:00 วันเดียวกับรูป)"""
+    out, seen = [], set()
+    lo = today or date.today()
+    hi = lo + timedelta(days=within_days) if within_days is not None else None
+    for d in sorted(_video_pack_dirs(root)):
+        j = json.loads((d / "product.json").read_text(encoding="utf-8"))
+        iid = str(j.get("item_id", ""))
+        if not iid or iid in seen or not j.get("video_recommended") or j.get("video_sub_id") \
+                or not j.get("target_post_date") or not j.get("product_type"):
+            continue
+        if not (lo <= date.fromisoformat(j["target_post_date"]) <= (hi or date.max)):
+            continue
+        seen.add(iid)
+        shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
+        out.append(parse_force(f"{iid}:{shop}:{j['product_type']}:{j['target_post_date']}:V"))
+    return out
 
 
 def save_snippet(js: str, name: str = "offer", out_dir: Path = Path("output/.handoff")) -> Path:
@@ -187,22 +216,33 @@ def main() -> int:
     ap.add_argument("--week", type=int, nargs="?", const=7, metavar="DAYS",
                     help="snippet เดียวสำหรับ pack ที่โพสต์ภายใน DAYS วัน (default 7) → links-snippet-week-<date>.js (ใช้แทน --packs)")
     ap.add_argument("--scrape", action="store_true", help="ใช้คู่ --packs: scrape หมวด DEFAULT_KEYWORDS ด้วย (ไม่ใส่ = เฉพาะ pack)")
+    ap.add_argument("--videos", type=int, nargs="?", const=7, metavar="DAYS",
+                    help="snippet สร้างลิงก์ -V (FB Reels) ให้ pack ที่ vss เลือกเป็นคลิปภายใน DAYS วัน (default 7) → links-snippet-video-<date>.js")
     ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
     force = [parse_force(f) for f in args.force] + [force_from_pick(a) for a in args.pick]
+    if args.videos:
+        vf = video_packs_needing_link(within_days=args.videos)
+        if not vf:
+            print(f"ไม่มี pack ใน {args.videos} วันที่ video_recommended และยังไม่มีลิงก์ -V (รัน pipeline.py video-pick ก่อน)", file=sys.stderr)
+            return 0
+        print(f"video: {len(vf)} pack, วัน " + ", ".join(sorted({f[3][2:] for f in vf})), file=sys.stderr)
+        return _emit(build_config(None, vf, [], [], exclude, 0), keywords,
+                     sort_types=args.sort_types, name="links-snippet-video", pages=args.pages)
     if args.week:
         pf, pb = packs_needing_refresh(within_days=args.week)
-        if not pf:
+        vf = video_packs_needing_link(within_days=args.week)  # ลิงก์ -V ของสินค้าที่เลือกทำคลิป: paste เดียวกับ A/B
+        if not pf and not vf:
             print(f"ไม่มี pack ใน {args.week} วันข้างหน้าที่ต้องสร้าง/ต่ออายุ link — ไม่ต้อง paste", file=sys.stderr)
             return 0
-        print(f"week: {len(pf)} pack, วัน " + ", ".join(sorted({f[3][2:] for f in pf})), file=sys.stderr)
-        return _emit(build_config(None, force + pf, [], pb, exclude, 0), keywords,
+        print(f"week: {len(pf)} pack + {len(vf)} ลิงก์ video(-V), วัน " + ", ".join(sorted({f[3][2:] for f in pf + vf})), file=sys.stderr)
+        return _emit(build_config(None, force + pf + vf, [], pb, exclude, 0), keywords,
                      sort_types=args.sort_types, name="links-snippet-week", pages=args.pages)
     if args.packs:
         pf, pb = packs_needing_refresh()
-        force += pf
+        force += pf + video_packs_needing_link()
         if not (args.scrape or args.link_date):
             cfg = build_config(None, force, [], pb, exclude, 0)
             return _emit(cfg, keywords, sort_types=args.sort_types, pages=args.pages)

@@ -56,9 +56,27 @@ class FbPostTest(unittest.TestCase):
             pkg = _pkg(Path(d))
             v = pkg / "v.mp4"
             v.write_bytes(b"abc")
+            with self.assertRaises(ValueError):  # ไม่มีลิงก์ -V = fail closed
+                fb_post.reel_plan(pkg, v, "1", "v27.0", "22:00", now=NOW)
+            (pkg / "product.json").write_text(json.dumps({
+                "item_id": "12345678901", "affiliate_link": "https://s.shopee.co.th/x",
+                "video_affiliate_link": "https://s.shopee.co.th/vv",
+                "video_sub_id": "STPPicks-Fan-12345678901-FB20261214-V"}), encoding="utf-8")
             plan = fb_post.reel_plan(pkg, v, "1", "v27.0", "22:00", now=NOW)
             self.assertEqual(plan["scheduled_local"], "2026-12-14T22:00:00+07:00")
             self.assertEqual(plan["finish"]["data"]["video_state"], "SCHEDULED")
+            self.assertIn("https://s.shopee.co.th/vv", plan["finish"]["data"]["description"])
+            self.assertNotIn("https://s.shopee.co.th/x", plan["finish"]["data"]["description"])
+
+    def test_reel_rejects_non_video_sub_id(self):
+        with tempfile.TemporaryDirectory() as d:
+            pkg = _pkg(Path(d))
+            (pkg / "product.json").write_text(json.dumps({
+                "item_id": "12345678901", "affiliate_link": "https://s.shopee.co.th/x",
+                "video_affiliate_link": "https://s.shopee.co.th/vv",
+                "video_sub_id": "STPPicks-Fan-12345678901-FB20261214-A"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                fb_post.reel_caption(pkg)
 
     def test_run_photos_masks_token_in_error(self):
         with tempfile.TemporaryDirectory() as d:

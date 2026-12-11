@@ -135,6 +135,13 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
         problem = sub_id_problem(str(p.product.get("sub_id", "")), p.item_id)
         if problem:
             out.append(Finding(FAIL, "queue", f"{p.name}: Sub ID {problem}"))
+        vsub = str(p.product.get("video_sub_id") or "")
+        if vsub or (p.post.get("fb_scheduled") or {}).get("reel"):  # ช่อง Reels: ต้องมีลิงก์ -V ที่ item ID ตรง
+            vproblem = sub_id_problem(vsub, p.item_id, video=True) if vsub else "ไม่มี video_sub_id"
+            if vproblem:
+                out.append(Finding(FAIL, "video", f"{p.name}: Reels Sub ID {vproblem}"))
+            elif not p.product.get("video_affiliate_link"):
+                out.append(Finding(FAIL, "video", f"{p.name}: มี video_sub_id แต่ไม่มี video_affiliate_link"))
         link = p.post.get("affiliate_link") or p.product.get("affiliate_link")
         if not link:
             out.append(Finding(FAIL, "queue", f"{p.name}: ไม่มี affiliate_link"))

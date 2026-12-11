@@ -80,7 +80,7 @@ def collect(root: Path = ROOT, now: datetime | None = None, days: int = 60) -> l
         views = (ins.get(p["fb_id"] or "") or {}).get("views")
         if views is None:
             continue  # ไม่มี views = ไม่รู้ denominator ไม่เดา
-        real = sum(1 for c in clicks if c["item_id"] == p["item_id"] and c["kind"] == "real") if p["item_id"] else 0
+        real = sum(1 for c in clicks if c["item_id"] == p["item_id"] and c["kind"] == "real" and c.get("variant") != "V")  # -V (Reels) ไม่เข้า auto-tune if p["item_id"] else 0
         out.append({"folder": p["folder"], "slot": p["slot"], "views": int(views), "clicks": real,
                     "hook_type": classify_hook_type(p.get("hook_full") or p["hook"])})
     return out
