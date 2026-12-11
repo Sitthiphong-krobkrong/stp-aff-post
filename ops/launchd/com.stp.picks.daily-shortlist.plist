@@ -5,14 +5,14 @@
 <dict>
   <key>Label</key><string>com.stp.picks.daily-shortlist</string>
   <key>ProgramArguments</key><array>
-    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>daily-shortlist</string><string>--days-ahead</string><string>4</string><string>--min-days-left</string><string>2</string><string>--mode</string><string>first_sale</string><string>--notify</string>
+    <string>__PYTHON__</string><string>scripts/pipeline.py</string><string>daily-shortlist</string><string>--days-ahead</string><string>7</string><string>--min-days-left</string><string>4</string><string>--veto-hours</string><string>12</string><string>--mode</string><string>first_sale</string><string>--notify</string>
   </array>
   <key>WorkingDirectory</key><string>__REPO__</string>
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>PYTHONIOENCODING</key><string>utf-8</string>
   </dict>
-  <!-- 07:30 ทุกวัน: shortlist วัน today+3 ให้ STP veto ก่อน prepare -->
+  <!-- 07:30 ทุกวัน: auto-pick สัปดาห์ถัดไป (today+1..7) + veto window 12 ชม. (ถึง 19:30) แล้ว auto-prepare 19:35 -->
   <key>StartCalendarInterval</key><dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
   <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.daily-shortlist.log</string>
   <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.daily-shortlist.log</string>

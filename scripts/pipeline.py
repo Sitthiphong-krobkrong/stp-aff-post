@@ -1174,6 +1174,9 @@ def run_daily_shortlist(args) -> int:
         if not data["primaries"]:
             # ไม่เขียนไฟล์ว่าง — ไม่งั้นรอบถัดไปจะข้ามวันนี้ (shortlist_exists) ทั้งที่ยังไม่มีสินค้า
             report.append({"date": d, "insufficient": True, "primaries": []}); continue
+        if getattr(args, "veto_hours", None):
+            from scripts import auto_pick
+            auto_pick.stamp_deadline(data, args.veto_hours)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         grid = None
@@ -1201,7 +1204,42 @@ def run_daily_shortlist(args) -> int:
     if args.notify and picked:
         msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
         lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open {batch_grid or 'output/.handoff/shortlist-*.png'}")
+    if getattr(args, "veto_hours", None) and picked:
+        from scripts import auto_pick
+        print(f"\n# ระบบเลือกให้แล้ว — ไม่ veto = prepare อัตโนมัติหลัง {args.veto_hours:g} ชม. (auto-prepare)")
+        for r in picked:
+            print("\n".join(auto_pick.veto_hint(r["date"], r["primaries"])))
     return 1 if insufficient else 0
+
+
+def run_veto(args) -> int:
+    from scripts import auto_pick
+    res = auto_pick.veto(HANDOFF_DIR, args.date, args.which, reason=args.reason or "")
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+def run_auto_prepare(args) -> int:
+    """prepare เฉพาะ primaries ของ shortlist ที่พ้น veto_deadline (ไม่ถูก veto) — ข้ามวันที่ prepare ไปแล้ว"""
+    from scripts import auto_pick
+    files = auto_pick.due_files(HANDOFF_DIR)
+    if not files:
+        print(json.dumps({"skipped": "nothing_due"}))
+        return 0
+    rc = 0
+    for f in files:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        date_s = f.stem.removeprefix("shortlist-")
+        ids = [str(e["item_id"]) for e in d["primaries"]]
+        print(f"auto-prepare {date_s}: {ids}")
+        if args.dry_run:
+            continue
+        try:
+            prepare(date_s, len(ids), mode=d.get("mode", "first_sale"), items=ids)
+            auto_pick.mark_prepared(f)
+        except (SystemExit, ValueError) as exc:  # prepare ล้ม — ไม่ mark เพื่อให้รอบหน้าลองใหม่
+            print(f"auto-prepare {date_s} failed: {exc}", file=sys.stderr); rc = 1
+    return rc
 
 
 # ---------------------------------------------------------------------------
@@ -1363,6 +1401,14 @@ def main():
     ds.add_argument("--spares", type=int, default=2)
     ds.add_argument("--mode", choices=["normal", "first_sale"], default="normal")
     ds.add_argument("--notify", action="store_true")
+    ds.add_argument("--veto-hours", type=float, default=None,
+                    help="auto-pick: ตั้ง veto_deadline = ตอนนี้ + N ชม. (หลังนั้น auto-prepare จะ prepare ให้เอง)")
+    vt = sub.add_parser("veto", help="veto สินค้าที่ auto-pick เลือก → สลับ spare ขึ้นแทน")
+    vt.add_argument("date", help="วันโพสต์ YYYY-MM-DD")
+    vt.add_argument("which", help="เลขลำดับ (1,2) | item_id | product_type")
+    vt.add_argument("--reason", default="")
+    ap_ = sub.add_parser("auto-prepare", help="prepare shortlist ที่พ้น veto_deadline แล้ว (ไม่ถูก veto)")
+    ap_.add_argument("--dry-run", action="store_true")
 
     rl = sub.add_parser("run-log", help="สรุปเวลา + token ของแต่ละรอบที่รัน (output/logs/run_log.jsonl)")
     rl.add_argument("--days", type=int, default=7)
@@ -1393,6 +1439,10 @@ def main():
         raise SystemExit(0)
     if args.command == "video-pick":
         raise SystemExit(run_video_pick(args))
+    if args.command == "veto":
+        raise SystemExit(run_veto(args))
+    if args.command == "auto-prepare":
+        raise SystemExit(run_auto_prepare(args))
     if args.command == "daily-shortlist":
         raise SystemExit(run_daily_shortlist(args))
     if args.command in ("queue", "lint-caption", "render-brief"):

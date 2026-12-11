@@ -17,7 +17,7 @@ import argparse
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -92,16 +92,21 @@ def _pack_files(root: Path) -> list[Path]:
         list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))
 
 
-def packs_needing_refresh(root: Path = Path("output")) -> tuple[list[list[str]], list[list[str]]]:
+def packs_needing_refresh(root: Path = Path("output"), within_days: int | None = None,
+                          today: date | None = None) -> tuple[list[list[str]], list[list[str]]]:
     """pack ที่ยังไม่ตั้งเวลาและ offer/link ยังไม่ผ่าน gate (หลักฐานไม่ใช่ของวันนี้ ฯลฯ)
     → (force specs, backfill [item_id, คำค้นจากชื่อ] เพื่อดึงราคา/คอม/สต็อกสดจาก list API)"""
     from scripts.offer_evidence import offer_problems
     force, backfill, seen = [], [], set()
+    lo = today or date.today()
+    hi = lo + timedelta(days=within_days) if within_days is not None else None
     for f in sorted(_pack_files(root)):
         j = json.loads(f.read_text(encoding="utf-8"))
         iid = str(j.get("item_id", ""))
         if not iid or iid in seen or not j.get("target_post_date") or not j.get("product_type") or not offer_problems(j):
             continue
+        if hi is not None and not (lo <= date.fromisoformat(j["target_post_date"]) <= hi):
+            continue  # โหมด --week: เฉพาะ pack ที่โพสต์ภายใน N วัน
         seen.add(iid)
         shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
         force.append(parse_force(f"{iid}:{shop}:{j['product_type']}:{j['target_post_date']}", j.get("ab_variant")))
@@ -177,12 +182,22 @@ def main() -> int:
                     help="sort_type ของ offer list API (default 1; ลอง 1 2 เพื่อให้ได้ผลทั้งสองแบบ)")
     ap.add_argument("--packs", action="store_true",
                     help="รวม pack ที่ยังไม่ตั้งเวลาและ offer/link ไม่ผ่าน gate (link A/B + ราคา/คอม/สต็อก) ใน paste เดียว")
+    ap.add_argument("--week", type=int, nargs="?", const=7, metavar="DAYS",
+                    help="snippet เดียวสำหรับ pack ที่โพสต์ภายใน DAYS วัน (default 7) → links-snippet-week-<date>.js (ใช้แทน --packs)")
     ap.add_argument("--scrape", action="store_true", help="ใช้คู่ --packs: scrape หมวด DEFAULT_KEYWORDS ด้วย (ไม่ใส่ = เฉพาะ pack)")
     ap.add_argument("--links-only", action="store_true", help="สร้าง link เฉพาะ --force ไม่ scrape/backfill (~5 วิ)")
     args = ap.parse_args()
     keywords = [k.split(":", 1) for k in args.keywords] if args.keywords else DEFAULT_KEYWORDS
     exclude = _exclude_ids()
     force = [parse_force(f) for f in args.force] + [force_from_pick(a) for a in args.pick]
+    if args.week:
+        pf, pb = packs_needing_refresh(within_days=args.week)
+        if not pf:
+            print(f"ไม่มี pack ใน {args.week} วันข้างหน้าที่ต้องสร้าง/ต่ออายุ link — ไม่ต้อง paste", file=sys.stderr)
+            return 0
+        print(f"week: {len(pf)} pack, วัน " + ", ".join(sorted({f[3][2:] for f in pf})), file=sys.stderr)
+        return _emit(build_config(None, force + pf, [], pb, exclude, 0), keywords,
+                     sort_types=args.sort_types, name="links-snippet-week")
     if args.packs:
         pf, pb = packs_needing_refresh()
         force += pf
@@ -202,11 +217,12 @@ def main() -> int:
     return _emit(cfg, keywords, to_file=False, sort_types=args.sort_types)
 
 
-def _emit(cfg: dict, keywords: list, to_file: bool = True, sort_types: list | None = None) -> int:
+def _emit(cfg: dict, keywords: list, to_file: bool = True, sort_types: list | None = None,
+          name: str = "offer") -> int:
     cfg["sort_types"] = sort_types or [1]
     js = build_snippet(cfg)
     if to_file:  # เซฟไฟล์เสมอ + พิมพ์คำสั่ง copy-paste บรรทัดเดียว (กฎ STP: ห้ามพึ่ง clipboard อย่างเดียว)
-        path = save_snippet(js)
+        path = save_snippet(js, name)
         print(f"pbcopy < {path}", file=sys.stdout)
         print("ต่อไป: เปิด affiliate.shopee.co.th > DevTools Console > Cmd+V > Enter แล้วรัน: "
               "python3 scripts/offer_apply.py", file=sys.stderr)
