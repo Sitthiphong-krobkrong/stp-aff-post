@@ -65,6 +65,28 @@ def lint_caption(caption: str, affiliate_link: str | None) -> list[tuple[str, st
     if "✅" in caption:
         errors.append(("BULLET_INVALID", "ใช้ • แทน ✅"))
 
+    errors.extend(_hook_errors(lines))
+    return errors
+
+
+HOOK_MIN_CHARS = 12
+BODY_MIN_LINES = 2
+URL_RE = re.compile(r"https?://|shp\.ee|s\.shopee", re.IGNORECASE)
+
+
+def _hook_errors(lines: list[str]) -> list[tuple[str, str]]:
+    """insights 26 พ.ย.-10 ธ.ค.: โพสต์ที่มีแต่ 'พิกัด : ลิงก์' ได้ 0 คลิก, hook เล่าสถานการณ์ได้คลิกมากสุด
+    ตรวจแบบ structural เท่านั้น (ไม่รู้ว่าเป็น 'สถานการณ์' จริงไหม — ต้องให้ AI/STP ตัดสิน)"""
+    content = [l.strip() for l in lines if l.strip()]
+    hook = content[0] if content else ""
+    if not hook or hook.startswith(("พิกัด", "#", "•")) or URL_RE.search(hook):
+        return [("HOOK_MISSING", "บรรทัดแรกต้องเป็น hook เล่าสถานการณ์ในชีวิตประจำวัน (ห้ามเป็นพิกัด/ลิงก์/hashtag)")]
+    errors = []
+    if len(hook) < HOOK_MIN_CHARS:
+        errors.append(("HOOK_TOO_SHORT", f"hook สั้นเกินไป (<{HOOK_MIN_CHARS} ตัวอักษร): {hook!r}"))
+    body = [l for l in content[1:] if not l.startswith(("พิกัด", "#")) and not URL_RE.search(l)]
+    if len(body) < BODY_MIN_LINES:
+        errors.append(("BODY_TOO_THIN", f"ต้องมีเนื้อหาอย่างน้อย {BODY_MIN_LINES} บรรทัดนอกจาก hook/พิกัด/hashtag"))
     return errors
 
 

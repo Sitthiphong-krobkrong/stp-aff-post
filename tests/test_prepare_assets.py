@@ -19,7 +19,7 @@ from scripts import caption_lint, pipeline, prepare_assets
 
 LINK = "https://s.shopee.co.th/AbC123"
 GOOD_CAPTION = (
-    "ตัวนี้ใช้ดีมาก\n\n• จุดเด่น\n\n#STPPicks #ของใช้ในบ้าน #ShopeeAffiliate\n"
+    "ลุกมาตอนเช้าแล้วหาของไม่เจอทุกที\n\nตัวนี้ใช้ดีมาก\n\n• จุดเด่น\n\n#STPPicks #ของใช้ในบ้าน #ShopeeAffiliate\n"
     f"พิกัดสินค้า: {LINK}"
 )
 
@@ -271,3 +271,25 @@ class CookieCheckTests(unittest.TestCase):
                 (root / name).mkdir()
                 (root / name / "product.json").write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(prepare_assets.find_probe_item([root / "missing", root]), ("2", "20"))
+
+
+class HookLintTests(unittest.TestCase):
+    """insights: โพสต์ 'พิกัด : ลิงก์' อย่างเดียวได้ 0 คลิก — ต้องมี hook เล่าสถานการณ์ + เนื้อหา"""
+
+    def _codes(self, caption):
+        from scripts.caption_lint import lint_caption
+        return {c for c, _ in lint_caption(caption, LINK)}
+
+    def test_link_only_caption_rejected(self):
+        self.assertIn("HOOK_MISSING", self._codes(f"พิกัดสินค้า: {LINK}"))
+
+    def test_hook_must_not_be_link_or_hashtag_line(self):
+        self.assertIn("HOOK_MISSING", self._codes(f"{LINK}\n\nตัวนี้ใช้ดี\n\n#STPPicks #a #ShopeeAffiliate\nพิกัดสินค้า: {LINK}"))
+
+    def test_short_hook_and_thin_body_rejected(self):
+        codes = self._codes(f"ดีมาก\n\n#STPPicks #a #ShopeeAffiliate\nพิกัดสินค้า: {LINK}")
+        self.assertIn("HOOK_TOO_SHORT", codes)
+        self.assertIn("BODY_TOO_THIN", codes)
+
+    def test_situation_hook_with_body_passes(self):
+        self.assertEqual(self._codes(GOOD_CAPTION), set())
