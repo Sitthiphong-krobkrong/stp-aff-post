@@ -40,3 +40,8 @@
 ## Composition gate (STP 2026-12-12)
 - ก่อนส่ง review sheet ต้องผ่านเกณฑ์จัดวางสมดุล/ไม่มีโลโก้แบรนด์/callout ไม่ชิดไม่ทับสินค้า (ดู stp-qa-review skill) ไม่ผ่านให้ gen ใหม่เอง ไม่ส่ง STP
 - ห้ามหยิบสินค้าโชว์/เรียงรองเท้าหลายคู่ (config/veto.json keywords)
+
+## pre-QA (script) ก่อน visual QA
+- `python3 scripts/pre_qa.py --package <dir>` (0 token): size/ภาพเปล่า/exposure/near-duplicate/hero+close-up อยู่กลางภาพ/room-check -> เขียน `pre-qa.json`
+- ติด flag = ย้ายใบนั้นเข้า `generated/archive/` แล้ว gen ใหม่ ไม่ต้องให้ Claude ดู; ตรวจโลโก้แบรนด์ด้วย script ไม่ได้ ยังต้องดูตาใน visual QA
+- brief ล็อกค่าเริ่มต้น: สินค้ากลางภาพ, ไม่มีโลโก้/ตัวอักษรเพิ่ม, 1 ชิ้น (`"multi_item": true` ใน brief.json เฉพาะสินค้าเป็นเซ็ตจริง)

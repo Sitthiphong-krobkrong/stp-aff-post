@@ -1,0 +1,134 @@
+"""
+pre_qa — script ตรวจรูป 4 ใบก่อน Claude visual QA (0 AI tokens)
+
+ตรวจด้วย Pillow:
+- size / ภาพเปล่า / exposure ผิดปกติ
+- near-duplicate ระหว่างใบ (dHash)
+- composition ของ hero + close-up: product อยู่กลางภาพ ไม่ชิดขอบ (edge-energy centroid + border ring)
+- room-check เดิม (ฉาก/สี/แสงหลุด)
+
+ข้อจำกัด: ตรวจโลโก้แบรนด์ด้วย script ไม่ได้ (ไม่มี ML) -> ปล่อยให้ Claude visual QA ดู combined-preview
+ใบที่ติด flag = gen ใหม่เอง ไม่ต้องเสีย token ให้ Claude ดูรูปที่พังชัด ๆ
+
+Usage:
+    python3 scripts/pre_qa.py --package <dir> [<dir> ...]    # exit 1 ถ้ามี flag; เขียน pre-qa.json ใน pack
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageFilter, ImageStat
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.qa_assemble import _dhash, _hamming_distance
+
+IMAGE_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
+COMPOSITION_CHECKED = ("01-hero.png", "02-close-up.png")  # wide/context ไม่ต้องอยู่กลาง
+TH = {
+    "min_side": 512,
+    "min_std": 14.0,        # luminance std ต่ำกว่านี้ = ภาพเกือบเปล่า
+    "mean_lo": 35.0,
+    "mean_hi": 225.0,
+    "dup_bits": 5,          # dHash hamming <= นี้ = ซ้ำกันเกินไป
+    "center_offset": 0.20,  # edge centroid ห่างจากกลางภาพ เกินนี้ = ไม่อยู่กลาง (pack ที่ approve แล้ว 27 รูป max 0.13)
+    "border_share": 0.40,   # edge energy ในวงขอบนอก 8% เกินนี้ = ของชิด/ล้นขอบ (approved max 0.27)
+}
+_GRID = 96
+_RING = 0.08
+
+
+def composition_stats(img: Image.Image) -> dict:
+    """edge-energy centroid (offset จากกลาง 0..~0.7) + สัดส่วน edge energy ที่วงขอบ"""
+    g = img.convert("L").resize((_GRID, _GRID)).filter(ImageFilter.GaussianBlur(1)).filter(ImageFilter.FIND_EDGES)
+    px = g.tobytes()
+    total = 0
+    for i, v in enumerate(px):
+        y, x = divmod(i, _GRID)
+        if 2 <= x < _GRID - 2 and 2 <= y < _GRID - 2:
+            total += v
+    total = total or 1
+    cx = cy = ring = 0.0
+    edge = int(_GRID * _RING)
+    for i, v in enumerate(px):
+        if not v:
+            continue
+        y, x = divmod(i, _GRID)
+        if x < 2 or y < 2 or x >= _GRID - 2 or y >= _GRID - 2:
+            continue  # FIND_EDGES สร้าง edge ปลอมที่ขอบภาพ
+        cx += v * x
+        cy += v * y
+        if x < edge or x >= _GRID - edge or y < edge or y >= _GRID - edge:
+            ring += v
+    cx, cy = cx / total / _GRID, cy / total / _GRID
+    return {"offset": round(((cx - 0.5) ** 2 + (cy - 0.5) ** 2) ** 0.5, 3), "border_share": round(ring / total, 3)}
+
+
+def check_images(images: dict[str, Path], th: dict | None = None) -> list[dict]:
+    """คืน flags [{image, code, detail}] (ว่าง = ผ่าน)"""
+    th = {**TH, **(th or {})}
+    flags: list[dict] = []
+    hashes: dict[str, int] = {}
+    for name, path in images.items():
+        with Image.open(path) as im:
+            rgb = im.convert("RGB")
+        if min(rgb.size) < th["min_side"]:
+            flags.append({"image": name, "code": "too_small", "detail": f"{rgb.size[0]}x{rgb.size[1]}"})
+        stat = ImageStat.Stat(rgb.convert("L"))
+        mean, std = stat.mean[0], stat.stddev[0]
+        if std < th["min_std"]:
+            flags.append({"image": name, "code": "blank", "detail": f"std {std:.1f}"})
+        elif not th["mean_lo"] <= mean <= th["mean_hi"]:
+            flags.append({"image": name, "code": "exposure", "detail": f"mean {mean:.0f}"})
+        hashes[name] = _dhash(rgb)
+        if name in COMPOSITION_CHECKED and std >= th["min_std"]:
+            c = composition_stats(rgb)
+            if c["offset"] > th["center_offset"]:
+                flags.append({"image": name, "code": "off_center", "detail": f"offset {c['offset']}"})
+            if c["border_share"] > th["border_share"]:
+                flags.append({"image": name, "code": "crowded_edge", "detail": f"border {c['border_share']}"})
+    names = list(hashes)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            d = _hamming_distance(hashes[a], hashes[b])
+            if d <= th["dup_bits"]:
+                flags.append({"image": b, "code": "near_duplicate", "detail": f"{a} vs {b} hamming {d}"})
+    return flags
+
+
+def check_package(pkg: Path, root: Path | None = None) -> dict:
+    """pre-QA ของ pack: image checks + room-check; เขียน pre-qa.json; regen = ชื่อรูปที่ควร gen ใหม่"""
+    from scripts.room_check import check_package as room_check_package
+    gen = pkg / "generated"
+    missing = [n for n in IMAGE_NAMES if not (gen / n).is_file()]
+    if missing:
+        return {"ok": False, "error": f"ไม่ครบ 4 รูป: {missing}", "flags": [], "regen": list(missing)}
+    flags = check_images({n: gen / n for n in IMAGE_NAMES})
+    room = room_check_package(pkg, root)
+    for text in room.get("flags", []):
+        name = text.split(":", 1)[0]
+        flags.append({"image": name if name in IMAGE_NAMES else "", "code": "room", "detail": text})
+    regen = sorted({f["image"] for f in flags if f["image"] in IMAGE_NAMES})
+    res = {"ok": not flags, "flags": flags, "regen": regen}
+    (pkg / "pre-qa.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return res
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--package", nargs="+", required=True)
+    args = ap.parse_args(argv)
+    rc = 0
+    for p in args.package:
+        res = check_package(Path(p))
+        print(json.dumps({"package": p, **res}, ensure_ascii=False))
+        rc = rc or (0 if res["ok"] else 1)
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

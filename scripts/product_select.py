@@ -84,6 +84,9 @@ def normal_gate_pass(product: Product) -> tuple[bool, str]:
     return True, ""
 
 
+_MULTI_UNIT_RE = re.compile(r"(\d{1,3})\s*(?:ชิ้น|อัน|คู่|ชุด|pcs|pieces)|(?<![\w.])(?:x|×)\s*(\d{1,3})\b", re.I)
+
+
 def image_gen_risk_screen(product: "Product") -> tuple[str, str]:
     """ตรวจว่า product type มีความเสี่ยงต่อ image_gen
     คืน (level: 'green'|'yellow'|'red', reason: str)
@@ -101,6 +104,13 @@ def image_gen_risk_screen(product: "Product") -> tuple[str, str]:
     for kw in risk_config.get("red", []):
         if kw.lower() in text:
             return "red", f"keyword '{kw}' — image_gen cannot reproduce this product type accurately"
+
+    min_units = int(risk_config.get("multi_unit_min", 0) or 0)
+    if min_units:  # "เซ็ต 6 ชิ้น" / "x10 pcs" = หลายชิ้นซ้ำ gen ไม่นิ่ง (จำนวนผิด/ไม่สมมาตร)
+        for m in _MULTI_UNIT_RE.finditer(text):
+            n = int(m.group(1) or m.group(2))
+            if n >= min_units:
+                return "red", f"multi-unit '{m.group(0)}' — repeated items are unreliable in image_gen"
 
     for kw in risk_config.get("yellow", []):
         if kw.lower() in text:

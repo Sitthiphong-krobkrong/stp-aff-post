@@ -5,8 +5,11 @@
     "plug", "outlet", "socket", "power strip", "power outlet",
     "สายชาร์จ", "สาย usb", "สายไฟ",
     "charger cable", "usb cable", "charging cable", "usb-c cable",
-    "adapter", "adaptor", "แอดแดปเตอร์"
+    "adapter", "adaptor", "แอดแดปเตอร์",
+    "กิ๊บ", "ตะเกียบ", "หลอดดูด", "ลูกปัด", "สติกเกอร์", "sticker", "ตะขอ", "ที่หนีบผ้า", "ไม้หนีบ",
+    "แพ็ค", "แพค", "pack of", "set of", "pcs", "ชิ้น/", "คู่/"
   ],
+  "multi_unit_min": 3,
   "yellow": [
     "powerbank", "power bank", "เพาเวอร์แบงก์", "แบตสำรอง",
     "สวิตช์", "switch", "รีโมท", "remote control",

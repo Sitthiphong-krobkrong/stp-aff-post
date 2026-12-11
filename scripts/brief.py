@@ -32,6 +32,12 @@ NEGATIVE_BLOCK = (
     "NOT unrealistic scale, NOT showroom, NOT interior design magazine photo, NOT CGI, NOT 3D render, "
     "NOT perfectly even lighting, NOT symmetrical composition"
 )
+# lock ค่าเริ่มต้นของ composition (STP 2026-12-12): กลางภาพ, ไม่มีโลโก้แบรนด์เพิ่ม, 1 ชิ้นเท่านั้น
+# brief.json ใส่ "multi_item": true เมื่อสินค้าเป็นเซ็ต/หลายชิ้นจริง (ปิดเฉพาะ lock single-unit)
+LOCK_CENTERED = "product centered in frame with comfortable margin on all sides, never cropped or touching the frame edge"
+LOCK_NO_LOGO = "no brand logo, no added text or lettering anywhere, except exactly what is printed on the product in the reference"
+LOCK_SINGLE = "exactly ONE unit of the product (a single item, never a pair, duplicate or stack)"
+LOCKED_SHOTS = ("hero", "close_up", "wide_angle")  # context เป็นภาพมือใช้งาน ไม่บังคับกลางภาพ
 CORD_TEMPLATE = "power cord visible exiting from {exit}, running naturally along {route} and off-frame toward an outlet"
 
 # (key ใน brief.json, ชื่อไฟล์, role, keyword บังคับนำหน้า shot)
@@ -143,6 +149,12 @@ def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
     ]
     if key == "hero" and str(brief.get("storage_after_state", "")).strip():
         parts.append(f"Show the after state, not an empty showroom: {brief['storage_after_state'].strip()}.")
+    locks = [LOCK_NO_LOGO]
+    if key in LOCKED_SHOTS:
+        locks.insert(0, LOCK_CENTERED)
+    if not brief.get("multi_item"):
+        locks.append(LOCK_SINGLE)
+    parts.append("Composition locks: " + "; ".join(locks) + ".")
     if brief.get("is_electric"):
         parts.append(CORD_TEMPLATE.format(exit=brief["cord_exit"].strip(), route=brief["cord_route"].strip()) + ".")
     parts.append(f"Camera: {CAMERA_BLOCK}.")
