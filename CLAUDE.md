@@ -1,6 +1,6 @@
 # stp-aff-post — Claude Code Instructions
 
-> **อ่าน `RULES.md` (index) → `rules/core.md` + เฉพาะไฟล์ของ stage ที่ทำ** — ไม่ต้องอ่านทุกไฟล์; ไฟล์นี้มีเฉพาะ Claude-specific
+> **โหลดกฎ stage เดียวด้วยคำสั่งเดียว:** `python3 scripts/pipeline.py rules <caption|brief|qa|schedule|select|video>` (core + กฎ stage + skill) — ไม่ต้องอ่านทุกไฟล์; ไฟล์นี้มีเฉพาะ Claude-specific; index อยู่ที่ `RULES.md`
 
 ---
 

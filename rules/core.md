@@ -49,10 +49,7 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 - caption ต้องมี affiliate link เสมอ (fb_post.py ไม่ยิงถ้าไม่มี)
 - image post สูงสุด 2/วัน (12:00, 21:00 เท่านั้น; Reels 22:00 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
   — fb_post.py บังคับทั้งจาก package ในเครื่องและคิว scheduled บน Page; check-ready แสดง over_limit
-- ลำดับต่อโพสต์: API ตั้งเวลา + ป้าย AI (ตะกร้าขึ้นเอง ไม่มีงานค้างของ STP สำหรับ photo post)
-  โพสต์ที่เคยปักตะกร้าด้วยมือ ("ปรับแต่ง") แล้วอย่าแก้ผ่าน API (ตะกร้าหาย — ทดสอบ 10 ธ.ค. 2026);
-  ถ้าแก้ข้อความโพสต์ที่ตะกร้าขึ้นเองแล้ว ต้องเช็คในแอปมือถือว่าตะกร้ายังอยู่; Reels ยังมี fb_manual_pending ตามเดิม
-- ตะกร้าอาจไม่แสดงใน Business Suite บน desktop — เช็คในแอป Facebook บนมือถือก่อนสรุปว่าตะกร้าหาย
+- ลำดับตั้งเวลา/ตะกร้า Shopee/ป้าย AI: ดู `rules/lifecycle.md` (อ่านก่อนแตะ fb_post.py)
 - ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลา
 - ห้าม invent ราคา, ค่าคอม, รีวิว, คุณสมบัติที่ไม่มีในข้อมูลต้นทาง
 - ห้ามใช้รูปจาก listing โดยตรง — ต้อง gen รูปใหม่เสมอ
@@ -63,36 +60,3 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
   ใช้ CLI, API หรือ browser headless/background เท่านั้น
   ถ้า session Affiliate ทำเบื้องหลังไม่ได้ ให้บันทึก blocked/QA pending
 - งานที่มีคำสั่ง script แล้ว ให้รันคำสั่งแล้วอ่านผล JSON — ห้ามทำซ้ำด้วยการคิดเอง
-
-## File structure
-
-```
-output/
-├── published_index.json          ← dedup index (lifecycle อัปเดตให้)
-├── .handoff/handoff-<date>.json  ← output ของ prepare; queue อ่านจากที่นี่
-├── research/
-│   ├── 00-archive/               ← candidate ซ้ำ/ใช้ไม่ได้/archive แล้ว
-│   ├── 01-scrapes/               ← raw scrape data + prepare-<date>/<item-id>-<slug>/ (package ที่ prepare สร้าง)
-│   ├── 02-candidates/
-│   │   └── YYYY-MM-dd/           ← วันโพสต์เป้าหมาย (Asia/Bangkok)
-│   │       └── <item-id>-<product>/
-│   ├── 03-qa-pending/            ← รอ QA ภาพ/variant; ยังไม่ส่ง STP
-│   ├── image-tests/              ← งานทดลองภาพ
-│   └── spare/                    ← niche/ราคาเกิน เก็บไว้ถ้ามีโอกาส
-├── ready-to-post/
-│   ├── pending-slot/<item-id>-<product>/  ← ผ่าน QA แต่รอรอบ
-│   └── YYYY-MM-dd_HHmm-<product>/        ← กำหนดรอบแล้ว รอ STP ตั้งเวลา
-├── scheduled/                    ← STP ตั้งเวลาแล้ว รอโพสต์จริง
-├── published/<date>-<product>/
-└── logs/                         ← log ของ launchd jobs
-
-<package>/
-├── product.json
-├── post.json
-├── brief.json                    ← AI เติม (creative เท่านั้น)
-├── image-generation.md           ← render จาก brief.json
-├── caption.txt
-├── original/                     ← ref images (ห้ามโพสต์) + ref-512.webp
-├── generated/                    ← clean images (ไม่มี text)
-└── annotated/                    ← images + callout (ใช้โพสต์ Facebook)
-```

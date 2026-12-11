@@ -1388,6 +1388,16 @@ def main():
     lc.add_argument("--package", required=True, nargs="+", help="package dir(s)")
     lc.add_argument("--sync", action="store_true", help="แก้บรรทัดพิกัดให้ตรง link ล่าสุด + เขียน caption เข้า post.json เมื่อผ่าน")
 
+    rl_ = sub.add_parser("rules", help="พิมพ์กฎของ stage เดียว (core + stage + skill) เพื่อลด token; --list ดูขนาด")
+    rl_.add_argument("stage", nargs="?", help="select|caption|brief|qa|schedule|video|files")
+    rl_.add_argument("--list", action="store_true")
+
+    bc = sub.add_parser("brief-context", help="ข้อมูลสั้น ๆ + โครงที่ต้องเติมใน brief.json (แทนอ่าน rules/image.md ทั้งไฟล์)")
+    bc.add_argument("--package", required=True)
+
+    cp = sub.add_parser("check-pack", help="lint caption + validate brief ในคำสั่งเดียว (อ่านอย่างเดียว ไม่ sync)")
+    cp.add_argument("--package", required=True, nargs="+", help="package dir(s)")
+
     rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
     rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
@@ -1479,6 +1489,20 @@ def main():
         raise SystemExit(run_auto_prepare(args))
     if args.command == "daily-shortlist":
         raise SystemExit(run_daily_shortlist(args))
+    if args.command in ("rules", "brief-context", "check-pack"):
+        from scripts import stage_rules
+        if args.command == "rules":
+            if args.list or not args.stage:
+                print(json.dumps(stage_rules.sizes(), ensure_ascii=False, indent=2))
+            else:
+                print(stage_rules.bundle(args.stage))
+            return 0
+        if args.command == "brief-context":
+            print(json.dumps(stage_rules.brief_context(Path(args.package)), ensure_ascii=False, indent=2))
+            return 0
+        results = [stage_rules.check_pack(Path(p)) for p in args.package]
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+        raise SystemExit(0 if all(r["ok"] for r in results) else 1)
     if args.command in ("queue", "lint-caption", "render-brief"):
         raise SystemExit(run_ai_helpers(args))
     if args.command == "ab-report":
