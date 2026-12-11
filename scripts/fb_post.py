@@ -175,6 +175,14 @@ def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
     if hhmm not in POST_TIMES:
         errors.append(f"image post ต้องเป็น {'/'.join(POST_TIMES)} (ได้ {hhmm})")
     me = json.loads((pkg / "post.json").read_text(encoding="utf-8")) if (pkg / "post.json").exists() else {}
+    try:
+        from scripts.sub_id import sub_id_problem
+        prod = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
+        problem = sub_id_problem(str(prod.get("sub_id", "")), str(prod.get("item_id", "")))
+    except (OSError, ValueError):
+        problem = "อ่าน product.json ไม่ได้"
+    if problem:
+        errors.append(f"Sub ID ไม่มี item ID ที่ตรงกัน: {problem}")
     my_item, my_cap = str(me.get("item_id") or ""), _norm_caption(_caption(pkg))
     target = datetime.fromisoformat(day).date()
     same_day = 0

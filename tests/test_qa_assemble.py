@@ -194,6 +194,9 @@ class ProductionQAPendingTests(unittest.TestCase):
         post = json.loads((SNAPSHOT / "post.json").read_bytes())
         post["package_type"] = qa_assemble.PRODUCTION_QA_PENDING
         (self.source / "post.json").write_text(json.dumps(post))
+        product = json.loads((self.source / "product.json").read_text(encoding="utf-8"))
+        product["sub_id"] = "STPPicks-Kettlebell-41208544581-FB20261206"  # production ต้องมี item ID ใน Sub ID
+        (self.source / "product.json").write_text(json.dumps(product), encoding="utf-8")
         for index, name in enumerate(qa_assemble.IMAGE_NAMES):
             Image.new("RGB", (32, 32), (index * 40, 30, 60)).save(self.source / "generated" / name)
         for name in ("listing-reference.webp", "ref-512.webp"):

@@ -163,6 +163,11 @@ def validate(
         errors.append(_error("AFFILIATE_LINK_INVALID", "product.json:affiliate_link"))
     if not isinstance(product.get("sub_id"), str) or not product["sub_id"].strip():
         errors.append(_error("SUB_ID_MISSING", "product.json:sub_id"))
+    elif post.get("package_type") == PRODUCTION_QA_PENDING:  # fixture offline ข้ามได้ (เหมือน link check)
+        from scripts.sub_id import sub_id_problem
+        detail = sub_id_problem(product["sub_id"], item_id)
+        if detail:
+            errors.append(_error("SUB_ID_ITEM_ID_MISSING", "product.json:sub_id", detail))
     # ตรวจ affiliate_link destination — ต้องผ่านก่อน ready-to-post
     # (เฉพาะ production packages; test fixtures ข้ามได้)
     if post.get("package_type") == PRODUCTION_QA_PENDING:

@@ -1,5 +1,6 @@
 """Build Shopee Sub IDs for one Facebook post — 4-field advanced format."""
 
+import re
 from datetime import date, datetime
 
 
@@ -42,3 +43,20 @@ def generate_sub_id(
         product_type, item_id, post_date=(now or datetime.now()).date()
     )
     return "-".join(fields)
+
+
+# Sub ID ที่ใช้ได้ตอนโพสต์: STPPicks-<Type>-<item_id>-FB<yyyymmdd>[-A|-B] หรือ v1 (field ท้ายว่างได้) — ต้องมี item ID เสมอ
+# ไม่งั้น click report ผูกกับสินค้าไม่ได้ (เคยผูกได้ 76 จาก 168 คลิก)
+# รับ v1 (STPPicks-<item_id>FB<date>) ที่ pack ปัจจุบันใช้อยู่ด้วย เพราะ import_performance parse item ID ได้
+_POST_SUB_ID_RE = re.compile(r"^STPPicks-(?:[A-Za-z0-9]+-(\d{8,})-|(\d{8,}))FB\d{8}(?:-[AB])?-*$")
+
+
+def sub_id_problem(sub_id: str, item_id: str) -> str | None:
+    """คืนเหตุผลถ้า sub_id ใช้โพสต์ไม่ได้ (ไม่มี item ID / ไม่ตรงกับ item_id ของ pack); None = ผ่าน"""
+    m = _POST_SUB_ID_RE.match((sub_id or "").strip())
+    if not m:
+        return "รูปแบบต้องเป็น STPPicks-<Type>-<item_id>-FB<yyyymmdd>[-A|-B]"
+    found = m.group(1) or m.group(2)
+    if found != str(item_id).strip():
+        return f"item ID ใน Sub ID ({found}) ไม่ตรงกับ item_id ของ pack ({item_id})"
+    return None

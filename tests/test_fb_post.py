@@ -116,6 +116,8 @@ class PostingRulesTest(unittest.TestCase):
         p = root / name
         p.mkdir(parents=True)
         (p / "post.json").write_text(json.dumps({"item_id": item, "caption": cap}), encoding="utf-8")
+        (p / "product.json").write_text(json.dumps(
+            {"item_id": item.zfill(8), "sub_id": f"STPPicks-Box-{item.zfill(8)}-FB20261215---"}), encoding="utf-8")
         return p
 
     def test_rules(self):
