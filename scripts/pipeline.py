@@ -346,6 +346,8 @@ class ShortlistResult:
                 "commission_rate": p.commission_rate,
                 "sales_count": p.sales_count,
                 "rating": p.rating,
+                "image_url": (getattr(p, "image_urls", None) or [""])[0],
+                "affiliate_link": getattr(p, "affiliate_link", ""),
                 "score": round(e.score, 4),
                 "data_age_h": round(e.data_age_h, 1) if e.data_age_h >= 0 else None,
             }
@@ -1123,7 +1125,13 @@ def run_daily_shortlist(args) -> int:
             report.append({"date": d, "insufficient": True, "primaries": []}); continue
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        report.append({"date": d, "file": str(out), "insufficient": data["insufficient"],
+        grid = None
+        try:  # grid รูปผู้สมัคร: ล้มเหลวต้องไม่ทำให้ shortlist พัง
+            from scripts.candidate_grid import build_grid
+            grid = str(build_grid(data, out.with_suffix(".png"), title=d))
+        except Exception as exc:  # noqa: BLE001
+            print(f"grid skipped {d}: {exc}", file=sys.stderr)
+        report.append({"date": d, "file": str(out), "grid": grid, "insufficient": data["insufficient"],
                        "primaries": [{k: e.get(k) for k in ("item_id", "name", "product_type", "price_range",
                                                             "commission_rate", "sales_count", "rating")}
                                      for e in data["primaries"]]})
@@ -1131,7 +1139,7 @@ def run_daily_shortlist(args) -> int:
     picked = [r for r in report if "primaries" in r]
     if args.notify and picked:
         msg = " | ".join(f"{r['date'][5:]}: " + ", ".join(str(e["name"])[:20] for e in r["primaries"]) for r in picked)
-        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ถ้าโอเครัน prepare")
+        lifecycle.notify("STP Picks: shortlist (veto ได้)", msg + " — ดูรูป: open output/.handoff/shortlist-*.png")
     return 1 if insufficient else 0
 
 
