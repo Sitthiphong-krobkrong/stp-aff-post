@@ -255,6 +255,13 @@ def import_csv(csv_path: str, show_columns: bool = False, rebuild: bool = False)
     PERFORMANCE_PATH.parent.mkdir(parents=True, exist_ok=True)
     PERFORMANCE_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     _save_seen(seen)
+    if fmt == "conversion":  # เก็บระดับ order ด้วย (attribution รายโพสต์/variant)
+        try:
+            from scripts.order_attribution import record_orders
+            r = record_orders([Path(csv_path)], orders_path=PERFORMANCE_PATH.with_name("orders.json"))
+            print(f"order attribution: new {r['new']}, total {r['total']} (ดู: python3 scripts/order_attribution.py --show)")
+        except Exception as exc:  # noqa: BLE001 — ไม่ให้ aggregate import ล้มเพราะส่วนเสริม
+            print(f"WARNING: order attribution ไม่สำเร็จ: {type(exc).__name__}: {exc}", file=sys.stderr)
     print(f"Imported {count} records ({skipped} skipped, {duplicate} already imported) -> {PERFORMANCE_PATH}")
     if unmapped:
         print("Sub_id ที่ map item_id ไม่ได้ (เพิ่ม sub_id ใน product.json เพื่อ map):")
