@@ -9,6 +9,9 @@ Usage:
 """
 
 import json
+import os
+import signal
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 from datetime import datetime
@@ -24,7 +27,9 @@ from scripts.run_log import add_tokens, parse_codex_tokens
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
 CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
-CODEX_TIMEOUT_S = 900
+CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "240"))  # ต่อรูป; codex เคยค้างเกิน 10 นาที
+GEN_RETRIES = int(os.environ.get("GEN_RETRIES", "2"))
+GEN_PARALLEL = int(os.environ.get("GEN_PARALLEL", "4"))
 
 
 def load_handoff(path: Path) -> dict:
@@ -97,27 +102,62 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     ]
 
 
-def run_codex(prompts: list[dict], runner=subprocess.run) -> list[dict]:
-    """เรียก codex exec ทีละ pack (sequential กัน quota/rate limit) แล้วเช็คไฟล์ที่ได้จริง"""
-    results = []
-    packs: dict[str, list[dict]] = {}
-    for it in prompts:
-        if "error" not in it:
-            packs.setdefault(str(Path(it["output_path"]).parent.parent), []).append(it)
-    for out_dir, items in packs.items():
-        out = Path(out_dir)
-        (out / "generated").mkdir(parents=True, exist_ok=True)
+def _run_killable(argv: list[str], timeout: int, **_kw) -> subprocess.CompletedProcess:
+    """รัน argv ใน process group ของตัวเอง; timeout = kill ทั้งกลุ่มที่เราเริ่มเท่านั้น (ไม่แตะ process อื่น)"""
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
         try:
-            proc = runner(codex_command(out, items), capture_output=True, text=True, timeout=CODEX_TIMEOUT_S)
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+
+
+def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int) -> dict:
+    """gen 1 รูป: timeout ต่อครั้ง, retry อัตโนมัติถ้าไม่ได้ไฟล์, log ทุก timeout/retry"""
+    target = Path(item["output_path"])
+    code, tokens = None, None
+    for attempt in range(1, retries + 2):
+        try:
+            proc = runner(codex_command(out, [item]), capture_output=True, text=True, timeout=timeout)
             code = proc.returncode
             tokens = parse_codex_tokens(f"{proc.stdout or ''}\n{proc.stderr or ''}")
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            code = f"{type(exc).__name__}"
-            tokens = None
-        add_tokens(tokens)
-        for it in items:
-            results.append({"output_path": it["output_path"], "exists": Path(it["output_path"]).exists(),
-                            "codex_exit": code, "pack_tokens": tokens})
+        except subprocess.TimeoutExpired:
+            code = "TimeoutExpired"
+            print(f"[gen] TIMEOUT {target.name} attempt {attempt}/{retries + 1} after {timeout}s (killed)", file=sys.stderr)
+        except OSError as exc:
+            code = type(exc).__name__
+            print(f"[gen] ERROR {target.name} attempt {attempt}/{retries + 1}: {code}", file=sys.stderr)
+        if target.exists():
+            break
+        if attempt <= retries:
+            print(f"[gen] RETRY {target.name} (attempt {attempt + 1}/{retries + 1})", file=sys.stderr)
+    return {"output_path": item["output_path"], "exists": target.exists(), "codex_exit": code,
+            "pack_tokens": tokens, "attempts": attempt}
+
+
+def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = None,
+              retries: int | None = None, parallel: int | None = None) -> list[dict]:
+    """gen ทุกรูปแบบขนาน (default 4): codex exec ต่อรูป, timeout ต่อรูป, retry อัตโนมัติ, kill เฉพาะ process ที่เราเริ่ม
+    แล้วเช็คไฟล์ที่ได้จริง (ผลเรียงตาม prompts)"""
+    timeout = CODEX_TIMEOUT_S if timeout is None else timeout
+    retries = GEN_RETRIES if retries is None else retries
+    parallel = GEN_PARALLEL if parallel is None else parallel
+    jobs: list[tuple[Path, dict]] = []
+    for it in prompts:
+        if "error" in it:
+            continue
+        out = Path(str(Path(it["output_path"]).parent.parent))
+        (out / "generated").mkdir(parents=True, exist_ok=True)
+        jobs.append((out, it))
+    with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
+        results = list(pool.map(lambda j: _gen_one(j[0], j[1], runner, timeout, retries), jobs))
+    for r in results:
+        add_tokens(r["pack_tokens"])
     return results
 
 

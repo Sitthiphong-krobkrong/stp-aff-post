@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from offer_fixture import valid_product
 from scripts import gen_images
@@ -204,6 +204,40 @@ class BriefSourceTests(unittest.TestCase):
             prompts = build_all_prompts(handoff)
         self.assertEqual(prompts, [{"item_id": "111222333", "output_dir": d, "error": "brief_missing"}])
 
+    def test_timeout_retries_then_succeeds_and_logs(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))[:1]
+            target = Path(prompts[0]["output_path"])
+            calls = []
+
+            def runner(argv, **kw):
+                calls.append(argv)
+                if len(calls) == 1:
+                    raise subprocess.TimeoutExpired(argv, kw["timeout"])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"png")
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            with patch("sys.stderr") as err:
+                results = gen_images.run_codex(prompts, runner=runner, timeout=1, retries=2)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(results[0]["exists"])
+        self.assertEqual(results[0]["attempts"], 2)
+        logged = "".join(str(c.args[0]) for c in err.write.call_args_list)
+        self.assertIn("TIMEOUT", logged)
+        self.assertIn("RETRY", logged)
+
+    def test_gives_up_after_retries(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))[:1]
+            runner = MagicMock(side_effect=subprocess.TimeoutExpired("x", 1))
+            results = gen_images.run_codex(prompts, runner=runner, timeout=1, retries=2)
+        self.assertEqual(runner.call_count, 3)
+        self.assertFalse(results[0]["exists"])
+        self.assertEqual(results[0]["codex_exit"], "TimeoutExpired")
+
     def test_codex_command_and_run(self):
         with tempfile.TemporaryDirectory() as d:
             prompts = build_all_prompts(_make_handoff(d))
@@ -212,7 +246,7 @@ class BriefSourceTests(unittest.TestCase):
             self.assertIn(str(Path(d) / "original/ref-512.webp"), argv)
             self.assertIn("prompt for 04-context.png", argv[-1])
             runner = MagicMock(return_value=MagicMock(returncode=0))
-            results = gen_images.run_codex(prompts + [{"item_id": "x", "error": "brief_missing"}], runner=runner)
-        self.assertEqual(runner.call_count, 1)
+            results = gen_images.run_codex(prompts + [{"item_id": "x", "error": "brief_missing"}], runner=runner, retries=0)
+        self.assertEqual(runner.call_count, ALBUM_SIZE)
         self.assertEqual(len(results), ALBUM_SIZE)
         self.assertFalse(any(r["exists"] for r in results))
