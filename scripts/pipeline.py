@@ -807,6 +807,12 @@ def status():
     """แสดง status ปัจจุบัน"""
     today = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
 
+    try:
+        from scripts.pack_status import render as _render_plan
+        print(_render_plan() + "\n")
+    except Exception as exc:  # noqa: BLE001 - แผนล้มเหลวต้องไม่ทำให้ status เดิมพัง
+        print(f"(pack plan unavailable: {exc})\n")
+
     # Handoff files
     print("=== Handoff Files ===")
     if HANDOFF_DIR.exists():
