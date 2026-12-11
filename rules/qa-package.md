@@ -13,6 +13,9 @@
 - หลัง QA ผ่าน: เขียน `image_callouts` ใน `post.json` → `scripts/overlay.py --package <dir>`
   → `image_paths` ชี้ไปที่ `annotated/` (upload annotated/ ขึ้น Facebook)
 - callout: 1 ตัวต่อรูป, 2–6 กลุ่มคำ, ภาษาไทย casual, ตำแหน่ง `x`/`y` ใน [0,1]
+- **สไตล์ default (STP 2026-12-11): ลูกศรชี้** — ใส่ `"style": "arrow"`, `tx`/`ty` (จุดที่ลูกศรชี้, 0-1), ข้อความ 2 บรรทัดคั่นด้วย `\n`
+  ตัวขาว + เงานุ่ม ฟอนต์ Mali; วางข้อความบนผนัง/พื้นว่าง **ไม่ทับสินค้า**; ปลายลูกศรต้องอยู่ที่ของที่พูดถึงจริง;
+  `"bend": -1` พลิกด้านโค้ง; ตรวจดูรูปทีละใบว่าเส้นไม่ทับตัวหนังสือ (กรอบ pill เดิมยังใช้ได้ถ้าไม่ใส่ style)
 - font: Sriracha-Regular; style: pill ขาวกึ่งโปร่งใส มุมมน text สีเข้ม
 
 ## Package schema (prepare สร้าง skeleton ให้แล้ว)

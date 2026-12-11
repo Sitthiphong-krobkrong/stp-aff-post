@@ -21,10 +21,11 @@ JSON format:
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ---------------------------------------------------------------------------
 # Font
@@ -41,6 +42,12 @@ _FONT_SEARCH_PATHS = [
     Path("/Library/Fonts/THSarabun Bold.ttf"),
     Path("/System/Library/Fonts/Supplemental/Krungthep.ttf"),
 ]
+
+
+def _find_arrow_font(size: int):
+    """ฟอนต์ลายมือ (Mali) สำหรับ callout แบบลูกศร; ไม่มีไฟล์ให้ fallback ไป font หลัก"""
+    path = _ASSETS_FONTS / "Mali-Italic.ttf"
+    return ImageFont.truetype(str(path), size) if path.exists() else _find_font(size)
 
 
 def _find_font(size: int = 32) -> ImageFont.FreeTypeFont:
@@ -107,6 +114,89 @@ def draw_callout(
     )
 
 
+
+def _quad_bezier(p0, p1, p2, steps: int = 40):
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t ** 2 * p2[0]
+        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t ** 2 * p2[1]
+        pts.append((x, y))
+    return pts
+
+
+def draw_arrow_callout(
+    layer: Image.Image,
+    text: str,
+    x: int,
+    y: int,
+    tx: int,
+    ty: int,
+    font: ImageFont.FreeTypeFont,
+    bend_dir: int = 1,
+):
+    """callout แบบข้อความขาวมีเงา + ลูกศรโค้งชี้ไปที่จุด (tx, ty)
+    วาดเงา (ดำ blur) แยก layer แล้ว composite ก่อนตัวขาว เพื่ออ่านได้บนพื้นสว่างและมืด
+    """
+    shadow = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    fg = ImageDraw.Draw(layer)
+    w, h = layer.size
+    line_w = max(2, int(min(w, h) * 0.0045))
+    stroke = 0
+
+    lines = text.split("\n")
+    metrics = [font.getbbox(t) for t in lines]
+    line_h = max(m[3] - m[1] for m in metrics)
+    gap = int(line_h * 0.25)
+    total_h = line_h * len(lines) + gap * (len(lines) - 1)
+    top = y - total_h // 2
+    max_w = 0
+    for i, (t, m) in enumerate(zip(lines, metrics)):
+        tw = m[2] - m[0]
+        max_w = max(max_w, tw)
+        tx0 = x - tw // 2
+        ty0 = top + i * (line_h + gap) - m[1]
+        sd.text((tx0 + 1, ty0 + 2), t, fill=(0, 0, 0, 255), font=font, stroke_width=max(1, int(min(w, h) * 0.003)))
+        # ขอบดำบางรอบตัวขาว ให้อ่านออกแม้พื้นหลังสว่าง/ขาว (กันกลืน)
+        fg.text((tx0, ty0), t, fill=(255, 255, 255, 255), font=font)
+
+    # จุดเริ่มลูกศร: ขอบข้อความด้านที่หันไปหา target
+    dx, dy = tx - x, ty - y
+    dist = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / dist, dy / dist
+    # จุดเริ่มอยู่นอกกรอบข้อความเสมอ (ไม่ให้เส้นพาดทับตัวหนังสือ): ออกด้านซ้าย/ขวาหรือบน/ล่าง
+    # ตามทิศที่ target อยู่เทียบกับสัดส่วนกรอบข้อความ
+    hw, hh = max_w / 2, total_h / 2
+    margin = line_h * 0.4
+    if abs(dx) / (hw or 1) > abs(dy) / (hh or 1):
+        start = (x + (1 if dx > 0 else -1) * (hw + margin), y)
+    else:
+        start = (x, y + (1 if dy > 0 else -1) * (hh + margin))
+    end = (tx - ux * line_h * 0.35, ty - uy * line_h * 0.35)
+    # control point เยื้องตั้งฉากเพื่อให้โค้งแบบเขียนมือ
+    mx, my = (start[0] + end[0]) / 2, (start[1] + end[1]) / 2
+    bend = bend_dir * 0.22 * math.hypot(end[0] - start[0], end[1] - start[1])
+    ctrl = (mx - uy * bend, my + ux * bend)
+    pts = _quad_bezier(start, ctrl, end)
+    for d, col in ((sd, (0, 0, 0, 255)), (fg, (255, 255, 255, 255))):
+        off = (2, 3) if d is sd else (0, 0)
+        wd = line_w + 2 if d is sd else line_w
+        d.line([(px + off[0], py + off[1]) for px, py in pts], fill=col, width=wd, joint="curve")
+        # หัวลูกศร 2 ขีด ตามทิศ tangent ปลายเส้น
+        ex, ey = pts[-1]
+        px, py = pts[-4]
+        ang = math.atan2(ey - py, ex - px)
+        head = line_h * 0.55
+        for sign in (-1, 1):
+            a = ang + math.pi + sign * math.radians(28)
+            d.line([(ex + off[0], ey + off[1]),
+                    (ex + math.cos(a) * head + off[0], ey + math.sin(a) * head + off[1])],
+                   fill=col, width=wd)
+    # เงานุ่มกระจายรอบตัวอักษร/ลูกศร (blur กว้าง) ซ้อน 2 ชั้นให้เข้มพอบนพื้นสว่าง
+    blurred = shadow.filter(ImageFilter.GaussianBlur(max(3, int(min(w, h) * 0.007))))
+    return Image.alpha_composite(blurred, blurred)
+
 # ---------------------------------------------------------------------------
 # High-level API
 # ---------------------------------------------------------------------------
@@ -125,6 +215,7 @@ def overlay_callouts(
     w, h = img.size
 
     # auto font size ตามขนาดรูป
+    explicit_size = font_size is not None
     if font_size is None:
         font_size = max(16, int(min(w, h) * 0.04))
     font = _find_font(font_size)
@@ -133,15 +224,26 @@ def overlay_callouts(
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
+    shadows = []
     for c in callouts:
         cx = int(c["x"] * w)
         cy = int(c["y"] * h)
         anchor = c.get("anchor", "center")
 
-        draw_callout(draw, c["text"], cx, cy, font, anchor=anchor)
+        if c.get("style") == "arrow" and "tx" in c and "ty" in c:
+            # ข้อความขาว + เงา + ลูกศรชี้ (ใช้ font ใหญ่กว่า pill เล็กน้อย)
+            arrow_font = _find_arrow_font(int(min(w, h) * 0.056)) if not explicit_size else font
+            shadows.append(draw_arrow_callout(overlay, c["text"], cx, cy,
+                                              int(c["tx"] * w), int(c["ty"] * h), arrow_font,
+                                              -1 if c.get("bend", 1) < 0 else 1))
+        else:
+            draw_callout(draw, c["text"], cx, cy, font, anchor=anchor)
 
-    # composite
-    result = Image.alpha_composite(img, overlay)
+    # composite (เงาอยู่ใต้ตัวขาว)
+    result = img
+    for sh in shadows:
+        result = Image.alpha_composite(result, sh)
+    result = Image.alpha_composite(result, overlay)
 
     if output_path is None:
         stem = image_path.stem
