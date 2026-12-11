@@ -1,0 +1,223 @@
+"""weekly_report — รายงานรายสัปดาห์ภาษาไทย -> output/reports/weekly-<date>.md
+
+รวม: FB insights (views/reactions/comments ต่อโพสต์) + Shopee clicks ตาม Sub ID (click-reports/*.csv)
+     + A/B (Sub ID suffix -A/-B, slot 12:00 vs 21:00) + orders (หัก non-organic ตาม data/report_exclusions.json)
+- sample เล็ก: รายงานแสดงจำนวนโพสต์/คลิกเสมอ และไม่สรุป significance
+- FB fetch เป็น GET เท่านั้น, fail-soft ต่อโพสต์; token อ่านจาก .env ไม่เขียนลง cache/report
+- views metric ชื่อเปลี่ยนบ่อยตาม Graph version -> ลองตามลำดับ VIEW_METRICS; ไม่ได้ = แสดง "-" ไม่เดา
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+from collections import defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from scripts.ab_variant import parse_variant
+
+TZ = ZoneInfo("Asia/Bangkok")
+ROOT = Path(__file__).resolve().parent.parent
+PKG_DIRS = ("output/scheduled", "output/published")
+INSIGHTS_CACHE = ROOT / "data" / "fb_insights.json"
+EXCLUSIONS = ROOT / "data" / "report_exclusions.json"
+PERF = ROOT / "data" / "performance.json"
+REPORT_DIR = ROOT / "output" / "reports"
+VIEW_METRICS = ("post_media_view", "post_impressions_unique")
+_PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
+_SUB_COL = ("sub_id", "sub id", "subid")
+_MIN_PER_ARM = 30  # click ต่อ variant ที่ถือว่าเริ่มพอดูทิศทาง (ไม่ใช่ significance)
+
+
+def _read(p: Path) -> dict:
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) -> list[dict]:
+    """pack ที่โพสต์แล้วและอยู่ในช่วง days วันล่าสุด (เวลาจากชื่อโฟลเดอร์ ICT)"""
+    now = now or datetime.now(TZ)
+    since = now - timedelta(days=days)
+    out = []
+    for d in PKG_DIRS:
+        base = root / d
+        for pkg in sorted(base.glob("*/")) if base.exists() else []:
+            m = _PKG_RE.match(pkg.name)
+            if not m:
+                continue
+            when = datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}:{m.group(3)}").replace(tzinfo=TZ)
+            if not (since <= when <= now):
+                continue
+            post, prod = _read(pkg / "post.json"), _read(pkg / "product.json")
+            sub = str(prod.get("affiliate_sub_id") or post.get("sub_id") or "")
+            caption = str(post.get("caption") or "")
+            hook = next((l.strip() for l in caption.splitlines() if l.strip() and not l.startswith(("พิกัด", "http", "#"))), "")
+            out.append({
+                "folder": pkg.name, "when": when, "slot": f"{m.group(2)}:{m.group(3)}",
+                "item_id": str(prod.get("item_id") or ""), "name": str(prod.get("name") or "")[:40],
+                "sub_id": sub, "variant": parse_variant(sub) or "-", "hook": hook[:50],
+                "fb_id": (post.get("fb_scheduled") or {}).get("photos"),
+            })
+    return sorted(out, key=lambda p: p["when"])
+
+
+def load_clicks(csv_dir: Path, since: datetime) -> list[dict]:
+    seen: set[str] = set()
+    out = []
+    for p in sorted(csv_dir.glob("*.csv")) if csv_dir.exists() else []:
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            rd = csv.DictReader(f)
+            hdr = rd.fieldnames or []
+            col = next((h for h in hdr if h.strip().lower() in _SUB_COL), None)
+            if not col or len(hdr) < 2:
+                continue
+            for row in rd:
+                cid = (row.get(hdr[0]) or "").strip()
+                if cid in seen:
+                    continue
+                seen.add(cid)
+                try:
+                    t = datetime.strptime((row.get(hdr[1]) or "").strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+                except ValueError:
+                    continue
+                if t < since:
+                    continue
+                sub = row.get(col, "")
+                m = re.search(r"\d{8,}", sub)
+                out.append({"t": t, "sub": sub.strip().rstrip("-"), "item_id": m.group(0) if m else "",
+                            "variant": parse_variant(sub) or "-", "ref": (row.get(hdr[-1]) or "").strip()})
+    return out
+
+
+def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None, env: dict | None = None) -> dict:
+    """GET insights ต่อโพสต์ -> cache; โพสต์ที่ fail ข้าม (ไม่เดา). คืน cache ทั้งก้อน"""
+    from scripts.fb_post import GRAPH, load_env, resolve_page_token
+    import requests
+    env = env or load_env()
+    ver, pid = env.get("FB_GRAPH_VERSION", "v27.0"), env["FB_PAGE_ID"]
+    s = session or requests.Session()
+    tok = resolve_page_token(s, env["FB_PAGE_TOKEN"], pid, ver)
+    data = _read(cache)
+    for p in posts:
+        if not p["fb_id"]:
+            continue
+        rec: dict = {"fetched": datetime.now(TZ).isoformat(timespec="seconds")}
+        r = s.get(f"{GRAPH}/{ver}/{p['fb_id']}", timeout=30, params={
+            "fields": "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares",
+            "access_token": tok}).json()
+        if "error" not in r:
+            rec["reactions"] = (r.get("reactions") or {}).get("summary", {}).get("total_count")
+            rec["comments"] = (r.get("comments") or {}).get("summary", {}).get("total_count")
+            rec["shares"] = (r.get("shares") or {}).get("count", 0)
+        for metric in VIEW_METRICS:
+            ir = s.get(f"{GRAPH}/{ver}/{p['fb_id']}/insights", timeout=30,
+                       params={"metric": metric, "access_token": tok}).json()
+            vals = (ir.get("data") or [{}])[0].get("values") if "error" not in ir else None
+            if vals:
+                rec["views"], rec["views_metric"] = vals[0].get("value"), metric
+                break
+        data[p["fb_id"]] = rec
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return data
+
+
+def orders_organic(perf: dict, exclusions: dict, item_ids: set[str]) -> tuple[int, int]:
+    """(organic, excluded) รวมเฉพาะ item ที่โพสต์ในช่วง; exclusions = [{item_id, orders, note}]"""
+    total = sum(int((perf.get(i) or {}).get("orders") or 0) for i in item_ids)
+    excl = sum(int(e.get("orders") or 0) for e in exclusions.get("orders", []) if str(e.get("item_id")) in item_ids)
+    excl = min(excl, total)
+    return total - excl, excl
+
+
+def _n(v) -> str:
+    return "-" if v is None else f"{v:,}"
+
+
+def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
+          days: int, now: datetime) -> str:
+    by_item = defaultdict(list)
+    for c in clicks:
+        by_item[c["item_id"]].append(c)
+    for p in posts:
+        cs = by_item.get(p["item_id"], []) if p["item_id"] else []
+        p["clicks"] = len(cs)
+        p["clicks_fb"] = sum(1 for c in cs if c["ref"].lower() == "facebook")
+        ins = insights.get(p["fb_id"] or "", {})
+        p["views"], p["reactions"], p["comments"] = ins.get("views"), ins.get("reactions"), ins.get("comments")
+    start = (now - timedelta(days=days)).strftime("%d %b")
+    L = [f"# STP Picks — รายงานรายสัปดาห์ ({start} - {now.strftime('%d %b %Y')})", "",
+         f"> sample: **{len(posts)} โพสต์**, **{len(clicks)} คลิก** — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)", ""]
+    L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิก Shopee (FB) | hook |", "|---|---|---|---|---|---|---|"]
+    for p in posts:
+        L.append(f"| {p['when']:%d/%m} {p['slot']} | {p['variant']} | {p['name']} | {_n(p['views'])} | {_n(p['reactions'])} | "
+                 f"{p['clicks']} ({p['clicks_fb']}) | {p['hook']} |")
+    if not posts:
+        L.append("| (ไม่มีโพสต์ในช่วงนี้) | | | | | | |")
+    no_ins = sum(1 for p in posts if p["views"] is None)
+    if no_ins:
+        L += ["", f"หมายเหตุ: {no_ins}/{len(posts)} โพสต์ไม่มี insights (ยังไม่ได้ `--fetch` / token ไม่มีสิทธิ์ / metric ไม่รองรับ) แสดง `-` ไม่เดา"]
+
+    L += ["", "## 2. A/B (hook A vs B)", "", "| variant | โพสต์ | views รวม | reactions รวม | คลิกรวม | คลิก/โพสต์ |", "|---|---|---|---|---|---|"]
+    for v in ("A", "B"):
+        g = [p for p in posts if p["variant"] == v]
+        views = [p["views"] for p in g if p["views"] is not None]
+        reacts = [p["reactions"] for p in g if p["reactions"] is not None]
+        ck = sum(p["clicks"] for p in g)
+        L.append(f"| {v} | {len(g)} | {_n(sum(views)) if views else '-'} | {_n(sum(reacts)) if reacts else '-'} | {ck} | "
+                 f"{ck / len(g):.1f} |" if g else f"| {v} | 0 | - | - | 0 | - |")
+    other = sum(1 for p in posts if p["variant"] == "-")
+    if other:
+        L.append(f"\n({other} โพสต์ไม่มี variant ใน Sub ID — ก่อนเริ่ม A/B ไม่นับในตาราง)")
+    L += ["", "สลับ slot รายวัน — แยกผลตามเวลาโพสต์ (คลิก/โพสต์):", "", "| slot | A | B |", "|---|---|---|"]
+    for slot in sorted({p["slot"] for p in posts}):
+        cells = []
+        for v in ("A", "B"):
+            g = [p for p in posts if p["slot"] == slot and p["variant"] == v]
+            cells.append(f"{sum(p['clicks'] for p in g) / len(g):.1f} (n={len(g)})" if g else "- (n=0)")
+        L.append(f"| {slot} | {cells[0]} | {cells[1]} |")
+    arm = {v: sum(p["clicks"] for p in posts if p["variant"] == v) for v in ("A", "B")}
+    if min(arm.values()) < _MIN_PER_ARM:
+        L += ["", f"คลิกต่อ variant: A={arm['A']}, B={arm['B']} — ต่ำกว่า {_MIN_PER_ARM} ต่อฝั่ง ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้ (ความต่างอาจเป็น noise / ผลของสินค้า+เวลา)"]
+
+    L += ["", "## 3. Shopee clicks ตาม Sub ID", "", "| Sub ID | คลิก | จาก FB |", "|---|---|---|"]
+    by_sub: dict[str, list] = defaultdict(list)
+    for c in clicks:
+        by_sub[c["sub"]].append(c)
+    for sub, cs in sorted(by_sub.items(), key=lambda kv: -len(kv[1]))[:15]:
+        L.append(f"| {sub or '(ว่าง)'} | {len(cs)} | {sum(1 for c in cs if c['ref'].lower() == 'facebook')} |")
+    if not by_sub:
+        L.append("| (ไม่มีคลิก) | 0 | 0 |")
+
+    org, excl = orders_organic(perf, exclusions, {p["item_id"] for p in posts if p["item_id"]})
+    L += ["", "## 4. ออเดอร์", "",
+          f"- organic จากโพสต์ในช่วงนี้: **{org}** (หัก non-organic {excl} ตาม `data/report_exclusions.json`)",
+          "- non-organic ที่ไม่นับเสมอ: ออเดอร์ 4 ธ.ค. (cookie จากลิงก์เมาส์ที่ส่งให้เพื่อน), ออเดอร์โคมไฟ (พี่/น้องสาว)",
+          "- orders มาจาก Conversion report ที่ import แล้วเท่านั้น; ยังไม่ import = 0 ไม่ได้แปลว่าไม่มีขาย"]
+    return "\n".join(L) + "\n"
+
+
+def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = ROOT, now: datetime | None = None) -> int:
+    now = now or datetime.now(TZ)
+    posts = load_posts(root, now, days)
+    if fetch:
+        try:
+            fetch_insights(posts, root / "data" / "fb_insights.json")
+        except Exception as e:  # noqa: BLE001 — ไม่ให้ report ตายเพราะ FB; ไม่ print token
+            print(f"fetch insights ไม่สำเร็จ: {type(e).__name__}")
+    md = build(posts, load_clicks(root / "click-reports", now - timedelta(days=days)),
+               _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
+               _read(root / "data" / "report_exclusions.json"), days, now)
+    out = root / "output" / "reports" / f"weekly-{now:%Y-%m-%d}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(md, encoding="utf-8")
+    print(out)
+    if notify:
+        from scripts.lifecycle import notify as _notify
+        _notify("STP Picks", f"รายงานรายสัปดาห์พร้อมแล้ว ({len(posts)} โพสต์)")
+    return 0

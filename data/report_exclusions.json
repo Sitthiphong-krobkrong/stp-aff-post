@@ -1,0 +1,4 @@
+{
+  "_doc": "ออเดอร์ non-organic ที่หักออกจากรายงาน: {item_id, orders, note}. ใส่ item_id ของสินค้าที่ถูกซื้อจริง (ดูจาก Conversion report)",
+  "orders": []
+}
