@@ -14,3 +14,8 @@
   lifestyle, independence}` เมื่อต้องการคะแนนละเอียด
   ถ้าทุกตัว < 60 (ต่ำกว่า Tier B) script ไม่เลือกและ `--notify` แจ้ง STP
 - **video-flow.md (STP สั่งให้ทำ):** `pipeline.py video-flow <pack>` สร้าง video-flow.md ใน pack (ลำดับอัปโหลด, Universal prompt verbatim, shot list + ข้อความไทยบนจอ, hook, CTA) — template ล้วน 0 tokens; ยังต้องอัปโหลดและกด generate เอง
+- **Reels hands-on ขั้นต่ำ (`scripts/video_ingest.py`, 0 tokens):** Google Flow ยังไม่มี API ต้องกด generate เอง แต่ขั้นอื่นให้ script ทำ
+  - `video_ingest.py handoff <pack>` สร้าง `video-flow.md` + `prompt.txt` ใน `output/.handoff` และพิมพ์คำสั่ง pbcopy/open
+  - `video_ingest.py ingest <pack>` หา .mp4 ใหม่ใน ~/Downloads -> QA (duration, 9:16, ขนาด, codec ด้วย ffprobe) -> ย้ายเป็น `<pack>/video.mp4`
+  - `video_ingest.py qa <file>` ตรวจไฟล์เดี่ยว; `video_ingest.py stage <pack>` ดูสถานะ (แสดงใน `pipeline.py status` ด้วย)
+  - script ไม่ยิง Facebook เอง: หลัง ingest ผ่านจะพิมพ์คำสั่ง `fb_post.py reel` แบบ dry-run ให้ STP ตรวจก่อน `--live`
