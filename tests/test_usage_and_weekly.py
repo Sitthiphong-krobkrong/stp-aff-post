@@ -97,6 +97,7 @@ class WeeklyReportTest(unittest.TestCase):
             md = (root / "output" / "reports" / "weekly-2026-12-11.md").read_text(encoding="utf-8")
             self.assertIn("2 โพสต์", md)
             self.assertIn("2 คลิก", md)  # dup c1 และคลิกนอกช่วงไม่นับ
+            self.assertIn("คนอื่น(FB หลังโพสต์) **1**", md)  # c2 เป็น Others
             self.assertIn("500", md)
             self.assertIn("ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้", md)
             self.assertIn("ไม่มี insights", md)  # p2 ไม่มี insights
@@ -149,3 +150,15 @@ class DailyReportTest(unittest.TestCase):
             md = (root / "output" / "reports" / "daily-2026-12-11.md").read_text(encoding="utf-8")
             self.assertIn("สรุปรายวัน", md)
             self.assertIn("STATS", md)
+
+
+class ClickClassTest(unittest.TestCase):
+    def test_classify(self):
+        when = datetime(2026, 12, 10, 12, 0, tzinfo=TZ)
+        mk = lambda h, ref="Facebook": {"t": datetime(2026, 12, 10, h, 30, tzinfo=TZ), "ref": ref}
+        rng = [{"start": "2026-12-10 14:00", "end": "2026-12-10 15:00"}, {"start": "bad"}]
+        self.assertEqual(wr.classify_click(mk(11), when, rng), "pre")
+        self.assertEqual(wr.classify_click(mk(13, "Others"), when, rng), "other")
+        self.assertEqual(wr.classify_click(mk(13), when, rng), "real")
+        self.assertEqual(wr.classify_click(mk(14), when, rng), "self")
+        self.assertEqual(wr.classify_click(mk(13), None, rng), "other")

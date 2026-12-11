@@ -25,6 +25,7 @@ PKG_DIRS = ("output/scheduled", "output/published")
 INSIGHTS_CACHE = ROOT / "data" / "fb_insights.json"
 EXCLUSIONS = ROOT / "data" / "report_exclusions.json"
 PERF = ROOT / "data" / "performance.json"
+SELF_CLICKS = ROOT / "data" / "self_clicks.json"
 REPORT_DIR = ROOT / "output" / "reports"
 VIEW_METRICS = ("post_media_view", "post_impressions_unique")
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
@@ -135,25 +136,49 @@ def orders_organic(perf: dict, exclusions: dict, item_ids: set[str]) -> tuple[in
     return total - excl, excl
 
 
+def classify_click(c: dict, when: datetime | None, self_ranges: list[dict]) -> str:
+    """self = อยู่ในช่วงที่ STP ระบุเอง | pre = ก่อนเวลาโพสต์ | other = referrer ไม่ใช่ Facebook / ไม่มี pack | real = FB หลังโพสต์
+    (heuristic: report ไม่มี IP/device จึงแยกคนจริงเด็ดขาดไม่ได้ — real = น่าจะเป็นคนอื่นมากที่สุด)"""
+    for r in self_ranges:
+        try:
+            a = datetime.strptime(r["start"], "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+            b = datetime.strptime(r["end"], "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+        except (KeyError, ValueError):
+            continue
+        if a <= c["t"] <= b:
+            return "self"
+    if when is None:
+        return "other"
+    if c["t"] < when:
+        return "pre"
+    return "real" if c["ref"].lower() == "facebook" else "other"
+
+
 def _n(v) -> str:
     return "-" if v is None else f"{v:,}"
 
 
 def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
-          days: int, now: datetime, title: str = "รายงานรายสัปดาห์") -> str:
+          days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None) -> str:
+    when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
+    for c in clicks:
+        c["kind"] = classify_click(c, when_by_item.get(c["item_id"]), self_ranges or [])
+    kinds = {k: sum(1 for c in clicks if c["kind"] == k) for k in ("real", "pre", "other", "self")}
     by_item = defaultdict(list)
     for c in clicks:
         by_item[c["item_id"]].append(c)
     for p in posts:
         cs = by_item.get(p["item_id"], []) if p["item_id"] else []
-        p["clicks"] = len(cs)
-        p["clicks_fb"] = sum(1 for c in cs if c["ref"].lower() == "facebook")
+        p["clicks"] = sum(1 for c in cs if c["kind"] == "real")  # นับเฉพาะคลิกที่น่าจะเป็นคนอื่น
+        p["clicks_fb"] = len(cs)  # ทั้งหมดรวมทุกประเภท (แสดงในวงเล็บ)
         ins = insights.get(p["fb_id"] or "", {})
         p["views"], p["reactions"], p["comments"] = ins.get("views"), ins.get("reactions"), ins.get("comments")
     start = (now - timedelta(days=days)).strftime("%d %b")
     L = [f"# STP Picks — {title} ({start} - {now.strftime('%d %b %Y')})", "",
-         f"> sample: **{len(posts)} โพสต์**, **{len(clicks)} คลิก** — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)", ""]
-    L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิก Shopee (FB) | hook |", "|---|---|---|---|---|---|---|"]
+         f"> sample: **{len(posts)} โพสต์**, **{len(clicks)} คลิก** — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)",
+         f"> คลิกแยกประเภท: คนอื่น(FB หลังโพสต์) **{kinds['real']}** | ก่อนโพสต์ {kinds['pre']} | referrer อื่น/ไม่มี pack {kinds['other']} | ช่วงที่ STP ระบุเอง {kinds['self']}"
+         " — ตารางด้านล่างนับเฉพาะ \"คนอื่น\"; ไม่มี IP/device จึงเป็น heuristic ไม่ใช่ข้อเท็จจริง", ""]
+    L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิก คนอื่น (ทั้งหมด) | hook |", "|---|---|---|---|---|---|---|"]
     for p in posts:
         L.append(f"| {p['when']:%d/%m} {p['slot']} | {p['variant']} | {p['name']} | {_n(p['views'])} | {_n(p['reactions'])} | "
                  f"{p['clicks']} ({p['clicks_fb']}) | {p['hook']} |")
@@ -185,12 +210,12 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     if min(arm.values()) < _MIN_PER_ARM:
         L += ["", f"คลิกต่อ variant: A={arm['A']}, B={arm['B']} — ต่ำกว่า {_MIN_PER_ARM} ต่อฝั่ง ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้ (ความต่างอาจเป็น noise / ผลของสินค้า+เวลา)"]
 
-    L += ["", "## 3. Shopee clicks ตาม Sub ID", "", "| Sub ID | คลิก | จาก FB |", "|---|---|---|"]
+    L += ["", "## 3. Shopee clicks ตาม Sub ID", "", "| Sub ID | คลิกทั้งหมด | คนอื่น (FB หลังโพสต์) |", "|---|---|---|"]
     by_sub: dict[str, list] = defaultdict(list)
     for c in clicks:
         by_sub[c["sub"]].append(c)
     for sub, cs in sorted(by_sub.items(), key=lambda kv: -len(kv[1]))[:15]:
-        L.append(f"| {sub or '(ว่าง)'} | {len(cs)} | {sum(1 for c in cs if c['ref'].lower() == 'facebook')} |")
+        L.append(f"| {sub or '(ว่าง)'} | {len(cs)} | {sum(1 for c in cs if c['kind'] == 'real')} |")
     if not by_sub:
         L.append("| (ไม่มีคลิก) | 0 | 0 |")
 
@@ -216,6 +241,7 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
     md = build(posts, load_clicks(root / "click-reports", now - timedelta(days=days)),
                _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
                _read(root / "data" / "report_exclusions.json"), days, now,
+               self_ranges=_read(root / "data" / "self_clicks.json").get("ranges", []),
                title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
     if usage:
         try:

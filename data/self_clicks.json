@@ -1,0 +1,4 @@
+{
+  "_doc": "ช่วงเวลาที่ STP เปิด/ทดสอบ/ส่งลิงก์เอง (ICT) คลิกในช่วงนี้ไม่นับเป็นคลิกจริงใน report. ranges: [{start, end, note}] รูปแบบ YYYY-MM-DD HH:MM",
+  "ranges": []
+}
