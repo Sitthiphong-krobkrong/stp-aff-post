@@ -27,3 +27,22 @@ def test_report(tmp_path):
     )
     r = report(tmp_path)
     assert r["A"]["clicks"] == 2 and r["B"]["clicks"] == 1 and r["none"]["clicks"] == 1
+
+
+def test_slot_variant_counterbalanced_daily(tmp_path):
+    from datetime import date, timedelta
+    from scripts.ab_variant import variant_for_slot
+    d0 = date(2026, 12, 14)
+    for n in range(6):
+        d = d0 + timedelta(days=n)
+        assert {variant_for_slot(d, 0), variant_for_slot(d, 1)} == {"A", "B"}  # วันเดียวกันมีครบทั้งคู่
+    noon = [variant_for_slot(d0 + timedelta(days=n), 0) for n in range(4)]
+    assert noon == ["A", "B", "A", "B"] or noon == ["B", "A", "B", "A"]  # 12:00 สลับรายวัน
+
+
+def test_assign_with_slot_is_deterministic_and_recorded(tmp_path):
+    from datetime import date
+    sf = tmp_path / "s.json"
+    v = assign_variant("111", day=date(2026, 12, 14), slot=0, state_file=sf)
+    assert assign_variant("222", day=date(2026, 12, 14), slot=1, state_file=sf) != v
+    assert assign_variant("111", state_file=sf) == v

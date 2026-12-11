@@ -1,6 +1,7 @@
 """Caption A/B: assign variant (A/B) per post, encode in Sub ID field 5, report clicks by variant."""
 
 import csv
+from datetime import date
 import json
 import re
 from collections import Counter
@@ -21,11 +22,23 @@ def _load(path: Path) -> dict:
         return {}
 
 
-def assign_variant(item_id: str, *, state_file: Path = STATE_FILE) -> str:
-    """Alternate A/B ตามจำนวนที่ assign ไปแล้ว; item เดิมได้ variant เดิมเสมอ"""
+def variant_for_slot(day: date, slot_index: int) -> str:
+    """counterbalance: วันเดียวกันมี A และ B อย่างละตัว และสลับตำแหน่งรายวัน
+    (slot 12:00 ไม่ใช่ A ตลอด — ไม่งั้นแยกผลของ hook ออกจากผลของเวลาไม่ได้)"""
+    return VARIANTS[(day.toordinal() + slot_index) % 2]
+
+
+def assign_variant(item_id: str, *, day: date | None = None, slot: int | None = None,
+                   state_file: Path = STATE_FILE) -> str:
+    """ถ้ารู้ day+slot ใช้ variant_for_slot (สลับรายวัน); ไม่รู้ → สลับตามจำนวนที่ assign ไปแล้ว (item เดิมได้เดิม)"""
     state = _load(state_file)
     assigned = state.setdefault("assigned", {})
     key = str(item_id)
+    if day is not None and slot is not None:
+        assigned[key] = variant_for_slot(day, slot)
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        return assigned[key]
     if key not in assigned:
         counts = Counter(assigned.values())
         assigned[key] = min(VARIANTS, key=lambda v: (counts[v], v))

@@ -692,7 +692,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
             "sub_id_4": s4,
             "sub_id": f"{s1}-{s2}-{s3}-{s4}",
             "selection_mode": mode,
-            "ab_variant": assign_variant(product.item_id),  # caption A/B (sub id field 5)
+            "ab_variant": assign_variant(product.item_id, day=target, slot=i),  # caption A/B (sub id field 5) สลับรายวัน
             "reference_images": [],  # จะ populate หลัง download
             "output_dir": "",        # จะ populate หลัง download
         })
