@@ -1,0 +1,142 @@
+{
+  "_comment": "Room library (STP 2026-12-11 option B): บ้านเดียวกัน 5 ห้อง ใช้ plate เป็น reference ทุก pack; แก้ locked attributes ที่นี่ที่เดียว แล้ว gen plate ใหม่ (pipeline.py room-plates --force <room>)",
+  "plate_dir": "assets/rooms",
+  "anchor_room": "living_room",
+  "home_style": "The same small modern Thai condo home in every room: warm white painted walls, light natural oak wood, matte black slim metal accents, oatmeal beige linen textiles, one sage green accent per room, tidy and lived-in but not staged, late-morning daylight around 5000K",
+  "global_never": [
+    "people or faces",
+    "pets unless the pack brief asks for one",
+    "readable text, logos or posters with words",
+    "dark wood or black furniture",
+    "grey or leather sofa",
+    "patterned or colourful rug",
+    "extra windows or doors not listed",
+    "mirrors not listed",
+    "clutter, trash, stains, mould or dirt",
+    "studio or showroom lighting"
+  ],
+  "rooms": {
+    "living_room": {
+      "name_th": "ห้องนั่งเล่น",
+      "layout": "rectangular living room seen from the inner corner toward the window wall",
+      "walls_floor": "warm white walls, light warm-grey 60x60 porcelain floor tiles, cream woven flat rug under the coffee table",
+      "furniture": [
+        "3-seat sofa in oatmeal beige fabric with slim light oak legs, back against the right wall",
+        "low rectangular light oak coffee table with rounded corners in front of the sofa",
+        "low light oak media console along the far wall, no TV"
+      ],
+      "windows_doors": "ONE wide window on the LEFT wall with white sheer curtains and oatmeal side panels; no doors visible",
+      "props": [
+        "two sage green cushions on the sofa",
+        "one fiddle-leaf fig in a plain white ceramic pot in the far left corner",
+        "one framed abstract print in beige and sage above the sofa, no text"
+      ],
+      "lighting": "soft daylight from the left window, shadows fall to the right",
+      "orientation_lock": "window always on the LEFT side of frame, sofa on the right",
+      "zones": ["coffee table top", "sofa seat", "rug/floor beside the coffee table", "media console top"],
+      "camera": "eye level about 1.4 m, 24 mm equivalent, from the inner corner looking toward the window wall",
+      "never": ["TV", "ceiling fan", "second window", "door", "mirror"]
+    },
+    "kitchen": {
+      "name_th": "ห้องครัว",
+      "layout": "straight one-wall condo kitchen seen from slightly left of centre",
+      "walls_floor": "white 7.5x15 subway tile backsplash with light grey grout, warm white walls, same light warm-grey 60x60 floor tiles",
+      "furniture": [
+        "light oak lower cabinets with slim matte black bar handles",
+        "plain white upper cabinets",
+        "white quartz countertop with very faint grey veining",
+        "single stainless steel sink on the LEFT with a matte black gooseneck faucet",
+        "black glass 2-zone induction cooktop on the RIGHT, slim white range hood above"
+      ],
+      "windows_doors": "ONE small window above the sink on the LEFT with a white roller blind half open; no doors visible",
+      "props": [
+        "small potted basil in a white ceramic pot by the window",
+        "one light oak cutting board leaning against the backsplash between sink and cooktop"
+      ],
+      "lighting": "daylight from the small left window plus warm under-cabinet strip light",
+      "orientation_lock": "sink and window always on the LEFT, cooktop on the right",
+      "zones": ["countertop between sink and cooktop", "sink area", "cooktop", "floor in front of cabinets"],
+      "camera": "eye level about 1.4 m, 28 mm equivalent, slightly left of centre facing the counter",
+      "never": ["gas flame", "dirty dishes", "food mess", "fridge", "second window", "door", "mirror"]
+    },
+    "bedroom": {
+      "name_th": "ห้องนอน (+ มุมโต๊ะทำงาน)",
+      "layout": "bedroom with a small desk corner under the window, seen from the foot-side corner",
+      "walls_floor": "warm white walls, light oak laminate floor",
+      "furniture": [
+        "queen bed with light oak frame and low headboard against the back wall",
+        "white bedding with an oatmeal linen throw at the foot",
+        "light oak nightstand on the RIGHT of the bed with a small white ceramic table lamp",
+        "light oak study desk under the window on the LEFT with a white upholstered chair"
+      ],
+      "windows_doors": "ONE window on the LEFT wall above the desk with beige blackout curtains and white sheers; wardrobe and doors out of frame",
+      "props": [
+        "two white pillows and one sage green cushion on the bed",
+        "small trailing pothos in a white pot on the desk corner"
+      ],
+      "lighting": "soft daylight from the left window, warm lamp off",
+      "orientation_lock": "window and desk always on the LEFT, bed and nightstand on the right",
+      "zones": ["bed surface", "nightstand top", "desk top", "floor beside the bed"],
+      "camera": "eye level about 1.4 m, 24 mm equivalent, from the foot-side corner",
+      "never": ["mirror", "wardrobe doors", "door", "second window", "TV"]
+    },
+    "bathroom": {
+      "name_th": "ห้องน้ำ",
+      "layout": "compact condo bathroom, camera faces the shower wall; basin wall is behind the camera",
+      "walls_floor": "white matte 30x60 wall tiles laid horizontally with light grey grout, light grey matte 30x30 anti-slip floor tiles, dry floor",
+      "furniture": [
+        "clear glass shower screen on the RIGHT with matte black frame",
+        "matte black rain shower head and hand shower",
+        "recessed wall niche at chest height inside the shower",
+        "light oak floating shelf on the LEFT wall with two rolled white towels"
+      ],
+      "windows_doors": "ONE small frosted window high on the back wall; no door, no mirror in frame",
+      "props": [
+        "one small snake plant in a white pot on the floating shelf",
+        "oatmeal bath mat outside the shower"
+      ],
+      "lighting": "soft daylight through the frosted window plus neutral ceiling light",
+      "orientation_lock": "shower screen always on the RIGHT, oak shelf on the left",
+      "zones": ["wall niche", "shower floor near the drain", "floating shelf", "floor by the bath mat"],
+      "camera": "eye level about 1.5 m, 24 mm equivalent, from the bathroom entrance",
+      "never": ["mirror", "toilet close-up", "bathtub", "mould", "door", "second window"]
+    },
+    "patio": {
+      "name_th": "ระเบียง/ลานหน้าบ้าน",
+      "layout": "small front patio of a townhouse with a narrow garden strip, seen from the house entrance",
+      "walls_floor": "warm white rendered boundary wall, light grey concrete pavers, narrow strip of green lawn along the wall",
+      "furniture": [
+        "light oak outdoor bench against the RIGHT side of the boundary wall",
+        "matte black slim metal gate in the far right corner, closed"
+      ],
+      "windows_doors": "no windows; only the closed black gate in the far right corner",
+      "props": [
+        "low tropical shrubs (mondo grass and small croton) along the lawn strip",
+        "one large plain white planter with a small areca palm by the bench"
+      ],
+      "lighting": "late-morning sun from the upper LEFT, crisp soft shadows to the right",
+      "orientation_lock": "lawn strip along the LEFT/back, bench and gate on the right",
+      "zones": ["pavers", "lawn strip", "bench seat", "boundary wall"],
+      "camera": "eye level about 1.5 m, 24 mm equivalent, from the house entrance looking toward the gate",
+      "never": ["car", "street traffic", "neighbour houses in detail", "pool", "second gate", "mirror"]
+    }
+  },
+  "type_room": {
+    "tissue_box": "living_room", "tissue_paper": "living_room", "fan": "living_room",
+    "selfie_tripod": "living_room", "coffee_table": "living_room", "side_table": "living_room",
+    "sofa": "living_room", "chair": "living_room", "cat_scratcher": "living_room", "cat_bed": "living_room",
+    "pet_fountain": "living_room", "pet_bowl": "living_room", "basket": "living_room",
+    "kettlebell": "living_room", "yoga_mat": "living_room",
+    "trash_bin": "kitchen", "cup": "kitchen", "food_chopper": "kitchen", "milk_frother": "kitchen",
+    "dish_rack": "kitchen", "cooker": "kitchen", "air_fryer_liner": "kitchen", "tool_cart": "kitchen",
+    "phone_stand": "bedroom", "charging_cable": "bedroom", "charger": "bedroom", "powerbank": "bedroom",
+    "curtain_rod": "bedroom", "storage_box": "bedroom", "organizer": "bedroom", "pillow": "bedroom",
+    "shirt": "bedroom", "jacket": "bedroom", "luggage": "bedroom", "wallet": "bedroom", "bag": "bedroom",
+    "lint_remover": "bedroom", "led_mirror": "bedroom", "lamp": "bedroom", "power_strip": "bedroom",
+    "mouse_pad": "bedroom",
+    "cleaner": "bathroom", "body_lotion": "bathroom", "drain_unclogger": "bathroom", "deodorizer": "bathroom",
+    "brush": "bathroom", "digital_scale": "bathroom",
+    "shoe_rack": "patio", "clothes_rack": "patio", "running_shoes": "patio", "umbrella": "patio",
+    "parcel_basket": "patio"
+  }
+}
