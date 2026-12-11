@@ -3,7 +3,7 @@ name = "stp-aff-post"
 version = "0.1.0"
 description = "FB affiliate post generator for STP Picks"
 requires-python = ">=3.12"
-dependencies = ["streamlit>=1.40", "playwright>=1.49", "playwright-stealth>=2.0", "Pillow>=11"]
+dependencies = ["streamlit>=1.40", "playwright>=1.49", "playwright-stealth>=2.0", "Pillow>=11", "numpy>=1.26"]
 
 [tool.setuptools]
 packages = ["scripts", "scripts.db", "dashboard", "dashboard.pages"]
