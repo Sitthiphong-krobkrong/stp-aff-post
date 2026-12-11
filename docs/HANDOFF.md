@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-12T00:26+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-12T00:49+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -9,32 +9,36 @@
 - branch: `main`
 - uncommitted:
 ```
- M README.md
+ M data/ab_state.json
  M rules/lifecycle.md
  M rules/video.md
  M scripts/fb_post.py
  M scripts/install_launchd.sh
  M scripts/offer_snippet.py
+ M scripts/review_sheet.py
 ?? assets/rooms/archive/
 ?? assets/rooms/review.jpg
 ?? ops/launchd/com.stp.picks.reel-watch.plist
+?? scripts/flow_prep.py
 ?? scripts/reel_watch.py
+?? scripts/snippet_open.py
+?? tests/test_assist_scripts.py
 ?? tests/test_reel_watch.py
 ```
 - unpushed: (none/unknown)
 - recent commits:
 ```
+ce53d59 docs: refresh handoff state and note .venv is ignored
 367eb87 docs: align README, lifecycle rules and CLAUDE.md with current code
 4492a3c docs: update room library status, pytest venv and handoff state
 6246d25 feat: lived-in room library style with props and approved plates
 3a7888f fix: place codex prompt before variadic -i in room plate gen
-4b67d06 fix: stamp link checked_at only on real check and recheck cache across Bangkok days
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: ref_512=6, sub_id_link=10 (รวม 16 pack)
+  batch: ref_512=6, sub_id_link=11 (รวม 17 pack)
   [STP] 24814615774-se:t-shirt-เสื้อเชิ้ตคอจีนผู้ชาย-แขนสั้น: รูป listing โหลดไม่ได้
       $ python3 scripts/pipeline.py prepare --help
   [STP] 41764513524-วาสลีน-โปร-เดอร์มา-โลชั่น--บอดี้แอมพูล-ไ: รูป listing โหลดไม่ได้
@@ -67,6 +71,8 @@
       $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
   [STP] 42308983432-ราวผ้าม่านไม่ต้องเจาะ-สแตนเลส-ยืดหดได้-ก: ต้องมี link A/B + offer สด
       $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
+  [STP] 18910836572-ที่ตั้งโชว์สินค้า-โชว์รองเท้าตัววี-ตั้งไ: ต้องมี link A/B + offer สด
+      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
   สรุปที่ STP ต้องทำ (รวมเป็นรอบเดียว):
     $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
     $ python3 scripts/pipeline.py prepare --help
@@ -87,13 +93,11 @@
   handoff-2026-12-16.json: 2 products, status=research_pending_manual_verification
   handoff-2026-12-17.json: 2 products, status=research_pending_manual_verification
   handoff-2026-12-18.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-19.json: 1 products, status=research_pending_manual_verification
   handoff-xf36-context.json: 2 products, status=research_pending_manual_verification
 
 === Candidates ===
-  2026-12-13: 1 candidates
-  2026-12-14: 1 candidates
-  2026-12-15: 1 candidates
-... (+40 lines, run the command for full output)
+... (+43 lines, run the command for full output)
 ```
 
 ### Queue (ใครต้องทำอะไรต่อ)
@@ -158,18 +162,18 @@
       "images": false
     },
     "next": "script/STP (ดาวน์โหลดรูป listing ไม่ได้)"
-... (+110 lines, run the command for full output)
+... (+122 lines, run the command for full output)
 ```
 
 ### Run-log ล่าสุด
-- 2026-12-12T00:05:48+07:00 pipeline rules ok 0.0s
-- 2026-12-12T00:18:15+07:00 pipeline check-ready --help ok 0.01s
-- 2026-12-12T00:18:33+07:00 pipeline status ok 0.06s
-- 2026-12-12T00:18:33+07:00 pipeline queue ok 0.01s
-- 2026-12-12T00:23:12+07:00 pipeline status ok 0.07s
-- 2026-12-12T00:23:12+07:00 pipeline queue ok 0.01s
-- 2026-12-12T00:26:06+07:00 pipeline status ok 0.04s
-- 2026-12-12T00:26:06+07:00 pipeline queue ok 0.01s
+- 2026-12-12T00:47:54+07:00 pipeline lint-caption --package --sync FAIL 0.0s
+- 2026-12-12T00:47:57+07:00 pipeline lint-caption --package --sync ok 0.0s
+- 2026-12-12T00:48:02+07:00 pipeline render-brief --package ok 0.01s
+- 2026-12-12T00:48:05+07:00 gen_images --help ok 0.01s
+- 2026-12-12T00:48:07+07:00 gen_images --handoff --run --resume FAIL 0.0s
+- 2026-12-12T00:48:15+07:00 pipeline room-check --package FAIL 0.01s
+- 2026-12-12T00:49:11+07:00 pipeline status ok 0.05s
+- 2026-12-12T00:49:11+07:00 pipeline queue ok 0.01s
 
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
@@ -200,4 +204,17 @@
 ### คำถามที่ยังรอ STP
 - (ไม่มีคำถามค้างเรื่อง ntfy แล้ว)
 - ไฟโซล่า 18 ธ.ค. 21:00: สต็อกเหลือ ~150 ชิ้น ควรเช็คสดอีกครั้งก่อนเวลาโพสต์ (ต้องผ่าน session Shopee)
+
+### จัดระเบียบ output/ -- เสร็จแล้ว (ดู docs/OUTPUT_AUDIT.md หัวข้อ 4)
+- `pipeline.py archive-pack` ใช้ได้ ย้าย 20 pack ไป output/archive/ แล้ว; Pack Plan เหลือ 1 pack (POC)
+- ยังไม่ commit: archive_pack.py, tests/test_archive_pack.py, แก้ pipeline.py / pack_status.py / offer_snippet.py
+
+### POC 1 สินค้า (session 2026-12-12 ดึกต่อเนื่อง) -- PAUSED รอ STP กลับมา
+- pack: `output/research/01-scrapes/prepare-2026-12-19/18910836572-*` (ที่ตั้งโชว์รองเท้าตัววี, product_type `shoe_stand`, room patio, slot 19 ธ.ค. 12:00); เปลี่ยนจากไม้ถูพื้นเพราะ family mop ชน spin-mop 17 ธ.ค.
+- เสร็จ: prepare, caption (lint ผ่าน), brief + render-brief; ค้าง: gen รูป (gate `offer_unverified`)
+- STP ต้องทำ: `python3 scripts/snippet_open.py` -> วางใน Console affiliate -> `python3 scripts/offer_apply.py` (ครอบคลุม 8 pack จริง 14-18 ธ.ค. ด้วย) แล้วบอก "วางแล้ว"
+- ต่อ: `python3 scripts/gen_images.py --handoff output/.handoff/handoff-2026-12-19.json --run --resume` -> room-check -> QA -> `review_sheet.py <pack> --notify` -> รอ STP approve -> ห้ามตั้งเวลาจริงก่อน approve
+- ของใหม่ (ยังไม่ commit): `scripts/snippet_open.py`, `scripts/flow_prep.py`, `review_sheet.py --notify` (jpg), `tests/test_assist_scripts.py`; แก้ guard shop_id ใน `offer_snippet.py` packs_needing_refresh (ปนกับงาน Reels ใน working tree เดียวกัน แยก hunk ตอน commit)
+- Flow: 50 เครดิต/วัน รีเซ็ต 22:00 คลิปละ ~30 = 1 คลิป/วัน ต้องใช้รูป 4 ใบ (rules/video.md ที่ว่า 50 credits/คลิปเก่าแล้ว)
+- ntfy: STP subscribe แล้ว ทดสอบเด้งแล้ว
 <!-- MANUAL:END -->
