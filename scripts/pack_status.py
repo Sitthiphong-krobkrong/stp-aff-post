@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from scripts.archive_pack import duplicate_prepare_copies
 from scripts.prepare_assets import queue_state
 
 # (ขั้น, ผู้ลงมือ, ข้อความ, template คำสั่ง — {pkg} = path ของ pack)
@@ -26,7 +27,8 @@ ORDER = list(STAGES)
 
 def pack_dirs(root: Path = Path("output")) -> list[Path]:
     dirs = [f.parent for f in (root / "ready-to-post").glob("*/product.json")]
-    dirs += [f.parent for f in (root / "research" / "01-scrapes").glob("prepare-*/*/product.json")]
+    dups = set(duplicate_prepare_copies(root))  # สำเนาของ pack ที่ published/scheduled แล้ว ไม่ใช่งานค้าง
+    dirs += [f.parent for f in (root / "research" / "01-scrapes").glob("prepare-*/*/product.json") if f.parent not in dups]
     return sorted(set(dirs))
 
 

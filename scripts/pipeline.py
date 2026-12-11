@@ -1277,6 +1277,10 @@ def run_ai_helpers(args) -> int:
     from scripts.brief import render_package
     from scripts.caption_lint import lint_package
 
+    if args.command == "archive-pack":
+        from scripts.archive_pack import main as archive_main
+        return archive_main((["--duplicates"] if args.duplicates else []) + list(args.packs)
+                            + (["--reason", args.reason] if args.reason else []) + (["--apply"] if args.apply else []))
     if args.command == "queue":
         states = [queue_state(p) for p in _queue_packages(args.date)]
         print(json.dumps(states, ensure_ascii=False, indent=2))
@@ -1405,6 +1409,12 @@ def main():
 
     q = sub.add_parser("queue", help="แสดงว่า package ไหนรออะไร (AI caption/brief, Codex, STP)")
     q.add_argument("--date", help="วันโพสต์ YYYY-MM-DD (default: ทุก handoff)")
+
+    ap_ = sub.add_parser("archive-pack", help="ย้าย pack ที่ไม่ใช้ไป output/archive/<reason>/ (ไม่ลบ; default dry-run)")
+    ap_.add_argument("packs", nargs="*")
+    ap_.add_argument("--reason", choices=("duplicate", "dropped", "stale"))
+    ap_.add_argument("--duplicates", action="store_true", help="สำเนา prepare-* ของ pack ที่ published/scheduled แล้ว")
+    ap_.add_argument("--apply", action="store_true", help="ย้ายจริง")
 
     lc = sub.add_parser("lint-caption", help="ตรวจ format caption.txt (CTA, hashtag, banned, emoji)")
     lc.add_argument("--package", required=True, nargs="+", help="package dir(s)")
@@ -1538,7 +1548,7 @@ def main():
         results = [stage_rules.check_pack(Path(p)) for p in args.package]
         print(json.dumps(results, ensure_ascii=False, indent=2))
         raise SystemExit(0 if all(r["ok"] for r in results) else 1)
-    if args.command in ("queue", "lint-caption", "render-brief"):
+    if args.command in ("queue", "archive-pack", "lint-caption", "render-brief"):
         raise SystemExit(run_ai_helpers(args))
     if args.command == "ab-report":
         ab_print_report()

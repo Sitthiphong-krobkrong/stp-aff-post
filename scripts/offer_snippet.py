@@ -90,8 +90,10 @@ def parse_force(spec: str, variant: str | None = None) -> list[str]:
 
 
 def _pack_files(root: Path) -> list[Path]:
+    from scripts.archive_pack import duplicate_prepare_copies
+    dups = set(duplicate_prepare_copies(root))  # สำเนาของ pack ที่ published/scheduled แล้ว ไม่ต้องสร้าง link ซ้ำ
     return list((root / "ready-to-post").glob("*/product.json")) + \
-        list((root / "research" / "01-scrapes").glob("prepare-*/*/product.json"))
+        [f for f in (root / "research" / "01-scrapes").glob("prepare-*/*/product.json") if f.parent not in dups]
 
 
 def packs_needing_refresh(root: Path = Path("output"), within_days: int | None = None,
@@ -109,8 +111,11 @@ def packs_needing_refresh(root: Path = Path("output"), within_days: int | None =
             continue
         if hi is not None and not (lo <= date.fromisoformat(j["target_post_date"]) <= hi):
             continue  # โหมด --week: เฉพาะ pack ที่โพสต์ภายใน N วัน
+        parts = (j.get("affiliate_link") or "").rstrip("/").split("/")
+        shop = str(j.get("shop_id") or "") or (parts[-2] if len(parts) >= 2 else "")
+        if not shop:
+            continue  # ไม่มี shop_id และ link ว่าง (pack ที่ prepare ไม่สำเร็จ) — ข้าม ไม่ให้ทั้ง snippet พัง
         seen.add(iid)
-        shop = str(j.get("shop_id") or "") or j.get("affiliate_link", "").rstrip("/").split("/")[-2]
         force.append(parse_force(f"{iid}:{shop}:{j['product_type']}:{j['target_post_date']}", j.get("ab_variant")))
         backfill.append([iid, " ".join(str(j.get("name", "")).split()[:4])[:40]])
     return force, backfill
