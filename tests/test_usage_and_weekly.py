@@ -162,3 +162,11 @@ class ClickClassTest(unittest.TestCase):
         self.assertEqual(wr.classify_click(mk(13), when, rng), "real")
         self.assertEqual(wr.classify_click(mk(14), when, rng), "self")
         self.assertEqual(wr.classify_click(mk(13), None, rng), "other")
+
+
+class NotifyTextTest(unittest.TestCase):
+    def test_text(self):
+        posts = [{"views": 310, "clicks": 2, "variant": "A"}, {"views": None, "clicks": 1, "variant": "B"}]
+        self.assertEqual(wr.notify_text(posts), "2 โพสต์ | views 310 | คลิกคนอื่น 3 (A 2 / B 1)")
+        self.assertEqual(wr.notify_text([{"views": None, "clicks": 0, "variant": "-"}]), "1 โพสต์ | views - | คลิกคนอื่น 0 (A 0 / B 0)")
+        self.assertEqual(wr.notify_text([]), "ไม่มีโพสต์ในช่วงนี้")

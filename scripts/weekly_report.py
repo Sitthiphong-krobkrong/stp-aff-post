@@ -255,5 +255,15 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
     print(out)
     if notify:
         from scripts.lifecycle import notify as _notify
-        _notify("STP Picks", f"{'สรุปรายวัน' if daily else 'รายงานรายสัปดาห์'}พร้อมแล้ว ({len(posts)} โพสต์)")
+        _notify("STP Picks " + ("สรุปรายวัน" if daily else "รายสัปดาห์"), notify_text(posts))
     return 0
+
+
+def notify_text(posts: list[dict]) -> str:
+    """ข้อความสั้นสำหรับ notification (posts ต้องผ่าน build แล้วเพื่อให้มี views/clicks)"""
+    if not posts:
+        return "ไม่มีโพสต์ในช่วงนี้"
+    views = [p["views"] for p in posts if p.get("views") is not None]
+    ab = {v: sum(p["clicks"] for p in posts if p["variant"] == v) for v in ("A", "B")}
+    return (f"{len(posts)} โพสต์ | views {sum(views):,}" if views else f"{len(posts)} โพสต์ | views -") + \
+        f" | คลิกคนอื่น {sum(p['clicks'] for p in posts)} (A {ab['A']} / B {ab['B']})"
