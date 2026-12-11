@@ -33,7 +33,7 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -813,6 +813,9 @@ def status():
     except Exception as exc:  # noqa: BLE001 - แผนล้มเหลวต้องไม่ทำให้ status เดิมพัง
         print(f"(pack plan unavailable: {exc})\n")
 
+    for j in stale_jobs():
+        print(f"WARNING: launchd job ไม่รันเกิน {HEARTBEAT_MAX_HOURS} ชม.: {j}\n")
+
     # Handoff files
     print("=== Handoff Files ===")
     if HANDOFF_DIR.exists():
@@ -998,6 +1001,29 @@ def check_candidate(item_id: str, product_type: str) -> bool:
 
 LIFECYCLE_COMMANDS = ("mark-scheduled", "mark-published", "check-ready", "import-reports")
 IMPORT_STATE_PATH = Path("output/.state/imported_reports.json")
+
+
+HEARTBEAT_PATH = Path("output/logs/last_run.json")
+HEARTBEAT_MAX_HOURS = 26  # job รายวัน: เก่ากว่านี้ = launchd ไม่ได้รัน
+
+
+def _heartbeat(job: str) -> None:
+    """บันทึกเวลารัน job สำเร็จล่าสุด (launchd ล้มเงียบ -> status เตือน)"""
+    HEARTBEAT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(HEARTBEAT_PATH.read_text(encoding="utf-8")) if HEARTBEAT_PATH.exists() else {}
+    data[job] = datetime.now(ZoneInfo("Asia/Bangkok")).isoformat(timespec="seconds")
+    HEARTBEAT_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def stale_jobs(now: datetime | None = None) -> list[str]:
+    if not HEARTBEAT_PATH.exists():
+        return []
+    now = now or datetime.now(ZoneInfo("Asia/Bangkok"))
+    out = []
+    for job, ts in json.loads(HEARTBEAT_PATH.read_text(encoding="utf-8")).items():
+        if job in ("check-ready", "mark-published") and now - datetime.fromisoformat(ts) > timedelta(hours=HEARTBEAT_MAX_HOURS):
+            out.append(f"{job} (last {ts})")
+    return out
 
 
 def run_lifecycle(args) -> int:
@@ -1387,7 +1413,9 @@ def main():
         return 0
 
     if args.command in LIFECYCLE_COMMANDS:
-        raise SystemExit(run_lifecycle(args))
+        code = run_lifecycle(args)
+        _heartbeat(args.command)
+        raise SystemExit(code)
     if args.command == "check-candidate":
         passed = check_candidate(args.item_id, args.product_type)
         raise SystemExit(0 if passed else 1)
