@@ -114,7 +114,9 @@ def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None
         if not p["fb_id"]:
             continue
         rec: dict = {"fetched": datetime.now(TZ).isoformat(timespec="seconds")}
-        r = s.get(f"{GRAPH}/{ver}/{p['fb_id']}", timeout=30, params={
+        # Graph API ต้องใช้ {page_id}_{post_id}; id เปล่าได้ error #12
+        gid = p["fb_id"] if "_" in p["fb_id"] else f"{pid}_{p['fb_id']}"
+        r = s.get(f"{GRAPH}/{ver}/{gid}", timeout=30, params={
             "fields": "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares",
             "access_token": tok}).json()
         if "error" not in r:
@@ -122,7 +124,7 @@ def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None
             rec["comments"] = (r.get("comments") or {}).get("summary", {}).get("total_count")
             rec["shares"] = (r.get("shares") or {}).get("count", 0)
         for metric in VIEW_METRICS:
-            ir = s.get(f"{GRAPH}/{ver}/{p['fb_id']}/insights", timeout=30,
+            ir = s.get(f"{GRAPH}/{ver}/{gid}/insights", timeout=30,
                        params={"metric": metric, "access_token": tok}).json()
             vals = (ir.get("data") or [{}])[0].get("values") if "error" not in ir else None
             if vals:
