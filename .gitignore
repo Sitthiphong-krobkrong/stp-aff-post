@@ -32,3 +32,8 @@ stp_aff_post.egg-info/
 
 # Machine-written usage log
 data/usage_log.jsonl
+
+# Local-only assets / backups
+assets/rooms/archive/
+assets/rooms/review.jpg
+docs/branch-backup-*.txt
