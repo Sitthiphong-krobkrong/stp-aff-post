@@ -24,7 +24,7 @@ mkdir -p "$REPO/output/logs"
 for src in "$REPO"/ops/launchd/*.plist; do
   label="$(basename "$src" .plist)"
   dest="$AGENTS_DIR/$label.plist"
-  rendered="$(sed -e "s|__REPO__|$REPO|g" -e "s|__PYTHON__|$PYTHON|g" "$src")"
+  rendered="$(sed -e "s|__REPO__|$REPO|g" -e "s|__PYTHON__|$PYTHON|g" -e "s|__HOME__|$HOME|g" "$src")"
   if [[ $DRY_RUN -eq 1 ]]; then
     echo "[dry-run] $label -> $dest"
     printf '%s\n' "$rendered" | plutil -lint - >/dev/null && echo "  plist OK"

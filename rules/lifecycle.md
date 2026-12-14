@@ -22,6 +22,7 @@
 |---|---|---|
 | `com.stp.picks.daily-shortlist` | 07:30 | `pipeline.py daily-shortlist --days-ahead 7 --min-days-left 4 --veto-hours 12 --mode first_sale --notify` |
 | `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` แจ้งเตือนถ้ารอบไหนยังไม่มี package (เช็ค cookie สดเอง: `--check-cookie`) |
+| `com.stp.picks.reel-watch` | เมื่อ folder video-aff เปลี่ยน + ทุก 15 นาที | `reel_watch.py` คลิป Flow -> match pack -> 1080x1920 + caption -> `fb_post.py reel` 22:00 (ตั้งจริงเมื่อ `REEL_AUTO_LIVE=1`; ไม่มีลิงก์ -V = ไม่โพสต์ แจ้ง STP) |
 | `com.stp.picks.daily-report` | 08:00 | `pipeline.py weekly-report --daily --fetch --notify` |
 | `com.stp.picks.dashboard-sync` | 08:15 | `scripts/dashboard_sync.py` |
 | `com.stp.picks.weekly-report` | จันทร์ 09:00 | `pipeline.py weekly-report --fetch --notify` |

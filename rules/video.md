@@ -25,3 +25,10 @@
   - `fb_post.py reel` ใช้ `reel_caption` (แทนลิงก์รูปด้วย -V) และ fail closed ถ้าไม่มี/Sub ID ไม่ลงท้าย -V; โพสต์รูปห้ามใช้ -V (`sub_id_problem`)
   - -V ไม่เข้า A/B และ auto-tune; weekly report ตาราง 2b แยก รูป A / รูป B / FB Reels + Flow credits (default 50/คลิป, override `video_credits` ใน product.json) ต่อคลิก/ต่อ order
   - Shopee Video: ดู `videos/SHOPEE_VIDEO_CHECKLIST.md` (ติดสินค้าในแอป ยอดอยู่ในระบบ Shopee ไม่มี Sub ID)
+- **Auto Reels จาก folder (`scripts/reel_watch.py`, launchd `com.stp.picks.reel-watch`):** STP ลากคลิป Flow ลง `~/Desktop/Personal/video-aff` (override `REEL_VIDEO_DIR`) แล้ว watcher ทำต่อเอง
+  - ตั้งชื่อไฟล์ให้มี product_type / slug ของ pack (เช่น `wall-shelf.mp4`) หรือ item_id; ไม่ตรงแต่มี pack `video_recommended` ที่ยังไม่มี Reel ตัวเดียวจะใช้ตัวนั้น; กำกวม = ไม่เดา แจ้ง STP
+  - ผ่าน QA (`video_ingest.check`) -> transcode 1080x1920 -> `output/shopee-video/<date>-<slug>.mp4` + `<pack>/video.mp4` + `.shopee.txt` + `.facebook.txt` (caption จาก pack แทนลิงก์ด้วย -V, ผ่าน caption lint)
+  - ไม่มีลิงก์ -V = ห้ามโพสต์; watcher ตั้ง `reel_planned` ใน product.json (ให้ `offer_snippet.py --week/--videos` ใส่ลิงก์ -V), สร้าง snippet แล้วแจ้ง STP คำสั่ง copy-paste; หลัง `offer_apply.py` รอบถัดไปไปต่อเอง
+  - slot = 22:00 ว่างถัดไป (`fb_post.py reel --date`); guard เดิมของ fb_post ยังอยู่ครบ (ไม่ตั้งซ้ำ, Sub ID -V, หน้าต่าง 10 นาที-30 วัน)
+  - ตั้งเวลา Facebook จริงเฉพาะเมื่อ `REEL_AUTO_LIVE=1` ใน `.env` (ไม่มี = dry-run + แจ้ง ntfy พร้อมคำสั่ง `--live`); ปักตะกร้า/ป้าย AI ยังเป็นงาน STP (`MANUAL_TODO`)
+  - state: `output/.handoff/reel_watch.json`; log: `output/logs/com.stp.picks.reel-watch.log`

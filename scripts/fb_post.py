@@ -21,7 +21,7 @@ Reels — อ้างอิง Reels Publishing API (/{page}/video_reels):
 
 Usage:
     python3 scripts/fb_post.py photos --package output/ready-to-post/2026-12-14_1200-hoco-gps
-    python3 scripts/fb_post.py reel --package <dir> --video <file.mp4> [--time 22:00]
+    python3 scripts/fb_post.py reel --package <dir> --video <file.mp4> [--time 22:00] [--date YYYY-MM-DD]
     เพิ่ม --live เพื่อยิงจริง (ต้องได้ OK จาก STP ก่อน)
 """
 
@@ -68,12 +68,13 @@ def load_env(path: Path = Path(".env")) -> dict[str, str]:
     return env
 
 
-def package_time(pkg: Path, override_hhmm: str | None = None) -> datetime:
+def package_time(pkg: Path, override_hhmm: str | None = None, override_date: str | None = None) -> datetime:
     m = _PKG_RE.match(pkg.name)
     if not m:
         raise ValueError(f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}")
     hh, mm = (override_hhmm.split(":") if override_hhmm else (m.group(2), m.group(3)))
-    return datetime.fromisoformat(f"{m.group(1)}T{int(hh):02d}:{int(mm):02d}").replace(tzinfo=TZ)
+    day = override_date or m.group(1)  # Reels เลื่อนวันได้ (slot 22:00 ว่างถัดไป) — ยังผ่าน check_window
+    return datetime.fromisoformat(f"{day}T{int(hh):02d}:{int(mm):02d}").replace(tzinfo=TZ)
 
 
 def check_window(when: datetime, now: datetime | None = None) -> None:
@@ -291,10 +292,10 @@ def photo_plan(pkg: Path, page_id: str, version: str, now: datetime | None = Non
 
 
 def reel_plan(pkg: Path, video: Path, page_id: str, version: str, hhmm: str = "22:00",
-              now: datetime | None = None) -> dict:
+              now: datetime | None = None, day: str | None = None) -> dict:
     if not video.exists():
         raise ValueError(f"ไม่พบไฟล์ video: {video}")
-    when = package_time(pkg, hhmm)
+    when = package_time(pkg, hhmm, day)
     check_window(when, now)
     base = f"{GRAPH}/{version}/{page_id}/video_reels"
     return {
@@ -395,6 +396,7 @@ def main() -> int:
     rl.add_argument("--package", required=True)
     rl.add_argument("--video", required=True)
     rl.add_argument("--time", default="22:00")
+    rl.add_argument("--date", default=None, help="YYYY-MM-DD เลื่อนวัน Reels (default = วันของ package)")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
     al = sub.add_parser("ai-label", help="ติดป้าย AI ซ้ำเฉพาะโพสต์ที่สร้างแล้ว (ใช้ id เดิมใน post.json ไม่สร้างโพสต์ใหม่)")
@@ -424,7 +426,7 @@ def main() -> int:
         return _retry_ai_label(pkg, env, page_id, version, args.live)
     try:
         plan = (photo_plan(pkg, page_id, version) if args.kind == "photos"
-                else reel_plan(pkg, Path(args.video), page_id, version, args.time))
+                else reel_plan(pkg, Path(args.video), page_id, version, args.time, day=args.date))
         prev = already_scheduled(pkg, args.kind)
         if prev:
             hint = f" — ป้าย AI ค้าง ใช้ ai-label --package {pkg} --live" if _label_pending(pkg) else ""

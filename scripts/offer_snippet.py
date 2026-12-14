@@ -129,7 +129,8 @@ def _video_pack_dirs(root: Path) -> list[Path]:
 
 def video_packs_needing_link(root: Path = Path("output"), within_days: int | None = None,
                              today: date | None = None) -> list[list[str]]:
-    """pack ที่ vss เลือกเป็น video candidate (video_recommended) แต่ยังไม่มี Sub ID -V → force spec (V)
+    """pack ที่ vss เลือกเป็น video candidate (video_recommended) หรือมีคลิปจริงแล้ว (reel_planned, reel_watch.py ตั้ง)
+    แต่ยังไม่มี Sub ID -V → force spec (V)
     วันของ Sub ID = วันโพสต์ของ pack (Reels 22:00 วันเดียวกับรูป)"""
     out, seen = [], set()
     lo = today or date.today()
@@ -137,7 +138,7 @@ def video_packs_needing_link(root: Path = Path("output"), within_days: int | Non
     for d in sorted(_video_pack_dirs(root)):
         j = json.loads((d / "product.json").read_text(encoding="utf-8"))
         iid = str(j.get("item_id", ""))
-        if not iid or iid in seen or not j.get("video_recommended") or j.get("video_sub_id") \
+        if not iid or iid in seen or not (j.get("video_recommended") or j.get("reel_planned")) or j.get("video_sub_id") \
                 or not j.get("target_post_date") or not j.get("product_type"):
             continue
         if not (lo <= date.fromisoformat(j["target_post_date"]) <= (hi or date.max)):

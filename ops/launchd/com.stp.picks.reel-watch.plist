@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ / __HOME__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<!-- เฝ้า ~/Desktop/Personal/video-aff: คลิปใหม่ -> match pack -> 1080x1920 -> caption -> fb_post reel 22:00
+     ตั้งเวลา Facebook จริงเมื่อมี REEL_AUTO_LIVE=1 ใน .env เท่านั้น (ไม่มี = dry-run + แจ้งเตือน) -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stp.picks.reel-watch</string>
+  <key>ProgramArguments</key><array>
+    <string>__PYTHON__</string><string>scripts/reel_watch.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONIOENCODING</key><string>utf-8</string>
+  </dict>
+  <key>WatchPaths</key><array><string>__HOME__/Desktop/Personal/video-aff</string></array>
+  <!-- WatchPaths ไม่ทำงานถ้า folder ยังไม่มี/ไฟล์ยังนิ่งไม่ถึง 45 วินาที: poll ทุก 15 นาทีด้วย -->
+  <key>StartInterval</key><integer>900</integer>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.reel-watch.log</string>
+  <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.reel-watch.log</string>
+</dict>
+</plist>
