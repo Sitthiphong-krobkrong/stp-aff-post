@@ -33,8 +33,8 @@ class SyncPackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             r = drive_sync.sync_pack(make_pack(Path(t)), runner=runner, base="gd:f")
         self.assertTrue(r["ok"])
-        self.assertEqual(r["uploaded"], list(IMAGE_NAMES))
-        self.assertEqual([c[-1] for c in calls], [f"gd:f/2026-12-20_1200-test/{n}" for n in IMAGE_NAMES])
+        self.assertEqual(r["uploaded"][:4], list(IMAGE_NAMES))
+        self.assertEqual([c[-1] for c in calls][:4], [f"gd:f/2026-12-20_1200-test/{n}" for n in IMAGE_NAMES])
         self.assertTrue(all(c[:2] == ["rclone", "copyto"] for c in calls))
 
     def test_only_pre_overlay_images_uploaded(self):
@@ -43,7 +43,22 @@ class SyncPackTest(unittest.TestCase):
             pack = make_pack(Path(t))
             (pack / "annotated").mkdir()
             drive_sync.sync_pack(pack, runner=lambda a, **k: calls.append(a) or SimpleNamespace(returncode=0, stderr=""), base="gd:f")
-        self.assertTrue(all("/generated/" in c[2] for c in calls))
+        self.assertTrue(all("/generated/" in c[2] for c in calls[:4]))
+
+    def test_prompt_and_reel_caption_uploaded(self):
+        sent = {}
+
+        def runner(argv, **k):
+            sent[argv[-1].rsplit("/", 1)[-1]] = Path(argv[2]).read_text(encoding="utf-8") if Path(argv[2]).exists() else ""
+            return SimpleNamespace(returncode=0, stderr="")
+        with tempfile.TemporaryDirectory() as t:
+            pack = make_pack(Path(t))
+            (pack / "caption.txt").write_text("hook\n• a\n", encoding="utf-8")
+            r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
+        self.assertTrue(r["ok"])
+        self.assertIn("prompt.txt", r["uploaded"])
+        self.assertIn("reel-caption.txt", r["uploaded"])
+        self.assertIn("hook", sent["reel-caption.txt"])
 
     def test_missing_image_fails_soft(self):
         with tempfile.TemporaryDirectory() as t:

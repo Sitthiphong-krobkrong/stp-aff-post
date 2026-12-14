@@ -17,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -35,6 +36,27 @@ def dest_base() -> str:
     remote = load_env_value("DRIVE_REMOTE") or DEFAULT_REMOTE
     folder = (load_env_value("DRIVE_FOLDER") or DEFAULT_FOLDER).strip("/")
     return f"{remote.rstrip(':')}:{folder}"
+
+
+def text_files(pack: Path) -> dict[str, str]:
+    """ไฟล์ข้อความประกอบ: prompt.txt (Flow master prompt) + reel-caption.txt (caption Reels + ลิงก์ -V ถ้ามี); ไม่ raise"""
+    out: dict[str, str] = {}
+    try:
+        from scripts.video_flow import master_prompt
+        out["prompt.txt"] = master_prompt() + "\n"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        prod = json.loads((pack / "product.json").read_text(encoding="utf-8"))
+        if prod.get("video_affiliate_link"):
+            from scripts.fb_post import reel_caption
+            out["reel-caption.txt"] = reel_caption(pack).strip() + "\n"
+        elif (pack / "caption.txt").is_file():
+            out["reel-caption.txt"] = ("(ยังไม่มีลิงก์ -V: รัน offer_snippet.py --videos ก่อนโพสต์ Reels)\n\n"
+                                       + (pack / "caption.txt").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
@@ -59,6 +81,13 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
                 res["error"] = f"{img.name}: {(proc.stderr or '').strip()[-160:]}"
                 return res
             res["uploaded"].append(img.name)
+        with tempfile.TemporaryDirectory() as td:  # ข้อความเป็น best-effort: ล้มไม่ทำให้ pack fail
+            for name, body in text_files(pack).items():
+                f = Path(td) / name
+                f.write_text(body, encoding="utf-8")
+                argv = ["rclone", "copyto", str(f), f"{base}/{pack.name}/{name}"] + (["--dry-run"] if dry_run else [])
+                if runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S).returncode == 0:
+                    res["uploaded"].append(name)
     except (subprocess.TimeoutExpired, OSError) as exc:
         res["error"] = type(exc).__name__
         return res
