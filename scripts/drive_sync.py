@@ -1,0 +1,141 @@
+"""
+drive_sync — อัปโหลดรูป 4 ใบแบบไม่มีตัวหนังสือ (generated/) ของแต่ละ pack ขึ้น Google Drive ผ่าน rclone
+เพื่อให้ STP ทำ Reel ใน Flow จากมือถือได้แม้ Mac ปิด/sleep
+
+Usage:
+    python3 scripts/drive_sync.py --package output/ready-to-post/<pack> [...]
+    python3 scripts/drive_sync.py --all-pending [--days 7]     # ready-to-post + scheduled ที่ยังไม่ถึงวันโพสต์
+    python3 scripts/drive_sync.py --check                      # ทดสอบ rclone + remote
+
+Env (.env git-ignored): DRIVE_REMOTE (default gdrive), DRIVE_FOLDER (default stp-picks-flow)
+rclone config อยู่ที่ Mac (~/.config/rclone) ไม่เข้า git. Fail-soft: ล้มแล้วคืน ok=False ไม่ raise ไม่บล็อก pipeline
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.notify import load_env_value, notify
+from scripts.prepare_assets import IMAGE_NAMES
+
+DEFAULT_REMOTE = "gdrive"
+DEFAULT_FOLDER = "stp-picks-flow"
+FILE_TIMEOUT_S = 300
+_PACK_DIRS = ("ready-to-post", "scheduled")
+
+
+def dest_base() -> str:
+    remote = load_env_value("DRIVE_REMOTE") or DEFAULT_REMOTE
+    folder = (load_env_value("DRIVE_FOLDER") or DEFAULT_FOLDER).strip("/")
+    return f"{remote.rstrip(':')}:{folder}"
+
+
+def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
+    """copy 4 รูป generated/ -> <base>/<pack.name>/; คืน {pack, ok, uploaded, error}; ไม่ raise"""
+    res = {"pack": pack.name, "ok": False, "uploaded": [], "error": ""}
+    imgs = [pack / "generated" / n for n in IMAGE_NAMES]
+    missing = [i.name for i in imgs if not i.is_file()]
+    if missing:
+        res["error"] = "missing: " + ",".join(missing)
+        return res
+    if runner is subprocess.run and not shutil.which("rclone"):
+        res["error"] = "rclone_not_installed"
+        return res
+    base = base or dest_base()
+    try:
+        for img in imgs:
+            argv = ["rclone", "copyto", str(img), f"{base}/{pack.name}/{img.name}"]
+            if dry_run:
+                argv.append("--dry-run")
+            proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
+            if proc.returncode != 0:
+                res["error"] = f"{img.name}: {(proc.stderr or '').strip()[-160:]}"
+                return res
+            res["uploaded"].append(img.name)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        res["error"] = type(exc).__name__
+        return res
+    res["ok"] = True
+    return res
+
+
+def pending_packs(root: Path = Path("output"), days: int = 7, today: date | None = None) -> list[Path]:
+    """pack ใน ready-to-post/scheduled ที่ target_post_date อยู่ในช่วง today..today+days"""
+    lo = today or date.today()
+    hi = lo + timedelta(days=days)
+    out = []
+    for sub in _PACK_DIRS:
+        for pj in sorted((root / sub).glob("*/product.json")):
+            try:
+                td = json.loads(pj.read_text(encoding="utf-8")).get("target_post_date")
+                if td and lo <= date.fromisoformat(td) <= hi:
+                    out.append(pj.parent)
+            except (OSError, ValueError):
+                continue
+    return out
+
+
+def sync_packs(packs: list[Path], *, notify_fn=notify, runner=subprocess.run, dry_run: bool = False) -> dict:
+    """sync หลาย pack + ntfy 1 ครั้ง; ไม่ raise (เรียกจาก background job ได้เลย)"""
+    summary = {"ok": [], "failed": {}}
+    try:
+        for p in packs:
+            r = sync_pack(p, runner=runner, dry_run=dry_run)
+            if r["ok"]:
+                summary["ok"].append(r["pack"])
+            else:
+                summary["failed"][r["pack"]] = r["error"]
+        if packs and not dry_run:
+            if summary["ok"]:
+                notify_fn("STP Picks: รูปขึ้น Drive แล้ว",
+                          f"{len(summary['ok'])} pack พร้อมทำ Reel จากมือถือ: " + ", ".join(summary["ok"])[:200],
+                          tags="cloud")
+            if summary["failed"]:
+                notify_fn("STP Picks: อัปโหลด Drive ไม่สำเร็จ",
+                          "; ".join(f"{k}: {v}" for k, v in summary["failed"].items())[:300], tags="warning")
+    except Exception as exc:  # noqa: BLE001 - fail-soft
+        summary["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    return summary
+
+
+def check(runner=subprocess.run) -> tuple[bool, str]:
+    if runner is subprocess.run and not shutil.which("rclone"):
+        return False, "ไม่พบ rclone (brew install rclone)"
+    base = dest_base()
+    try:
+        proc = runner(["rclone", "lsd", base.split(":")[0] + ":"], capture_output=True, text=True, timeout=60)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, type(exc).__name__
+    return proc.returncode == 0, (f"OK -> {base}" if proc.returncode == 0 else (proc.stderr or "").strip()[-200:])
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--package", nargs="+", type=Path)
+    ap.add_argument("--all-pending", action="store_true")
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args(argv)
+    if a.check:
+        ok, msg = check()
+        print(msg)
+        return 0 if ok else 1
+    packs = list(a.package or []) + (pending_packs(days=a.days) if a.all_pending else [])
+    if not packs:
+        print("ระบุ --package <dir> หรือ --all-pending")
+        return 2
+    s = sync_packs(packs, dry_run=a.dry_run)
+    print(json.dumps(s, ensure_ascii=False, indent=2))
+    return 1 if s["failed"] or s.get("error") else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

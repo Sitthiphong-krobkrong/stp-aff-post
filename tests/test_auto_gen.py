@@ -53,10 +53,21 @@ class StageTest(unittest.TestCase):
                     patch.object(auto_gen, "_checks", return_value={"images": True}), \
                     patch.object(auto_gen, "stage_pre_qa", return_value=([pack], [])), \
                     patch.object(auto_gen, "stage_qa", return_value=[pack]):
-                res = auto_gen.run([h], notify_fn=lambda *a, **k: sent.append(a))
+                drive_calls = []
+                res = auto_gen.run([h], notify_fn=lambda *a, **k: sent.append(a),
+                                   drive_fn=lambda ps, **k: drive_calls.append(ps))
+        self.assertEqual(drive_calls, [[pack]])
         self.assertEqual(res["reviewed"], 1)
         self.assertEqual(len(sent), 1)
         self.assertIn("approve", sent[0][0])
+
+    def test_drive_failure_never_blocks_run(self):
+        sent = []
+        with tempfile.TemporaryDirectory() as t, patch.object(auto_gen, "LOG", Path(t) / "log.jsonl"):
+            def boom(*a, **k):
+                raise RuntimeError("rclone exploded")
+            auto_gen._drive_upload([Path(t)], lambda *a, **k: sent.append(a), boom)
+        self.assertEqual(sent, [])
 
     def test_run_never_raises(self):
         sent = []

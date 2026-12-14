@@ -1470,6 +1470,13 @@ def main():
     rc = sub.add_parser("room-check", help="เทียบรูป 4 ใบกับ room plate + กันเอง (histogram/warmth) flag ใบที่ฉากหลุด")
     rc.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
+    dsy = sub.add_parser("drive-sync", help="อัปรูป 4 ใบไม่มีตัวหนังสือของ pack ขึ้น Google Drive (rclone) ไว้ทำ Reel จากมือถือ")
+    dsy.add_argument("--package", nargs="+", help="package dir(s)")
+    dsy.add_argument("--all-pending", action="store_true", help="ทุก pack ใน ready-to-post/scheduled ที่ยังไม่ถึงวันโพสต์")
+    dsy.add_argument("--days", type=int, default=7)
+    dsy.add_argument("--dry-run", action="store_true")
+    dsy.add_argument("--check", action="store_true", help="ทดสอบ rclone + remote")
+
     vp = sub.add_parser("video-pick", help="เลือก video candidate 1 ตัว/วันด้วย VSS → video-candidate.md")
     vp.add_argument("--date", required=True, help="วันโพสต์ YYYY-MM-DD")
     vp.add_argument("--dry-run", action="store_true")
@@ -1590,6 +1597,11 @@ def main():
             raise SystemExit("ระบุ pack หรือ --date")
         sys.argv = ["video_prompt"] + ([args.pack] if args.pack else ["--date", args.date])
         raise SystemExit(video_prompt.main())
+    if args.command == "drive-sync":
+        from scripts import drive_sync
+        argv_ = ["--days", str(args.days)] + (["--package", *args.package] if args.package else [])
+        argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check)) if on]
+        raise SystemExit(drive_sync.main(argv_))
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow
         print(write_video_flow(Path(args.pack)))

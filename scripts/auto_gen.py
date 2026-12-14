@@ -15,6 +15,7 @@ Flow:
       |- pre_qa (script) -> ใบที่ flag gen ใหม่ 1 รอบ -> ยังไม่ผ่าน = ตัดออกจากรอบนี้ + ntfy
       |- [claude sonnet #2] visual QA + callout + overlay ทุก pack ที่ผ่าน pre-QA
       |- review_sheet --notify
+      |- drive_sync: รูป generated/ 4 ใบ -> Google Drive (rclone, fail-soft)
 """
 
 from __future__ import annotations
@@ -167,7 +168,17 @@ def stage_qa(packs: list[Path], ai=run_claude) -> list[Path]:
             and all((p / "annotated" / n).exists() for n in IMAGE_NAMES)]
 
 
-def run(handoffs: list[Path], *, use_ai: bool = True, ai=run_claude, notify_fn=None, gen_runner=None) -> dict:
+def _drive_upload(packs: list[Path], notify_fn, drive_fn=None) -> None:
+    """อัปรูปไม่มีตัวหนังสือขึ้น Drive (fail-soft: ห้ามกระทบ pipeline)"""
+    try:
+        if drive_fn is None:
+            from scripts.drive_sync import sync_packs as drive_fn
+        drive_fn(packs, notify_fn=notify_fn)
+    except Exception as exc:  # noqa: BLE001
+        log_event("drive_sync", ok=False, error=f"{type(exc).__name__}: {exc}"[:200])
+
+
+def run(handoffs: list[Path], *, use_ai: bool = True, ai=run_claude, notify_fn=None, gen_runner=None, drive_fn=None) -> dict:
     """pipeline ทั้งชุด; ไม่ raise (job background) — คืนสรุปให้ log"""
     if notify_fn is None:
         from scripts.notify import notify as notify_fn
@@ -196,6 +207,7 @@ def run(handoffs: list[Path], *, use_ai: bool = True, ai=run_claude, notify_fn=N
                 notify_fn("STP Picks: รอ approve รูป", f"{len(done)} pack พร้อมรีวิว ตอบ ok หรือเลขแถวที่ต้องแก้",
                           tags="frame_with_picture", image=sheet)
                 summary["reviewed"] += len(done)
+                _drive_upload(done, notify_fn, drive_fn)
         if summary["held"]:
             notify_fn("STP Picks: pack ที่ค้าง", "; ".join(summary["held"])[:300], tags="warning")
     except Exception as exc:  # noqa: BLE001 - background job: แจ้งแล้วจบ ไม่ crash launchd
