@@ -1,0 +1,70 @@
+{
+  "base_rev": 0,
+  "created": "2026-12-14T09:00:09+07:00",
+  "hook_mix": {
+    "moment": 0.25,
+    "other": 0.25,
+    "recurring": 0.25,
+    "wish_but": 0.25
+  },
+  "slot_best": null,
+  "changed": false,
+  "evidence": {
+    "hook": {
+      "winner": null,
+      "reason": "มี arm ที่ข้อมูลพอ 0 (ต้อง >=2: โพสต์>=6, views>=1000, คลิก>=10)",
+      "table": {
+        "moment": {
+          "posts": 2,
+          "views": 70,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "wish_but": {
+          "posts": 1,
+          "views": 52,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "recurring": {
+          "posts": 1,
+          "views": 44,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "other": {
+          "posts": 2,
+          "views": 60,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        }
+      }
+    },
+    "slot": {
+      "winner": null,
+      "reason": "มี arm ที่ข้อมูลพอ 0 (ต้อง >=2: โพสต์>=6, views>=1000, คลิก>=10)",
+      "table": {
+        "12:00": {
+          "posts": 3,
+          "views": 136,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "21:00": {
+          "posts": 3,
+          "views": 90,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        }
+      }
+    }
+  },
+  "n_posts": 6,
+  "id": "2af796fa"
+}
