@@ -1,61 +1,43 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-12T01:47+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-15T08:38+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
 
 ### Git
-- branch: `main`
+- branch: `claude/project-thread-qal34x`
 - uncommitted:
 ```
- M .claude/skills/stp-qa-review/SKILL.md
- M config/room_plates.json
- M config/veto.json
  M data/ab_state.json
- M rules/lifecycle.md
- M rules/qa-package.md
- M rules/video.md
- M scripts/brief.py
- M scripts/fb_post.py
- M scripts/gen_images.py
- M scripts/install_launchd.sh
- M scripts/js/offer_scrape.js
- M scripts/offer_apply.py
- M scripts/offer_snippet.py
- M scripts/pipeline.py
- M tests/test_daily_shortlist.py
- M tests/test_gen_images.py
- M tests/test_offer_apply.py
- M tests/test_pipeline_helpers.py
-?? assets/rooms/archive/
-?? assets/rooms/review.jpg
-?? ops/launchd/com.stp.picks.reel-watch.plist
-?? scripts/reel_watch.py
-?? scripts/usage_log.py
-?? tests/test_reel_watch.py
+ M data/fb_insights.json
+ M scripts/drive_sync.py
+ M scripts/product_select.py
+ M scripts/reel_watch.py
+?? config/non_everyday.json
+?? data/tune_pending.json
 ```
-- unpushed:
-```
-77ef311 docs: update handoff with POC state and output archive
-2b75dcd feat: reduce operator time with review-sheet notify, snippet_open and flow_prep
-08e396b feat: add archive-pack and skip duplicate/blank-link packs in status and snippet
-```
+- unpushed: (none/unknown)
 - recent commits:
 ```
-77ef311 docs: update handoff with POC state and output archive
-2b75dcd feat: reduce operator time with review-sheet notify, snippet_open and flow_prep
-08e396b feat: add archive-pack and skip duplicate/blank-link packs in status and snippet
-ce53d59 docs: refresh handoff state and note .venv is ignored
-367eb87 docs: align README, lifecycle rules and CLAUDE.md with current code
+3d962b0 feat: upload Flow prompt and reel caption alongside images to Drive
+a1279db feat: sync text-free pack images to Google Drive via rclone
+dff450b chore: ignore room archive, review image and branch backup lists
+62bee7e chore: update ab_state and fb_insights data
+16f8569 feat: auto-schedule Reels from video-aff folder watcher
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: qa_overlay=1 (รวม 1 pack)
-  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: visual QA + callout + overlay แล้ว dry-run
-      $ python3 scripts/pipeline.py qa --help  # pack: output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-
+  batch: qa_overlay=2, caption=1 (รวม 3 pack)
+  [STP] shortlist 2026-12-19 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-19.png
+  [AI] 22276854284-[พร้อมส่งในไทย]-กระเป๋าเครื่องสำอาง-พร้อ: visual QA + callout + overlay แล้ว dry-run
+      $ python3 scripts/pipeline.py qa --help  # pack: output/research/01-scrapes/prepare-2026-12-19/22276854284-[พร้อมส่งในไทย]-กระเป๋าเครื่องสำอาง-พร้อ
+  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: เขียน caption
+      $ python3 scripts/pipeline.py lint-caption --package output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม- --sync
+  [AI] 25338497851-🔥จัดส่งทันที🔥ไฟ-led-ม่านตกแต่งรูปดาว-รูป: visual QA + callout + overlay แล้ว dry-run
+      $ python3 scripts/pipeline.py qa --help  # pack: output/research/01-scrapes/prepare-2026-12-19/25338497851-🔥จัดส่งทันที🔥ไฟ-led-ม่านตกแต่งรูปดาว-รูป
 
 === Handoff Files ===
   handoff-17dec-mop.json: 2 products, status=research_pending_manual_verification
@@ -73,13 +55,16 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
   handoff-2026-12-16.json: 2 products, status=research_pending_manual_verification
   handoff-2026-12-17.json: 2 products, status=research_pending_manual_verification
   handoff-2026-12-18.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-19.json: 1 products, status=research_pending_manual_verification
+  handoff-2026-12-19.json: 2 products, status=research_pending_manual_verification
   handoff-xf36-context.json: 2 products, status=research_pending_manual_verification
 
 === Candidates ===
-  2026-12-13: 1 candidates
-  2026-12-14: 1 candidates
+  2026-12-13: 1 candidates [STALE — archive or reschedule]
+  2026-12-14: 1 candidates [STALE — archive or reschedule]
   2026-12-15: 1 candidates
+  Stale:
+    02-candidates/2026-12-13/26235515484-vegetable-slicer
+    02-candidates/2026-12-14/43304958355-tyeso-tumbler
 
 === QA Pending ===
   (none)
@@ -87,17 +72,14 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
 === Ready to Post ===
 
 === Reels 22:00 ===
-  2026-12-14_1200-hoco-gps: candidate
   2026-12-15_1200-bomber-jacket: candidate
-  2026-12-17_2100-wall-shelf: candidate
+  2026-12-15_2100-xf36-earbuds: scheduled
+  2026-12-16_1200-homeberg-sharpener: candidate
+  2026-12-16_2100-roller-blind: scheduled
+  2026-12-17_2100-wall-shelf: scheduled
+  2026-12-18_1200-curtain-rod: candidate
 
 === Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===
-  2026-12-12_1200-drain-unclogger
-  2026-12-12_2100-bathroom-deodorizer
-  2026-12-13_1200-sy-coffee-table
-  2026-12-13_2100-dust-mite-spray
-  2026-12-14_1200-hoco-gps
-  2026-12-14_2100-bedside-pillow
   2026-12-15_1200-bomber-jacket
   2026-12-15_2100-xf36-earbuds
   2026-12-16_1200-homeberg-sharpener
@@ -107,19 +89,26 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
   2026-12-18_1200-curtain-rod
   2026-12-18_2100-solar-light
 
-=== Published (recent) ===
-  2026-12-09_1800-oscrop-cable
-  2026-12-10_0700-boomjoy-brush
-  2026-12-10_1200-lucky-home-organizer
-  2026-12-10_2100-nicron-flashlight
-... (+7 lines, run the command for full output)
+... (+12 lines, run the command for full output)
 ```
 
 ### Queue (ใครต้องทำอะไรต่อ)
 ```
 [
   {
-    "package": "output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-",
+    "package": "output/research/01-scrapes/prepare-2026-12-19/25338497851-🔥จัดส่งทันที🔥ไฟ-led-ม่านตกแต่งรูปดาว-รูป",
+    "checks": {
+      "ref_512": true,
+      "sub_id_link": true,
+      "caption": true,
+      "brief": true,
+      "offer_live": true,
+      "images": true
+    },
+    "next": "AI: visual QA + callout แล้ว overlay"
+  },
+  {
+    "package": "output/research/01-scrapes/prepare-2026-12-19/22276854284-[พร้อมส่งในไทย]-กระเป๋าเครื่องสำอาง-พร้อ",
     "checks": {
       "ref_512": true,
       "sub_id_link": true,
@@ -134,19 +123,27 @@ ce53d59 docs: refresh handoff state and note .venv is ignored
 ```
 
 ### Run-log ล่าสุด
-- 2026-12-12T01:41:18+07:00 pipeline queue ok 0.01s
-- 2026-12-12T01:41:36+07:00 pipeline queue ok 0.01s
-- 2026-12-12T01:41:36+07:00 pipeline status ok 0.04s
-- 2026-12-12T01:42:32+07:00 gen_images --handoff --run --resume ok 64.16s
-- 2026-12-12T01:42:42+07:00 pipeline room-check --package ok 0.13s
-- 2026-12-12T01:44:55+07:00 fb_post photos --package FAIL 0.0s
-- 2026-12-12T01:47:16+07:00 pipeline status ok 0.06s
-- 2026-12-12T01:47:16+07:00 pipeline queue ok 0.01s
+- 2026-12-15T08:36:47+07:00 pipeline status ok 0.13s
+- 2026-12-15T08:36:47+07:00 pipeline queue ok 0.01s
+- 2026-12-15T08:37:31+07:00 gen_images --handoff --run --resume ok 50.42s
+- 2026-12-15T08:38:20+07:00 pipeline qa --source --check-only ok 0.11s
+- 2026-12-15T08:38:21+07:00 pipeline qa --source --check-only ok 0.1s
+- 2026-12-15T08:38:22+07:00 pipeline queue --date ok 0.01s
+- 2026-12-15T08:38:38+07:00 pipeline status ok 0.1s
+- 2026-12-15T08:38:38+07:00 pipeline queue ok 0.01s
 
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
 ### งานที่ทำค้างอยู่ (work in progress)
+- 20 ธ.ค. (2026-12-15): ตั้งเวลาบน FB แล้ว (STP OK 15 ธ.ค.) `output/scheduled/2026-12-20_1200-water-bottle` (41500512144 caption B + -V link, Reels pick, drive-sync แล้ว) + `2026-12-20_2100-dog-toy` (27712271983 caption A)
+  - `prepare --items` สลับ slot เอง (ไม่ตามลำดับ --items) และทิ้ง product_type ว่าง -> แก้มือใน handoff + product.json; snippet ใช้ `offer_snippet.py --links-only --verify-force --force id:shop:type:date:A|B|V` -> `links-snippet-20dec.js`
+  - offer evidence = ราคาต่ำสุดจาก scrape (240/101, คอม 9%/7%); hero ของเล่นหมา v1 ลูกบอลใหญ่เกิน archive ไว้ `generated/archive/01-hero_v1.png`
+- 19 ธ.ค. (2026-12-15): 2 pack ใน `prepare-2026-12-19/` ตั้งเวลาบน FB แล้ว (STP OK 15 ธ.ค.) อยู่ใน `output/scheduled/2026-12-19_1200-led-star-curtain` + `2026-12-19_2100-makeup-bag`; validate-queue FAIL ab (A/A) รับทราบแล้ว
+  - 12:00 ไฟม่านดาว 25338497851 (Reels pick, มี -V link) / 21:00 กระเป๋าเครื่องสำอาง 22276854284; ทั้งคู่ ab_variant A (ไม่ได้ A/B วันนี้)
+  - offer evidence มาจาก `~/Downloads/offer-scrape-2026-12-15 (1).json` (API ไม่ส่งชื่อ model -> บันทึกราคาต่ำสุด 151/185, คอม 9%); เรียก offer list API ด้วย requests+cookie โดยตรงโดน 403 error 90309999 (anti-bot) ต้องผ่าน snippet ใน browser เท่านั้น
+  - กระเป๋า 02-close-up: ลบ mark เล็กบนขอบจอด้วย pixel fill (ต้นฉบับ `generated/archive/02-close-up_v2-premark.png`); 03-wide room-check flag แต่ดูตาแล้วห้องตรง (เป็นเพราะ wide เห็นผนัง/พื้นมาก)
+- commit+push แล้ว (STP สั่ง 15 ธ.ค.): everyday filter, drive _done/--mark-done/--reconcile, reel_watch mark done; merge เข้า main แล้ว (613 tests passed)
 - คลังห้อง (option B): เสร็จแล้ว (2026-12-12) plate v3 สไตล์ห้องจริง approve ครบ 5 ห้อง (commit `6246d25`); ยังไม่ได้ทดสอบ gen pack จริงด้วย plate ใหม่ ให้เช็ค scene ตรงกันทั้ง 4 รูปด้วย `room-check` ตอน pack แรก; อาจต้องระวังสัดส่วนสินค้า (เช่น ชั้นวางติดผนัง) เทียบห้อง
 - script ตัวเช็ค callout/สี ก่อนส่งรีวิว (overlay.py มี clamp ขอบแล้ว + auto_place_text/lint_arrow_callout เป็นตัวเสริม ยังไม่ต่อเข้า qa_assemble; auto-place ยังชอบวางทับสินค้า ใช้พิกัดมือเป็นค่าหลัก)
 - self_clicks.json: ยังค้าง (คลิกตัวเองทำให้ข้อมูล click เพี้ยน)
