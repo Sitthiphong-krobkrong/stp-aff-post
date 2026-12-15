@@ -25,7 +25,7 @@ MANUAL_TEMPLATE = (
     "### STP ตัดสินใจแล้วแต่ยังไม่อยู่ใน rules/\n- (ยังไม่ได้กรอก)\n\n"
     "### คำถามที่ยังรอ STP\n- (ไม่มี)\n"
 )
-MAX_SECTION_LINES = 60
+MAX_SECTION_LINES = 25
 
 
 def _run(args: list[str], cwd: Path = ROOT, timeout: int = 60) -> str:
@@ -72,12 +72,10 @@ def build(manual: str | None = None, now: datetime | None = None) -> str:
     now = now or datetime.now(TZ)
     py = sys.executable
     status = _run([py, "scripts/pipeline.py", "status"])
-    queue = _run([py, "scripts/pipeline.py", "queue"])
     branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
-    head = _run(["git", "log", "--oneline", "-5"])
+    head = _run(["git", "log", "--oneline", "-3"])
     dirty = _run(["git", "status", "--porcelain"])
     ahead = _run(["git", "log", "--oneline", "@{u}..HEAD"])
-    runs = tail_run_log()
     return "\n".join([
         "# HANDOFF — สถานะล่าสุดสำหรับ session ใหม่",
         "",
@@ -87,15 +85,13 @@ def build(manual: str | None = None, now: datetime | None = None) -> str:
         "## AUTO (จาก script)",
         "",
         f"### Git\n- branch: `{branch}`",
-        "- uncommitted:" + (("\n```\n" + _clip(dirty, 30) + "\n```") if dirty else " (clean)"),
+        "- uncommitted:" + (("\n```\n" + _clip(dirty, 10) + "\n```") if dirty else " (clean)"),
         "- unpushed:" + (("\n```\n" + _clip(ahead, 20) + "\n```") if ahead and not ahead.startswith("(") else " (none/unknown)"),
         "- recent commits:\n```\n" + head + "\n```",
         "",
         "### Pipeline status\n```\n" + _clip(status) + "\n```",
         "",
-        "### Queue (ใครต้องทำอะไรต่อ)\n```\n" + _clip(queue) + "\n```",
-        "",
-        "### Run-log ล่าสุด\n" + ("\n".join(f"- {r}" for r in runs) if runs else "- (ไม่มี)"),
+        "> queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)",
         "",
         "## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)",
         "",
