@@ -1,14 +1,55 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> trimmed 2026-12-15 (main e3fc031); regenerate ด้วย `python3 scripts/pipeline.py handoff`
-> session ใหม่: อ่านไฟล์นี้ แล้ว `pipeline.py status` + `pipeline.py queue` + `rules/core.md` + ไฟล์ stage ที่ทำ
-> ประวัติ/การตัดสินใจเก่า: `docs/history/handoff-2026-12-12-to-15.md` (ไม่ต้องอ่านทุกครั้ง)
+> generated 2026-12-15T09:28+07:00 โดย `python3 scripts/pipeline.py handoff`
+> session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
-## AUTO (จาก script — รันซ้ำเพื่อ refresh)
+## AUTO (จาก script)
 
-<!-- AUTO: รัน `python3 scripts/pipeline.py handoff` บน Mac เพื่อเติม git/status -->
+### Git
+- branch: `main`
+- uncommitted: (clean)
+- unpushed: (none/unknown)
+- recent commits:
+```
+e4aa1a2 docs: trim HANDOFF and archive history; slim handoff generator
+e3fc031 docs: update handoff for 19-20 Dec packs
+46185e6 chore(data): update ab_state, fb_insights and tune_pending
+```
 
-## MANUAL
+### Pipeline status
+```
+=== Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
+  batch: caption=1 (รวม 1 pack)
+  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: เขียน caption
+      $ python3 scripts/pipeline.py lint-caption --package output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม- --sync
+
+=== Handoff Files ===
+  handoff-17dec-mop.json: 2 products, status=research_pending_manual_verification
+  handoff-17dec-new.json: 2 products, status=research_pending_manual_verification
+  handoff-17dec-shelf.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-04.json: 3 products, status=ready_3_of_3
+  handoff-2026-12-06.json: 3 products, status=ready_3_of_3
+  handoff-2026-12-07.json: 3 products, status=qa-pending-offer-variant
+  handoff-2026-12-08.json: 3 products, status=research_pending_manual_verification
+  handoff-2026-12-09.json: 3 products, status=published_3_of_3_user_reported
+  handoff-2026-12-12.json: 2 products, status=scheduled_2_of_2_user_reported
+  handoff-2026-12-13.json: 1 products, status=research_pending_manual_verification
+  handoff-2026-12-14.json: 3 products, status=candidates_link_verified
+  handoff-2026-12-15.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-16.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-17.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-18.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-19.json: 2 products, status=research_pending_manual_verification
+  handoff-2026-12-20.json: 2 products, status=research_pending_manual_verification
+  handoff-xf36-context.json: 2 products, status=research_pending_manual_verification
+
+... (+47 lines, run the command for full output)
+```
+
+> queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)
+
+## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
+
 <!-- MANUAL:START -->
 ### สถานะ (15 ธ.ค.)
 - ตั้งเวลาบน FB แล้วถึง 20 ธ.ค.: 19 ธ.ค. 12:00 ไฟม่านดาว (Reels pick, -V) / 21:00 กระเป๋าเครื่องสำอาง; 20 ธ.ค. 12:00 ขวดน้ำ 4L (B, -V) / 21:00 MOMOVIDA ของเล่นหมา (A)
