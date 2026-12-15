@@ -260,6 +260,17 @@ def auto_live() -> bool:
 
 # ---------- main flow ----------
 
+def _drive_done(pack: Path, entry: dict) -> None:
+    """คลิปลงแล้ว = pack นี้ทำ Reel เสร็จ -> ย้ายโฟลเดอร์บน Drive ไป _done/ (fail-soft, ไม่บล็อก flow)"""
+    if entry.get("drive_done"):
+        return
+    try:
+        from scripts.drive_sync import mark_done
+        entry["drive_done"] = bool(mark_done(pack.name)["ok"])
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _notify_once(entry: dict, event: str, title: str, msg: str, dry: bool) -> None:
     if event in entry.setdefault("notified", []):
         return
@@ -318,6 +329,7 @@ def process(clip: Path, entry: dict, root: Path, live: bool, dry: bool, today: d
         prod["reel_planned"] = True
         _write(pack / "product.json", prod)
     entry["out"] = str(out)
+    _drive_done(pack, entry)
 
     cap, reason = facebook_text(pack)
     if cap is None and reason == "no_link":

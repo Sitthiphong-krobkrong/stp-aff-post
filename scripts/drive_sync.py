@@ -30,6 +30,7 @@ DEFAULT_REMOTE = "gdrive"
 DEFAULT_FOLDER = "stp-picks-flow"
 FILE_TIMEOUT_S = 300
 _PACK_DIRS = ("ready-to-post", "scheduled")
+DONE_DIR = "_done"   # pack ที่ทำ Reel เสร็จแล้ว ย้ายมาไว้ที่นี่ ไม่ sync ซ้ำ
 
 
 def dest_base() -> str:
@@ -107,6 +108,105 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
     return res
 
 
+def done_packs(*, runner=subprocess.run, base: str | None = None) -> set[str]:
+    """ชื่อ pack ที่อยู่ใน <base>/_done/ แล้ว; ล้มเหลว = set ว่าง (fail-soft)"""
+    base = base or dest_base()
+    try:
+        proc = runner(["rclone", "lsf", "--dirs-only", f"{base}/{DONE_DIR}/"], capture_output=True, text=True, timeout=60)
+    except (subprocess.TimeoutExpired, OSError):
+        return set()
+    if proc.returncode != 0:
+        return set()
+    return {l.strip().rstrip("/") for l in (getattr(proc, "stdout", "") or "").splitlines() if l.strip()}
+
+
+def mark_done(pack_name: str, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
+    """ย้าย <base>/<pack> -> <base>/_done/<pack> (rclone moveto); ไม่ raise; ไม่มี folder บน Drive = ok (skipped)"""
+    res = {"pack": pack_name, "ok": False, "moved": False, "error": ""}
+    if runner is subprocess.run and not shutil.which("rclone"):
+        res["error"] = "rclone_not_installed"
+        return res
+    base = base or dest_base()
+    try:
+        ls = runner(["rclone", "lsf", "--dirs-only", f"{base}/"], capture_output=True, text=True, timeout=60)
+        if ls.returncode != 0:
+            res["error"] = (ls.stderr or "").strip()[-160:]
+            return res
+        if pack_name not in {l.strip().rstrip("/") for l in (ls.stdout or "").splitlines()}:
+            res["ok"] = True   # ไม่เคยขึ้น Drive หรือย้ายไปแล้ว
+            return res
+        argv = ["rclone", "moveto", f"{base}/{pack_name}", f"{base}/{DONE_DIR}/{pack_name}"] + (["--dry-run"] if dry_run else [])
+        proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
+        if proc.returncode != 0:
+            res["error"] = (proc.stderr or "").strip()[-160:]
+            return res
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        res["error"] = type(exc).__name__
+        return res
+    res["ok"] = res["moved"] = True
+    return res
+
+
+def _hook(text: str) -> str:
+    """บรรทัดแรกของ caption (hook) normalize แล้ว ใช้จับคู่ pack กับโพสต์บน FB"""
+    first = next((l for l in (text or "").splitlines() if l.strip()), "")
+    return "".join(ch for ch in first.lower() if ch.isalnum())
+
+
+def fb_reel_hooks() -> set[str]:
+    """hook ของ Reels ที่อยู่บน Page แล้ว (เผยแพร่แล้ว + ตั้งเวลาไว้) จาก Graph API แบบ read-only; ล้มเหลว = raise"""
+    import requests
+    from scripts.fb_post import GRAPH, load_env, resolve_page_token
+    env = load_env()
+    page, ver = env["FB_PAGE_ID"], env.get("FB_GRAPH_VERSION", "v21.0")
+    sess = requests.Session()
+    token = resolve_page_token(sess, env["FB_PAGE_TOKEN"], page, ver)
+    hooks: set[str] = set()
+
+    def fetch(path: str, fields: str) -> list[dict]:
+        r = sess.get(f"{GRAPH}/{ver}/{page}/{path}", params={"fields": fields, "limit": 100, "access_token": token},
+                     timeout=30).json()
+        if "error" in r or "data" not in r:
+            raise RuntimeError(f"อ่าน {path} ไม่ได้: " + json.dumps(r.get("error", r), ensure_ascii=False)[:160].replace(token, "***"))
+        return r["data"]
+
+    for v in fetch("video_reels", "description"):
+        hooks.add(_hook(v.get("description", "")))
+    for p in fetch("scheduled_posts", "message,attachments{type}"):
+        types = [a.get("type") for a in (p.get("attachments") or {}).get("data", [])]
+        if "video_inline" in types:
+            hooks.add(_hook(p.get("message", "")))
+    hooks.discard("")
+    return hooks
+
+
+def pack_hook(pack: Path) -> str:
+    for name in ("caption.txt",):
+        f = pack / name
+        if f.is_file():
+            return _hook(f.read_text(encoding="utf-8"))
+    return ""
+
+
+def reconcile_done(packs: list[Path], *, hooks: set[str] | None = None, dry_run: bool = False) -> dict:
+    """pack ที่มี Reel บน FB แล้ว (ตรง hook) -> ย้ายโฟลเดอร์บน Drive ไป _done/; ไม่ raise"""
+    out = {"moved": [], "failed": {}, "error": ""}
+    try:
+        hooks = fb_reel_hooks() if hooks is None else hooks
+    except Exception as exc:  # noqa: BLE001 - fail-soft
+        out["error"] = f"{type(exc).__name__}: {exc}"[:200]
+        return out
+    for pk in packs:
+        h = pack_hook(pk)
+        if h and h in hooks:
+            r = mark_done(pk.name, dry_run=dry_run)
+            if r["moved"]:
+                out["moved"].append(pk.name)
+            elif not r["ok"]:
+                out["failed"][pk.name] = r["error"]
+    return out
+
+
 def pending_packs(root: Path = Path("output"), days: int = 7, today: date | None = None) -> list[Path]:
     """pack ใน ready-to-post/scheduled ที่ target_post_date อยู่ในช่วง today..today+days"""
     lo = today or date.today()
@@ -127,7 +227,10 @@ def sync_packs(packs: list[Path], *, notify_fn=notify, runner=subprocess.run, dr
     """sync หลาย pack + ntfy 1 ครั้ง; ไม่ raise (เรียกจาก background job ได้เลย)"""
     summary = {"ok": [], "failed": {}}
     try:
+        done = set() if dry_run else done_packs(runner=runner)
         for p in packs:
+            if p.name in done:
+                continue
             r = sync_pack(p, runner=runner, dry_run=dry_run)
             if r["ok"]:
                 summary["ok"].append(r["pack"])
@@ -164,15 +267,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--reconcile", action="store_true", help="เช็ค Reels บน FB (Graph API) แล้วย้าย pack ที่มี Reel แล้วไป _done/")
+    ap.add_argument("--mark-done", nargs="+", metavar="PACK_NAME", help="ย้าย pack บน Drive ไป _done/")
     a = ap.parse_args(argv)
     if a.check:
         ok, msg = check()
         print(msg)
         return 0 if ok else 1
+    if a.mark_done:
+        rs = [mark_done(n, dry_run=a.dry_run) for n in a.mark_done]
+        print(json.dumps(rs, ensure_ascii=False, indent=2))
+        return 0 if all(r["ok"] for r in rs) else 1
+    if a.reconcile:
+        rec = reconcile_done(pending_packs(days=a.days), dry_run=a.dry_run)
+        print(json.dumps(rec, ensure_ascii=False, indent=2))
+        return 1 if rec["error"] or rec["failed"] else 0
     packs = list(a.package or []) + (pending_packs(days=a.days) if a.all_pending else [])
     if not packs:
         print("ระบุ --package <dir> หรือ --all-pending")
         return 2
+    if a.all_pending and not a.dry_run:
+        reconcile_done(packs)   # Reel อยู่บน FB แล้ว -> _done ก่อน sync (fail-soft)
     s = sync_packs(packs, dry_run=a.dry_run)
     print(json.dumps(s, ensure_ascii=False, indent=2))
     return 1 if s["failed"] or s.get("error") else 0
