@@ -10,6 +10,7 @@ from pathlib import Path
 
 from scripts.scrape import Product
 
+_NON_EVERYDAY_PATH = Path(__file__).resolve().parent.parent / "config" / "non_everyday.json"
 _RISK_PATH = Path(__file__).resolve().parent.parent / "config" / "image_gen_risk.json"
 
 MIN_COMMISSION_THB = 10.0  # estimated commission per order ต่ำกว่านี้ไม่เลือก (Normal mode)
@@ -69,9 +70,26 @@ def commission_gate_pass(product: Product) -> tuple[bool, str]:
     return True, ""
 
 
+def everyday_use_gate(product: "Product") -> tuple[bool, str]:
+    """ตัดของที่ไม่ใช่ใช้ในบ้านประจำวันสำหรับคนทั่วไปบน FB (งานฝีมือ/ร้านดอกไม้/อะไหล่/ของร้านค้า)
+    คืน (passed, reason); อ่าน config ไม่ได้ = ผ่าน (fail-open เพราะเป็น gate เสริม)"""
+    try:
+        kws = json.loads(_NON_EVERYDAY_PATH.read_text(encoding="utf-8")).get("keywords", [])
+    except (OSError, json.JSONDecodeError):
+        return True, ""
+    text = f"{getattr(product, 'name', '') or ''} {getattr(product, 'category', '') or ''}".lower()
+    for kw in kws:
+        if kw.lower() in text:
+            return False, f"not_everyday_use (keyword '{kw}')"
+    return True, ""
+
+
 def normal_gate_pass(product: Product) -> tuple[bool, str]:
     """ช่วงราคา + ยอดขายของ Normal mode (commission ตรวจแยกที่ commission_gate_pass)"""
     f = NORMAL_FILTERS
+    ok, why = everyday_use_gate(product)
+    if not ok:
+        return False, why
     min_price = _parse_min_price(product.price_range or "")
     if min_price is None:
         return False, "price_unknown"
@@ -191,6 +209,9 @@ def first_sale_gate_pass(product: "Product") -> tuple[bool, str]:
     ถ้า product มีหลาย variant ให้ตรวจ variant ที่จะ promote จริงๆ ก่อน confirm
     """
     f = FIRST_SALE_FILTERS
+    ok, why = everyday_use_gate(product)
+    if not ok:
+        return False, why
     min_price = _parse_min_price(product.price_range or "")
     if min_price is None:
         return False, "price_unknown"
