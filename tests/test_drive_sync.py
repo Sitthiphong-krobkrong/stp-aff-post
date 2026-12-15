@@ -58,6 +58,7 @@ class SyncPackTest(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertIn("prompt.txt", r["uploaded"])
         self.assertIn("reel-caption.txt", r["uploaded"])
+        self.assertIn("shopee-caption.txt", r["uploaded"])
         self.assertIn("hook", sent["reel-caption.txt"])
 
     def test_missing_image_fails_soft(self):
@@ -81,6 +82,22 @@ class SyncPackTest(unittest.TestCase):
         from unittest.mock import patch
         with patch.dict("os.environ", {"DRIVE_REMOTE": "mydrive:", "DRIVE_FOLDER": "/flow/"}):
             self.assertEqual(drive_sync.dest_base(), "mydrive:flow")
+
+
+class ShortCaptionTest(unittest.TestCase):
+    CAP = "กุญแจหายทีไร ต้องหาทั้งบ้าน\n\nhoco ติดตามกุญแจ เชื่อม Find My ได้\nแบตอยู่ได้ 9 เดือน\n\n#STPPicks #GPS #กุญแจ #ของมันต้องมี #ShopeeAffiliate\nพิกัดสินค้า: https://s.shopee.co.th/x"
+
+    def test_short_with_link(self):
+        out = drive_sync.short_reel_caption(self.CAP, "https://s.shopee.co.th/v")
+        self.assertEqual(out.splitlines()[0], "กุญแจหายทีไร ต้องหาทั้งบ้าน")
+        self.assertIn("#STPPicks #GPS #กุญแจ", out)
+        self.assertNotIn("ShopeeAffiliate", out)
+        self.assertTrue(out.rstrip().endswith("https://s.shopee.co.th/v"))
+        self.assertNotIn("/x", out)
+        self.assertLessEqual(len(out.splitlines()), 7)
+
+    def test_no_link_warns(self):
+        self.assertIn("ยังไม่มีลิงก์ -V", drive_sync.short_reel_caption(self.CAP, ""))
 
 
 class SyncPacksTest(unittest.TestCase):

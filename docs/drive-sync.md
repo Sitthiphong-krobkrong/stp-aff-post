@@ -1,7 +1,7 @@
 # Drive sync (รูปไว้ทำ Reel จากมือถือ)
 
 หลัง auto_gen (19:35) QA ผ่าน -> อัปรูป `generated/` 4 ใบ (ไม่มีตัวหนังสือ) ขึ้น Google Drive
-`<DRIVE_FOLDER>/<pack>/01-hero.png ... 04-context.png + prompt.txt (Flow prompt) + reel-caption.txt (caption Reels + ลิงก์ -V ถ้ามี)` แล้ว ntfy. ล้มก็ไม่บล็อก pipeline (แค่ ntfy เตือน)
+`<DRIVE_FOLDER>/<pack>/01-hero.png ... 04-context.png + prompt.txt (Flow prompt) + reel-caption.txt (FB Reels แบบสั้น + ลิงก์ -V) + shopee-caption.txt (Shopee Video: CAPTION/SEARCH/LINK ไม่มี Sub ID)` แล้ว ntfy. ล้มก็ไม่บล็อก pipeline (แค่ ntfy เตือน)
 
 ตั้งค่าครั้งเดียวบน Mac:
 1. `brew install rclone`
