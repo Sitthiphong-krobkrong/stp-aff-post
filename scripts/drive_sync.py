@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.notify import load_env_value, notify
-from scripts.prepare_assets import IMAGE_NAMES
+from scripts.pack_layout import gen_dir, image_names
 
 DEFAULT_REMOTE = "gdrive"
 DEFAULT_FOLDER = "stp-picks-flow"
@@ -75,7 +75,7 @@ def short_reel_caption(caption: str, vlink: str) -> str:
 def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
     """copy 4 รูป generated/ -> <base>/<pack.name>/; คืน {pack, ok, uploaded, error}; ไม่ raise"""
     res = {"pack": pack.name, "ok": False, "uploaded": [], "error": ""}
-    imgs = [pack / "generated" / n for n in IMAGE_NAMES]
+    imgs = [gen_dir(pack) / n for n in image_names(pack)]
     missing = [i.name for i in imgs if not i.is_file()]
     if missing:
         res["error"] = "missing: " + ",".join(missing)

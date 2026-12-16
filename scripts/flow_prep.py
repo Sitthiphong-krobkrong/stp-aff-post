@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.prepare_assets import IMAGE_NAMES
+from scripts.pack_layout import gen_dir, image_names
 from scripts.video_flow import master_prompt
 
 OUT_DIR = Path.home() / "Desktop" / "stp-picks"
@@ -36,7 +36,7 @@ def candidate_packs(root: Path = Path("output"), days: int = 7, today: date | No
 
 
 def prep(pack: Path, out_dir: Path = OUT_DIR) -> Path | None:
-    imgs = [pack / "generated" / n for n in IMAGE_NAMES]
+    imgs = [gen_dir(pack) / n for n in image_names(pack)]
     if not all(i.exists() for i in imgs):
         return None
     dest = out_dir / pack.name
