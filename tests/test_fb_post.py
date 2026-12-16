@@ -239,3 +239,28 @@ class ReplacesFlagTest(unittest.TestCase):
         self.assertEqual(fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id="OLD_1"), 1)
         with self.assertRaises(RuntimeError):
             fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id="MISSING")
+
+    def test_multiple_replaces(self):
+        when = datetime(2026, 12, 18, 21, 0, tzinfo=fb_post.TZ)
+        ts = int(when.timestamp())
+        data = {"data": [{"id": "OLD_1", "scheduled_publish_time": ts - 9 * 3600},
+                         {"id": "OLD_2", "scheduled_publish_time": ts},
+                         {"id": "NEW_1", "scheduled_publish_time": ts - 9 * 3600}]}
+        s = mock.Mock()
+        s.get.return_value = FakeResp(data)
+        self.assertEqual(fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id=["OLD_1", "OLD_2"]), 1)
+        with self.assertRaises(RuntimeError):
+            fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id=["OLD_1", "MISSING"])
+
+    def test_multiple_replaces_local_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            self._mk(root / "sched", "2026-12-18_1200-x", "9", "a", fb="OLD_1")
+            self._mk(root / "sched", "2026-12-18_2100-y", "8", "b", fb="OLD_2")
+            me = self._mk(root / "ba", "2026-12-18_2100-y", "8", "b2")
+            dirs = (root / "sched", root / "ba")
+            self.assertTrue(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2"]) == [])
+            self.assertEqual(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2", "OLD_1"]), [])
+            self.assertTrue(any("ไม่พบ pack" in e for e in fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2", "NOPE"])))
