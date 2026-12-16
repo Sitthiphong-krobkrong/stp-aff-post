@@ -95,4 +95,13 @@ e3fc031 docs: update handoff for 19-20 Dec packs
 ### ค้าง/ไอเดีย
 - self_clicks.json ยังไม่ได้ทำ (click ตัวเองทำให้ข้อมูลเพี้ยน)
 - callout auto-place ยังไม่ต่อ qa_assemble (ใช้พิกัดมือ)
+
+### สถานะ 16 ธ.ค. คืน (หยุดเพราะ quota สัปดาห์ ~85%, reset ศุกร์ 18 ธ.ค.)
+- 18 ธ.ค. เสร็จ: โพสต์ใหม่ before/after ตั้งเวลาแล้ว (ป้าย AI ผ่าน API, STP เช็คตะกร้าแล้ว: ขึ้น) curtain-rod 12:00 = `1396554406882557_122109227181572380`, solar-light 21:00 = `1396554406882557_122109228405572380`; โพสต์เก่า 2 อันลบแล้ว (STP อนุมัติ) ; output/scheduled/2026-12-18_* ไม่ได้แก้ (ยังมี id เก่าใน post.json)
+- Reel kit curtain-rod อยู่บน Drive `stp-picks-flow/2026-12-18_1200-curtain-rod/` (STP gen เอง); SWAP kit ใน `_swap/` (18 ธ.ค. สองชุด)
+- โค้ด: `fb_post.py photos --replaces <old id>` (ใส่ซ้ำได้หลาย id) อยู่ branch `feat/fb-post-replaces` (cd360b5, 912f6cb); branch ที่ยังไม่ push: `feat/pack-layout-resolver`, `feat/fb-post-replaces`, `docs/before-after-plan` (ห้าม push เอง ถาม STP)
+- 19 ธ.ค. ค้าง (output/packs-ba/): led-star-curtain: 4-result = hero เดิม, gen 1/2/3 เสร็จ (`images/` ยังไม่มี 1-problem/2-product/3-in-use canonical: ไฟล์อยู่ `work/1-problem.png 2-product.png 3-in-use.png`), ยังไม่ QA/callout/caption สลับ ; caption v9 ผ่าน lint ทั้ง 2 pack ; makeup-bag: 4-result = hero เดิม, work/2-product.png gen แล้วยังไม่ตรวจ, ยังไม่ gen 3-in-use/1-problem (prompt อยู่ scratchpad pr/mk3.txt mk1.txt ถ้ายังอยู่) ; เส้นตาย: โพสต์ 19 ธ.ค. 12:00 ต้องสลับ/ตั้งใหม่หลัง reset
+- 20 ธ.ค. (water-bottle, dog-toy) ยังไม่เริ่ม
+- gen ครั้งนี้เร็ว ~40 วิ/ใบ ~6-7k token/ใบ (ไม่ติด queue) ; prompt ต้องมีประโยค "image-generation.md ไม่จำเป็น" (codex เคยปฏิเสธ)
+- หลัง reset: ทำ 19 ธ.ค. ให้จบ (QA + callout + sheet + FB ด้วย --replaces), 20 ธ.ค., แล้วค่อย flow code P1+
 <!-- MANUAL:END -->
