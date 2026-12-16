@@ -32,12 +32,12 @@
     "last_updated": "2026-12-10"
   },
   "41728392854": {
-    "clicks": 25,
-    "clicks_facebook": 24,
+    "clicks": 26,
+    "clicks_facebook": 25,
     "clicks_other": 1,
     "orders": 0,
     "revenue_thb": 0.0,
-    "last_updated": "2026-12-10"
+    "last_updated": "2026-12-16"
   },
   "27484261412": {
     "clicks": 9,
@@ -182,5 +182,61 @@
     "orders": 0,
     "revenue_thb": 0.0,
     "last_updated": "2026-12-10"
+  },
+  "28884751403": {
+    "clicks": 1,
+    "clicks_facebook": 1,
+    "clicks_other": 0,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "23464270237": {
+    "clicks": 1,
+    "clicks_facebook": 1,
+    "clicks_other": 0,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "58151301003": {
+    "clicks": 5,
+    "clicks_facebook": 5,
+    "clicks_other": 0,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "28716262798": {
+    "clicks": 1,
+    "clicks_facebook": 1,
+    "clicks_other": 0,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "28361607853": {
+    "clicks": 2,
+    "clicks_facebook": 0,
+    "clicks_other": 2,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "20076724394": {
+    "clicks": 1,
+    "clicks_facebook": 0,
+    "clicks_other": 1,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
+  },
+  "28703143024": {
+    "clicks": 3,
+    "clicks_facebook": 3,
+    "clicks_other": 0,
+    "orders": 0,
+    "revenue_thb": 0.0,
+    "last_updated": "2026-12-16"
   }
 }
