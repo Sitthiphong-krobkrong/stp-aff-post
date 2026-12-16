@@ -18,10 +18,11 @@ from PIL import Image
 from scripts.brief import BRIEF_TEMPLATE, validate_brief
 from scripts.caption_lint import lint_caption
 from scripts.offer_evidence import link_problem
+from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
 
 REF_MAX = 512
 REF_NAME = "ref-512.webp"
-IMAGE_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
+IMAGE_NAMES = LEGACY_IMAGE_NAMES  # legacy; ใช้ image_names(pack) เมื่อมี pack
 DEFAULT_COOKIE_FILE = Path(".shopee_session.json")
 
 _SHOP_ITEM_RES = (
@@ -132,7 +133,7 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
         "target_post_date": product.get("target_post_date", ""),
         "target_post_slot": product.get("target_post_slot", ""),
         "caption": old_post.get("caption", ""),
-        "image_paths": [f"annotated/{n}" for n in IMAGE_NAMES],
+        "image_paths": [f"annotated/{n}" for n in image_names(pkg)],
         "image_callouts": old_post.get("image_callouts", {}),
         "status": old_post.get("status", "caption_brief_pending"),
     }
@@ -192,14 +193,15 @@ def queue_state(pkg: Path) -> dict:
         caption_path.read_text(encoding="utf-8").rstrip("\r\n"), product.get("affiliate_link")
     )
     brief = _json("brief.json")
-    gen = pkg / "generated"
+    gen = gen_dir(pkg)
+    names = image_names(pkg)
     checks = {
         "ref_512": (pkg / "original" / REF_NAME).exists(),
         "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and link_problem(product) is None,
         "caption": caption_ok,
         "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", "")),
-        "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in IMAGE_NAMES),
-        "images": all((gen / n).exists() for n in IMAGE_NAMES),
+        "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in names),
+        "images": all((gen / n).exists() for n in names),
     }
     owners = {
         "ref_512": "script/STP (ดาวน์โหลดรูป listing ไม่ได้)",

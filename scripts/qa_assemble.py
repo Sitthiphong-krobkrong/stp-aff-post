@@ -27,14 +27,10 @@ if __package__ in (None, ""):
 from scripts.caption_lint import lint_caption
 from scripts.combined_preview import build_grid
 from scripts.overlay import overlay_package
+from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
 
 
-IMAGE_NAMES = (
-    "01-hero.png",
-    "02-close-up.png",
-    "03-wide-angle.png",
-    "04-context.png",
-)
+IMAGE_NAMES = LEGACY_IMAGE_NAMES  # legacy; ใช้ image_names(source) เมื่อมี pack
 OFFLINE_TEST_ROOT = Path("output/research/image-tests")
 LIVE_PENDING = ("live_offer", "live_social_commission", "live_affiliate_link_destination")
 MANUAL_PENDING = ("visual_product_fidelity", "scene_and_callout_review")
@@ -200,21 +196,23 @@ def validate(
             errors.append(_error(code, str(caption_path), detail))
 
     image_paths = post.get("image_paths")
-    expected_paths = [f"annotated/{name}" for name in IMAGE_NAMES]
+    names = image_names(source)
+    gdir = gen_dir(source)
+    expected_paths = [f"annotated/{name}" for name in names]
     if image_paths != expected_paths:
         errors.append(_error("IMAGE_ORDER_INVALID", "post.json:image_paths", f"expected {expected_paths}"))
     generated_names = {
-        path.name for path in (source / "generated").iterdir()
+        path.name for path in gdir.iterdir()
         if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
         and path.name != "combined-preview.png"
-    } if (source / "generated").is_dir() else set()
-    if generated_names != set(IMAGE_NAMES):
-        errors.append(_error("IMAGE_SET_INVALID", str(source / "generated"), f"expected {list(IMAGE_NAMES)}"))
+    } if gdir.is_dir() else set()
+    if generated_names != set(names):
+        errors.append(_error("IMAGE_SET_INVALID", str(gdir), f"expected {list(names)}"))
 
     # ตรวจและเก็บ hash ของแต่ละภาพ — (sha256, dhash)
     image_hashes: list[tuple[str, int, str]] = []  # (sha256, dhash, name)
-    for name in IMAGE_NAMES:
-        path = _source_file(source, f"generated/{name}", errors)
+    for name in names:
+        path = _source_file(source, f"{gdir.name}/{name}", errors)
         result = _valid_image(path, errors, square=True) if path else None
         if result is not None:
             sha_hex, dh = result
@@ -254,10 +252,10 @@ def validate(
         errors.append(_error("REFERENCE_URL_MISSING", "product.json:listing_reference_img_url"))
 
     callouts = post.get("image_callouts")
-    if not isinstance(callouts, dict) or set(callouts) != set(IMAGE_NAMES):
+    if not isinstance(callouts, dict) or set(callouts) != set(names):
         errors.append(_error("CALLOUT_SET_INVALID", "post.json:image_callouts"))
     else:
-        for name in IMAGE_NAMES:
+        for name in names:
             entries = callouts[name]
             if not isinstance(entries, list) or len(entries) != 1 or not isinstance(entries[0], dict):
                 errors.append(_error("CALLOUT_INVALID", f"post.json:image_callouts:{name}"))
@@ -285,10 +283,13 @@ def assemble(source: Path, output: Path, product: dict, post: dict) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".qa-assemble-", dir=output.parent) as temporary:
         staging = Path(temporary) / "package"
-        (staging / "generated").mkdir(parents=True)
+        names = image_names(source)
+        src_gen = gen_dir(source)
+        stg_gen = staging / src_gen.name
+        stg_gen.mkdir(parents=True)
         (staging / "original").mkdir()
-        for name in IMAGE_NAMES:
-            shutil.copy2(source / "generated" / name, staging / "generated" / name)
+        for name in names:
+            shutil.copy2(src_gen / name, stg_gen / name)
         reference_rel = product["listing_reference_img_path"]
         (staging / reference_rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / reference_rel, staging / reference_rel)
@@ -301,10 +302,10 @@ def assemble(source: Path, output: Path, product: dict, post: dict) -> Path:
         prepared_post["package_type"] = "offline_test_only"
         prepared_post["status"] = "deterministic_qa_pass_manual_review_pending"
         prepared_post["publish_allowed"] = False
-        prepared_post["image_paths"] = [f"annotated/{name}" for name in IMAGE_NAMES]
+        prepared_post["image_paths"] = [f"annotated/{name}" for name in names]
         prepared_post["qa_pending_checks"] = list(dict.fromkeys((*LIVE_PENDING, *MANUAL_PENDING)))
         (staging / "post.json").write_text(json.dumps(prepared_post, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        build_grid([staging / "generated" / name for name in IMAGE_NAMES], staging / "generated")
+        build_grid([stg_gen / name for name in names], stg_gen)
         with contextlib.redirect_stdout(io.StringIO()):
             rendered = overlay_package(staging, prepared_post["image_callouts"])
         if len(rendered) != 4 or any(not path.is_file() for path in rendered):
@@ -312,7 +313,7 @@ def assemble(source: Path, output: Path, product: dict, post: dict) -> Path:
         output_errors: list[dict] = []
         for path in rendered:
             _valid_image(path, output_errors, square=True)
-        _valid_image(staging / "generated" / "combined-preview.png", output_errors, square=True)
+        _valid_image(stg_gen / "combined-preview.png", output_errors, square=True)
         if output_errors:
             raise RuntimeError(f"assembled files failed validation: {output_errors}")
         if output.exists():

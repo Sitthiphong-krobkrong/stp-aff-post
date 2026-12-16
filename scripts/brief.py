@@ -19,6 +19,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from scripts.pack_layout import gen_dirname
+
 REF_PATH = "original/ref-512.webp"
 
 CAMERA_BLOCK = (
@@ -194,8 +196,9 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
         "| Shot | Provider | Generated at | File |",
         "|---|---|---|---|",
     ]
+    gdir = gen_dirname(product.get("layout") or brief.get("layout"))
     for _key, file_name, role, _kw in SHOTS:
-        lines.append(f"| {role} | | | generated/{file_name} |")
+        lines.append(f"| {role} | | | {gdir}/{file_name} |")
     return "\n".join(lines) + "\n"
 
 

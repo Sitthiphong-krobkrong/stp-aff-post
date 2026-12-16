@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.brief import REF_PATH, parse_final_prompts, parse_room_plate
 from scripts.offer_evidence import offer_problems
+from scripts.pack_layout import gen_dir, image_names
 from scripts.run_log import add_tokens, parse_codex_tokens
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
@@ -64,8 +65,8 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
         if len(prompts) < ALBUM_SIZE:
             all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "brief_missing"})
             continue
-        for idx, name in enumerate(CANONICAL_NAMES, 1):
-            output_path = output_dir / "generated" / name
+        for idx, name in enumerate(image_names(output_dir), 1):
+            output_path = gen_dir(output_dir) / name
             if resume and output_path.exists():
                 continue
             all_prompts.append({
@@ -95,7 +96,7 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     return [
         "codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
         "-c", "model_reasoning_effort=low",
-        *images, "-o", str(output_dir / "generated" / "codex-last-message.txt"),
+        *images, "-o", str(gen_dir(output_dir) / "codex-last-message.txt"),
         "\n".join(lines),
     ]
 
@@ -150,7 +151,7 @@ def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = N
         if "error" in it:
             continue
         out = Path(str(Path(it["output_path"]).parent.parent))
-        (out / "generated").mkdir(parents=True, exist_ok=True)
+        gen_dir(out).mkdir(parents=True, exist_ok=True)
         jobs.append((out, it))
     with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
         results = list(pool.map(lambda j: _gen_one(j[0], j[1], runner, timeout, retries), jobs))

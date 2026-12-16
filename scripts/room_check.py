@@ -18,7 +18,9 @@ from statistics import median
 
 from PIL import Image
 
-IMAGE_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
+from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
+
+IMAGE_NAMES = LEGACY_IMAGE_NAMES  # legacy; ใช้ image_names(pkg) เมื่อมี pack
 PLATE_EXEMPT = {"02-close-up.png"}  # close-up เห็นฉากน้อย ไม่เทียบกับ plate
 THRESHOLDS = {
     "set_min": 0.45,        # ค่าเฉลี่ย similarity กับอีก 3 ใบ ต่ำกว่านี้ = ฉากหลุด
@@ -86,13 +88,14 @@ def check_images(images: dict[str, Path], plate: Path | None = None, th: dict | 
 def check_package(pkg: Path, root: Path | None = None) -> dict:
     """อ่าน generated/ 4 ใบ + plate จาก header image-generation.md"""
     root = root or Path(__file__).resolve().parent.parent
-    gen = pkg / "generated"
-    missing = [n for n in IMAGE_NAMES if not (gen / n).is_file()]
+    gen = gen_dir(pkg)
+    names = image_names(pkg)
+    missing = [n for n in names if not (gen / n).is_file()]
     if missing:
         return {"ok": False, "error": f"ไม่ครบ 4 รูป: {missing}", "flags": []}
     md = pkg / "image-generation.md"
     m = _PLATE_RE.search(md.read_text(encoding="utf-8")) if md.exists() else None
     plate = root / m.group(1) if m and (root / m.group(1)).is_file() else None
-    res = check_images({n: gen / n for n in IMAGE_NAMES}, plate)
+    res = check_images({n: gen / n for n in names}, plate)
     res.update(ok=not res["flags"], plate=str(plate) if plate else None)
     return res
