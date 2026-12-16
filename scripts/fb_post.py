@@ -205,10 +205,32 @@ def _norm_caption(text: str) -> str:
     return "\n".join(lines)
 
 
+def _find_replaced_pack(replaces: str, dirs: tuple[Path, ...]) -> Path | None:
+    """หา pack เก่าที่ post.json fb_scheduled.photos == replaces (ใช้กับ --replaces เท่านั้น)"""
+    for d in dirs:
+        for post in sorted(d.glob("*/post.json")) if d.exists() else []:
+            try:
+                data = json.loads(post.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if str((data.get("fb_scheduled") or {}).get("photos") or "") == replaces:
+                return post.parent
+    return None
+
+
 def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
-                        published_index: Path = _PUBLISHED_INDEX) -> list[str]:
-    """คืนรายการ error: เวลาไม่ใช่ 12:00/21:00, วันนั้นมี image post ครบ 2 แล้ว, สินค้า/caption ซ้ำใน 14 วัน"""
+                        published_index: Path = _PUBLISHED_INDEX, replaces: str | None = None) -> list[str]:
+    """คืนรายการ error: เวลาไม่ใช่ 12:00/21:00, วันนั้นมี image post ครบ 2 แล้ว, สินค้า/caption ซ้ำใน 14 วัน
+
+    replaces = fb post id เดิมที่โพสต์นี้มาแทน: ข้ามเฉพาะ pack เก่าที่ถือ id นั้น (นับวัน/สินค้าซ้ำ/caption ซ้ำ);
+    ไม่พบ pack ที่ถือ id นี้ = error (fail closed) ; ไม่ส่ง replaces = พฤติกรรมเดิมทุกอย่าง
+    """
     errors: list[str] = []
+    skip: Path | None = None
+    if replaces:
+        skip = _find_replaced_pack(replaces, dirs)
+        if skip is None:
+            errors.append(f"--replaces {replaces}: ไม่พบ pack ที่ตั้งเวลาด้วย post id นี้")
     m = _PKG_RE.match(pkg.name)
     if not m:
         return [f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}"]
@@ -232,6 +254,8 @@ def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
             om = _PKG_RE.match(other.name)
             if other.resolve() == pkg.resolve() or not om or not (other / "post.json").exists():
                 continue
+            if skip is not None and other.resolve() == skip.resolve():
+                continue  # pack เก่าที่ถูกแทนด้วยโพสต์นี้
             od = datetime.fromisoformat(om.group(1)).date()
             if od == target:
                 same_day += 1
@@ -251,19 +275,29 @@ def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
     return sorted(set(errors))
 
 
-def page_day_count(session, token: str, page_id: str, version: str, when: datetime) -> int:
-    """นับโพสต์รูป (ไม่นับ video/Reels) ที่ตั้งเวลาไว้บน Page วันเดียวกัน — กันเกิน 2/วันจากที่ตั้งมือ"""
+def page_day_count(session, token: str, page_id: str, version: str, when: datetime,
+                   exclude_id: str | None = None) -> int:
+    """นับโพสต์รูป (ไม่นับ video/Reels) ที่ตั้งเวลาไว้บน Page วันเดียวกัน — กันเกิน 2/วันจากที่ตั้งมือ
+
+    exclude_id (--replaces) = ไม่นับโพสต์เก่านั้น 1 อัน; ต้องเจอ id นี้ในโพสต์วันเดียวกันบน Page ไม่งั้น raise (fail closed)
+    """
     r = session.get(f"{GRAPH}/{version}/{page_id}/scheduled_posts",
-                    params={"fields": "scheduled_publish_time,attachments{type}", "limit": 100, "access_token": token},
+                    params={"fields": "id,scheduled_publish_time,attachments{type}", "limit": 100, "access_token": token},
                     timeout=30).json()
     if "error" in r or "data" not in r:  # fail-closed: ถ้านับไม่ได้ ห้ามปล่อยผ่าน guard 2 โพสต์/วัน
         raise RuntimeError("อ่าน scheduled_posts ไม่ได้ (guard 2 โพสต์/วัน): " + json.dumps(r.get("error", r), ensure_ascii=False)[:200])
     n = 0
+    found = False
     for p in r["data"]:
         t = p.get("scheduled_publish_time")
         types = [a.get("type") for a in (p.get("attachments") or {}).get("data", [])]
         if t and datetime.fromtimestamp(int(t), TZ).date() == when.date() and "video_inline" not in types:
+            if exclude_id and str(p.get("id")) == exclude_id:
+                found = True
+                continue
             n += 1
+    if exclude_id and not found:
+        raise RuntimeError(f"--replaces {exclude_id}: ไม่พบโพสต์นี้ใน scheduled_posts ของ Page วันที่ {when.date()}")
     return n
 
 
@@ -392,6 +426,8 @@ def main() -> int:
     sub = ap.add_subparsers(dest="kind", required=True)
     ph = sub.add_parser("photos")
     ph.add_argument("--package", required=True)
+    ph.add_argument("--replaces", default=None, metavar="FB_POST_ID",
+                    help="fb post id เดิมที่โพสต์ใหม่นี้มาแทน: ข้าม guard วัน/สินค้าซ้ำ/นับ 2 โพสต์ เฉพาะโพสต์เก่านั้น (ไม่ลบ/แก้โพสต์เก่า)")
     rl = sub.add_parser("reel")
     rl.add_argument("--package", required=True)
     rl.add_argument("--video", required=True)
@@ -432,7 +468,7 @@ def main() -> int:
             hint = f" — ป้าย AI ค้าง ใช้ ai-label --package {pkg} --live" if _label_pending(pkg) else ""
             raise ValueError(f"pack นี้ตั้งเวลา {args.kind} แล้ว (fb id {prev}) ห้ามโพสต์ซ้ำ{hint}")
         if args.kind == "photos":
-            rule_errors = check_posting_rules(pkg)
+            rule_errors = check_posting_rules(pkg, replaces=args.replaces)
             if rule_errors:
                 raise ValueError("; ".join(rule_errors))
     except ValueError as e:
@@ -454,7 +490,7 @@ def main() -> int:
             token = resolve_page_token(s, token, page_id, version)
             if args.kind == "photos":
                 when = datetime.fromtimestamp(plan["scheduled_publish_time"], TZ)
-                n = page_day_count(s, token, page_id, version, when)
+                n = page_day_count(s, token, page_id, version, when, exclude_id=args.replaces)
                 if n >= len(POST_TIMES):
                     raise RuntimeError(f"Page มีโพสต์รูปตั้งเวลาวันที่ {when.date()} แล้ว {n} โพสต์ (สูงสุด {len(POST_TIMES)})")
             if args.kind == "photos" and json.loads((pkg / "post.json").read_text(encoding="utf-8")).get("fb_pending"):
