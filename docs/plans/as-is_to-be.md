@@ -148,4 +148,4 @@ STP เท่านั้น: paste snippet scrape/links, เลือกเล�
 
 งบ token ของ to-be: ดู `before-after-flow.md` ข้อ 10 (คุมให้ไม่เกิน as-is: script ก่อน AI, sheet รวม 1 call, 1 call/stage, Sonnet เป็นหลัก)
 
-Reel storyboard (story images for video, DRAFT): ดู `before-after-flow.md` ข้อ 13
+Reel = คลิปเดียวจาก Start/End image, storyboard/stitch เป็น fallback (DRAFT): ดู `before-after-flow.md` ข้อ 13
