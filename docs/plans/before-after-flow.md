@@ -672,6 +672,35 @@ stp-picks-flow/<pack>/
 ## 13. Reel = คลิปเดียวจาก Start/End image (ไม่ตัดต่อเป็นทางหลัก) DRAFT รอ STP review
 STP 17 ธ.ค. เปลี่ยนทิศ: ไม่ stitch/ตัดต่อ ; เอารูปไปให้ Flow gen เป็นวิดีโอเลย (9:16, 10 วิ, 720p) ; ยังเป็นแผน ไม่มี code ; ไม่แตะ pack ที่ตั้งเวลาไว้แล้ว
 
+### 13.0 ลำดับงาน: STORYBOARD ก่อน -> รูป -> prompt (STP 17 ธ.ค.)
+```
+(1) STORYBOARD ต่อสินค้า (สั้น ใน brief.json)  <- ต้นทางของทุกอย่าง
+      scene | start | action (1 อย่าง) | end | invariants | seconds | callout
+(2) derive brief รูป Start/End จาก storyboard (reel_start/reel_end; 13.4)
+(3) gen/edit รูป Start + End (anchor เดียวกัน) -> G7b-in
+(4) เติม Flow prompt กลาง 1 ใบ: กฎคงที่ + slot ต่อสินค้า (ดึงจาก storyboard) -> STP gen
+```
+- storyboard สั้น ไม่ใช่ storyboard.json ของ stitch: เก็บเป็นฟิลด์ใน brief.json (`reel_scene, reel_start, reel_action, reel_end, reel_keep, reel_secs, reel_callout`) ; script ตรวจครบก่อนไปข้อ 2
+- ตอบ STP "Prompt กลางใช้ได้หมดไหม": กฎใช้กลางได้ทุกสินค้า (โครง + กันเพี้ยน) แต่ slot ต้องมาจาก storyboard ของสินค้านั้น ; prompt กลางเปล่าไม่มี slot = fail (ม่านม้วนไม่ถูกบอกว่าม่านต้องลงสุดแล้วหยุด -> ม่านเด้ง ; ม่านดาว LED ไม่ถูกบอกว่าไฟมีครบ 4 ต้นตั้งแต่ Start -> ไฟโผล่กลางคลิป)
+```
+FIXED (กลาง ทุกสินค้า)                       SLOT (ต่อสินค้า จาก storyboard)
+- 10 วิ 720p 9:16 photorealistic             {scene}      ห้องน้ำ / ห้องนั่งเล่น
+- 0-1 วิ ค้าง Start / 9-10 วิ ค้าง End        {start}      ขวด 5 ใบบนอ่าง / ไฟยังไม่ติด
+- กล้องนิ่ง ซูมเข้าช้านิดเดียว                 {action}     มือหยิบขวดขึ้นชั้น / กดรีโมท
+- 1 action ต่อเนื่อง ไม่ตัดภาพ ไม่ morph       {end}        ขวดบนชั้น / ไฟติดครบ
+- ห้ามของใหม่ ห้ามหายระหว่างคลิป              {invariants} ชั้นไม่ขยับ / จำนวนไฟคงที่
+- มือไม่เห็นหน้า ไม่มี text/โลโก้
+```
+ตัวอย่างสั้น (ที่ slot ทำงาน)
+```
+ม่านม้วน  start: ม่านลงครึ่ง แดดจ้า | action: มือดึงเชือกลง | end: ม่านลงสุด ห้องร่ม
+          invariants: กรอบหน้าต่าง/ผนัง/แสงนอกม่านเท่าเดิม ; ม่านลงทางเดียว ไม่เด้ง
+ชั้นวาง   start: ชั้นเปล่าติดผนัง + ขวด 5 ใบกองบนเคาน์เตอร์ | action: มือหยิบขวดขึ้นชั้นทีละใบ
+          end: ขวดเรียงบนชั้น เคาน์เตอร์โล่ง | invariants: ชั้นไม่ขยับ ขวดคงที่ 5 ใบ
+```
+- ที่ไหนเขียนด้วย AI: storyboard 1 call ใน brief call เดิม (ข้อ 1) ; slot ดึงด้วย script ; AI แค่ขัดคำ prompt กลางรอบเดียว ไม่เขียนใหม่ทั้งใบ
+- ผล: 13.4 "reel_start/reel_end" ต้อง derive จาก storyboard ไม่ใช่เดาจากรูป role เดิม ; 13.6 ด้านล่างคือไฟล์ storyboard.json ของ stitch เท่านั้น (fallback) ไม่ใช่ storyboard สั้นนี้
+
 ### 13.1 ทำไม (บทเรียน 17 ธ.ค. ม่านดาว)
 - Flow morph ล้มเพราะรูปแรกไม่มีไฟ -> ไฟ LED โผล่กลางคลิป (object pop)
 - สาเหตุอยู่ที่ "รูป" ไม่ใช่ตัว Flow: ถ้าของทุกชิ้นใน End มีอยู่แล้วใน Start Flow ทำเป็นการกระทำจริงได้ ไม่ต้องเสก
@@ -737,7 +766,7 @@ G7b-out (หลัง gen คลิป, ดูเฟรม 0/ครึ่ง/ท
 ```
 ฉบับก่อน (stitch)               ฉบับนี้
 หลาย shot hard cut + text        คลิปเดียว Start->End
-storyboard.json เป็นสัญญา         reel_action/reel_keep ใน brief ; storyboard = fallback
+storyboard.json เป็นสัญญา         storyboard สั้น (reel_* ใน brief) ก่อนรูปเสมอ ; storyboard.json = fallback
 >= 12 วิ                         10 วิ (12 วิเฉพาะ fallback)
 G7b เช็ครอยต่อ/ข้อความ            G7b เช็ค object-existence/single action/no pop-in/scene lock
 ทุกสินค้ามี Reel                  เฉพาะสินค้าผ่าน reel_ok
