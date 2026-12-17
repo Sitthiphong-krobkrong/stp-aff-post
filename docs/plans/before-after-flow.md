@@ -668,3 +668,87 @@ stp-picks-flow/<pack>/
 - ไฟล์ชื่อเลขนำหน้า เรียงถูกในมือถือ ; ไม่ส่ง annotated/ (กัน callout หลุดเข้าคลิป)
 - pack legacy ที่อยู่บน Drive แล้ว: ไม่แตะ (drive_sync เลือกรูปแบบตาม layout)
 - โค้ดที่ต้องเปลี่ยน: drive_sync (รายการไฟล์ + text_files ใช้ reel-prompt ของ pack + PHONE.txt + extra/), test_drive_sync เพิ่ม fixture ba ; ทดสอบ dry-run บน packs-ba ทั้ง 4 pack
+
+## 13. Reel storyboard (story images for video) DRAFT รอ STP review
+STP 17 ธ.ค.: "อยากเพิ่ม story รูปสำหรับวิดีโอด้วย" ; ยังเป็นแผน ไม่มี code ; implement เป็น phase ทีหลัง (ต้อง STP OK)
+
+### 13.1 ทำไม (บทเรียน 17 ธ.ค. ม่านดาว)
+- Flow Start/End morph ล้ม: ไฟ LED โผล่กลางคลิป (object pop)
+- ทางที่ได้ผล = ตัดคลิป Flow สั้น + hard cut + ข้อความไทยฟอนต์เดียวกับ callout (Mali-Italic) ต่อด้วย `scripts/reel_stitch.py` (branch docs/before-after-plan) ; ชะลอเป็น 12 วิ
+- STP ต้องการ Reel ยาวกว่า 10 วิ -> กำหนดเป็น 12 วิขึ้นไป
+- ปัญหา: ตอนนี้ shot/ข้อความ/ลำดับอยู่ในหัว ไม่มีไฟล์กลาง -> ให้ทุก pack มี storyboard เป็นสัญญาระหว่าง รูป / Flow / reel_stitch
+
+### 13.2 storyboard คืออะไร
+```
+pack/
+  prompt.txt          (เดิม: prompt Flow)
+  storyboard.json     <- ใหม่ ต้นฉบับ (reel_stitch อ่านไฟล์นี้)
+  storyboard.md       <- ใหม่ render จาก json ให้คนอ่าน/Drive มือถือ (อยู่ข้าง prompt.txt ใน 12.1)
+```
+shot list (ต่อ shot): `n, image(1-problem|2-product|3-in-use|4-result), sec, text, flow_prompt, cut(hard), note`
+```
+shot  image      sec  text (= เรื่องเดียวกับ callout ของรูปนั้น)   flow_prompt
+1     1-problem  3    เพื่อนๆ ห้องนี้... (ปัญหา)                   ทิศเดียว ห้ามย้อน
+2     2-product  2    เลยลองตัวนี้...                               ของนิ่ง/zoom เบา
+3     3-in-use   4    ...ติดแล้วง่ายมาก                             action ปลอดภัย
+4     4-result   3    ผลคือ...                                      เฟรมแรกต้องตรงรูป
+sum >= 12 วิ ; ตัดตรงเท่านั้น (ไม่ morph/crossfade)
+```
+- ข้อความ = เรื่องเดียวกับ callout รูปนั้น ภาษาเพื่อนคุย เชื่อมด้วย "เลย..." (ใช้ story ของ step 9 ไม่คิดใหม่)
+- 1 shot = 1 คลิป Flow สั้น หรือ 1 still + ken-burns เบาๆ (ไม่ต้อง gen ทุก shot -> ประหยัด credits)
+
+### 13.3 ใครทำ
+```
+step 9 callout story (มีแล้ว)
+   |
+SCRIPT  reel_storyboard.py   สร้าง skeleton: shot/sec/image จาก template + callout text ของ 4 รูป
+   |                          + flow_prompt จาก brief (action_direction) ; ไม่ใช้ token
+AI      1 call (Sonnet)      ขัดข้อความให้ต่อกันเป็นเรื่อง + เลือก shot ไหน gen / ไหน still ; ใช้ call เดียวกับ step 9 ได้
+   |
+SCRIPT  storyboard lint      sum sec >= 12, ทุก image ใช้ images/ (ไม่ใช่ annotated), text <= N ตัว/shot, ไม่มี emoji
+   |
+STP     กด Flow ตาม flow_prompt -> reel_stitch.py storyboard.json -> clip.mp4
+```
+
+### 13.4 ที่อยู่ไฟล์
+- pack dir: `storyboard.json` + `storyboard.md`
+- Drive (12.1): `storyboard.md` วางข้าง `prompt.txt` (STP เปิดจากมือถือ) ; `prompt.txt` ยังมี Start/End แบบ A เป็นทางสำรอง
+- `reel_stitch.py` เปลี่ยนจาก argv (clip1 clip2 ...) เป็นอ่าน storyboard.json (คง argv เดิมเป็น legacy)
+
+### 13.5 QA gate ใหม่ G7b (ก่อน G7 / ก่อนอัป Reel)
+```
+G7b storyboard+clip  script+ตา
+  - script: sum sec >= 12 ; ทุก shot มี image/text/flow_prompt ; ใช้ images/ ; ฟอนต์ Mali-Italic
+  - ตา:     ข้อความตรง story ของ callout ; ทุกรอยต่อ = hard cut (ไม่ morph/crossfade)
+            ไม่มี LED/object-pop (ของโผล่/หายกลางคลิป) เทียบเฟรมก่อน-หลังตัด
+            เฟรมแรก=ปัญหา เฟรมท้าย=ผล (G7 เดิม) ; ความยาวรวม >= 12 วิ
+```
+- ลำดับ: G7b ผ่าน -> G7 -> STP อัป (ใส่เพลง)
+
+### 13.6 Token
+script-first: skeleton + lint + stitch เป็น code ล้วน ; AI 1 call ต่อ pack (รวมกับ step 9 ได้) ; ไม่เพิ่มรอบดูรูป ; งบ step 18-19 ไม่เพิ่มจากข้อ 10 (Sonnet เป็นหลัก)
+
+### 13.7 Fail handling
+- shot ไหน pop/เพี้ยน -> regen เฉพาะ shot นั้น (ไม่ regen ทั้งคลิป) ด้วยโหมด/prompt ที่เปลี่ยน ; ห้าม prompt เดิมซ้ำ
+- shot ที่ยังไม่ผ่าน -> ใช้ still + ken-burns แทน หรือตัด shot ออก (ยังต้อง >= 12 วิ)
+- ไม่ผ่านหลัง retry 1 ครั้ง -> ข้าม Reel pack นี้ (ไม่กระทบโพสต์รูป) ตามกติกา 6.1
+
+### 13.8 ต่างจาก as-is
+```
+as-is (ตอนนี้)                      to-be (13)
+Start=1 End=4 ให้ Flow morph        hard cut ต่อ shot ตาม storyboard
+10 วิ ตายตัว                         >= 12 วิ
+ข้อความ/ลำดับในหัว                    storyboard.json เป็นสัญญา
+reel_stitch รับ argv                 reel_stitch อ่าน storyboard.json
+G7 เช็คเฟรมแรก/ท้าย                  + G7b เช็คข้อความ/รอยต่อ/pop/ความยาว
+```
+กระทบ: drive_sync (เพิ่ม storyboard.md), video_prompt.py (flow_prompt ต่อ shot), PHONE.txt (checklist G7b), rules/video.md, reel_stitch.py
+
+### 13.9 Test plan
+- unit (pytest): storyboard lint (sum<12 fail, annotated path fail, ขาด field fail) ; skeleton จาก brief ม่านดาวต้องได้ 4 shot รวม >= 12 วิ
+- reel_stitch: render จาก storyboard.json ม่านดาว เทียบความยาว/ขนาด 720x1280 (ffprobe)
+- ตา: ดูคลิปม่านดาวผ่าน G7b ทุกข้อ
+- drive_sync dry-run: มี storyboard.md ใน packs-ba ทั้ง 4 pack
+
+### 13.10 สถานะ
+DRAFT ; ไม่ทำก่อนมี STP OK ; ลำดับเสนอ: หลัง P5 (Reel prompt + preflight) เป็น phase ย่อย P5b ; ไม่แตะ pack ที่ตั้งเวลาไว้แล้ว
