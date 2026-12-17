@@ -104,4 +104,10 @@ e3fc031 docs: update handoff for 19-20 Dec packs
 - 20 ธ.ค. (water-bottle, dog-toy) ยังไม่เริ่ม
 - gen ครั้งนี้เร็ว ~40 วิ/ใบ ~6-7k token/ใบ (ไม่ติด queue) ; prompt ต้องมีประโยค "image-generation.md ไม่จำเป็น" (codex เคยปฏิเสธ)
 - หลัง reset: ทำ 19 ธ.ค. ให้จบ (QA + callout + sheet + FB ด้วย --replaces), 20 ธ.ค., แล้วค่อย flow code P1+
+
+### อัปเดต 17 ธ.ค. — reconcile pack วันที่ 18
+- ยืนยันตามรายงาน STP ใน handoff: curtain-rod 12:00 และ solar-light 19:30 ตั้งโพสต์ before/after ใหม่แล้ว; ไม่ได้ตรวจ Facebook ซ้ำในรอบนี้
+- `output/scheduled/` ใช้ชุดรูป/caption จาก `output/packs-ba/` แล้ว, บันทึก FB ID ใหม่ใน post.json; solar-light เปลี่ยนชื่อ pack/slot เป็น `2026-12-18_1930-solar-light`
+- สำเนา pack เดิมอยู่ `output/research/00-archive/2026-12-18/legacy-scheduled-*`; `check-ready --days 1` ผ่าน
+- LaunchAgent `com.stp.picks.mark-published` ติดตั้งใหม่เฉพาะ job นี้แล้ว: 12:15, 19:45, 21:15 (รอบสุดท้ายสำหรับ pack 21:00 เดิม); `launchctl print gui/501/com.stp.picks.mark-published` แสดง trigger ครบ
 <!-- MANUAL:END -->
