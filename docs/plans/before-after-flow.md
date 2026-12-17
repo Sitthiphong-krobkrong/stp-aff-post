@@ -669,86 +669,85 @@ stp-picks-flow/<pack>/
 - pack legacy ที่อยู่บน Drive แล้ว: ไม่แตะ (drive_sync เลือกรูปแบบตาม layout)
 - โค้ดที่ต้องเปลี่ยน: drive_sync (รายการไฟล์ + text_files ใช้ reel-prompt ของ pack + PHONE.txt + extra/), test_drive_sync เพิ่ม fixture ba ; ทดสอบ dry-run บน packs-ba ทั้ง 4 pack
 
-## 13. Reel storyboard (story images for video) DRAFT รอ STP review
-STP 17 ธ.ค.: "อยากเพิ่ม story รูปสำหรับวิดีโอด้วย" ; ยังเป็นแผน ไม่มี code ; implement เป็น phase ทีหลัง (ต้อง STP OK)
+## 13. Reel = คลิปเดียวจาก Start/End image (ไม่ตัดต่อเป็นทางหลัก) DRAFT รอ STP review
+STP 17 ธ.ค. เปลี่ยนทิศ: ไม่ stitch/ตัดต่อ ; เอารูปไปให้ Flow gen เป็นวิดีโอเลย (9:16, 10 วิ, 720p) ; ยังเป็นแผน ไม่มี code ; ไม่แตะ pack ที่ตั้งเวลาไว้แล้ว
 
 ### 13.1 ทำไม (บทเรียน 17 ธ.ค. ม่านดาว)
-- Flow Start/End morph ล้ม: ไฟ LED โผล่กลางคลิป (object pop)
-- ทางที่ได้ผล = ตัดคลิป Flow สั้น + hard cut + ข้อความไทยฟอนต์เดียวกับ callout (Mali-Italic) ต่อด้วย `scripts/reel_stitch.py` (branch docs/before-after-plan) ; ชะลอเป็น 12 วิ
-- STP ต้องการ Reel ยาวกว่า 10 วิ -> กำหนดเป็น 12 วิขึ้นไป
-- ปัญหา: ตอนนี้ shot/ข้อความ/ลำดับอยู่ในหัว ไม่มีไฟล์กลาง -> ให้ทุก pack มี storyboard เป็นสัญญาระหว่าง รูป / Flow / reel_stitch
+- Flow morph ล้มเพราะรูปแรกไม่มีไฟ -> ไฟ LED โผล่กลางคลิป (object pop)
+- สาเหตุอยู่ที่ "รูป" ไม่ใช่ตัว Flow: ถ้าของทุกชิ้นใน End มีอยู่แล้วใน Start Flow ทำเป็นการกระทำจริงได้ ไม่ต้องเสก
 
-### 13.2 storyboard คืออะไร
+### 13.2 กฎ Start/End (บังคับทุก Reel)
 ```
-pack/
-  prompt.txt          (เดิม: prompt Flow)
-  storyboard.json     <- ใหม่ ต้นฉบับ (reel_stitch อ่านไฟล์นี้)
-  storyboard.md       <- ใหม่ render จาก json ให้คนอ่าน/Drive มือถือ (อยู่ข้าง prompt.txt ใน 12.1)
+a. ของทุกชิ้นใน End ต้องมีอยู่แล้วใน Start ; ตัวสินค้าเห็นชัดใน Start เสมอ
+   เปลี่ยนได้แค่ STATE (ขึ้น/ลง ปิด/เปิด เปียก/แห้ง) หรือ POSITION (ย้ายของ)
+b. ฉาก มุมกล้อง แสง เหมือนเป๊ะ Start vs End (ต่างแค่ของที่ขยับ)
+c. 1 คลิป = 1 การกระทำด้วยมือ/ของ ที่ทำได้จริงใน 8-10 วิ (ดึงม่าน กดรีโมท ปั่นม็อบ ย้ายขวดขึ้นชั้น)
+d. ไม่มี text/โลโก้/ไฟ/ควัน/ของใหม่ที่ไม่อยู่ใน Start
 ```
-shot list (ต่อ shot): `n, image(1-problem|2-product|3-in-use|4-result), sec, text, flow_prompt, cut(hard), note`
+ตัวอย่าง (ไม่ยาก)
 ```
-shot  image      sec  text (= เรื่องเดียวกับ callout ของรูปนั้น)   flow_prompt
-1     1-problem  3    เพื่อนๆ ห้องนี้... (ปัญหา)                   ทิศเดียว ห้ามย้อน
-2     2-product  2    เลยลองตัวนี้...                               ของนิ่ง/zoom เบา
-3     3-in-use   4    ...ติดแล้วง่ายมาก                             action ปลอดภัย
-4     4-result   3    ผลคือ...                                      เฟรมแรกต้องตรงรูป
-sum >= 12 วิ ; ตัดตรงเท่านั้น (ไม่ morph/crossfade)
+สินค้า        Start (ปัญหา + สินค้าอยู่แล้ว)          action 8-10 วิ        End (เฟรมเดียวกัน)
+ชั้นวาง       ชั้นเปล่าติดผนังแล้ว + ขวดกองบนเคาน์เตอร์   มือหยิบขวดวางบนชั้น    ขวดเรียงบนชั้น เคาน์เตอร์โล่ง
+ม่านม้วน      ม่านลงครึ่ง แดดจ้า                       มือดึงเชือก           ม่านลงสุด ห้องร่มเย็น
+ม็อบถังปั่น    มือบิดม็อบเปียกโชก                       มือกดด้ามปั่น          ผ้าม็อบหมาด ตะกร้าปั่นแล้ว
+ไฟม่านดาว    ม่านไฟแขวนแล้วแต่ไฟปิด                   มือกดรีโมท            ไฟติดทั้งหน้าต่าง
 ```
-- ข้อความ = เรื่องเดียวกับ callout รูปนั้น ภาษาเพื่อนคุย เชื่อมด้วย "เลย..." (ใช้ story ของ step 9 ไม่คิดใหม่)
-- 1 shot = 1 คลิป Flow สั้น หรือ 1 still + ken-burns เบาๆ (ไม่ต้อง gen ทุก shot -> ประหยัด credits)
-
-### 13.3 ใครทำ
+ตัวอย่าง before/after ชั้นวาง (ผิด vs ถูก)
 ```
-step 9 callout story (มีแล้ว)
-   |
-SCRIPT  reel_storyboard.py   สร้าง skeleton: shot/sec/image จาก template + callout text ของ 4 รูป
-   |                          + flow_prompt จาก brief (action_direction) ; ไม่ใช้ token
-AI      1 call (Sonnet)      ขัดข้อความให้ต่อกันเป็นเรื่อง + เลือก shot ไหน gen / ไหน still ; ใช้ call เดียวกับ step 9 ได้
-   |
-SCRIPT  storyboard lint      sum sec >= 12, ทุก image ใช้ images/ (ไม่ใช่ annotated), text <= N ตัว/shot, ไม่มี emoji
-   |
-STP     กด Flow ตาม flow_prompt -> reel_stitch.py storyboard.json -> clip.mp4
+ผิด  Start: เคาน์เตอร์มีขวดกอง (ไม่มีชั้น)  -> End: ชั้นโผล่ + ขวดเรียง   (ชั้นเป็นของใหม่ = pop-in)
+ถูก  Start: ชั้นเปล่าติดผนังอยู่แล้ว + ขวดชุดเดิมกองบนเคาน์เตอร์
+     End:   ฉาก/มุม/แสงเดิม ขวดชุดเดิมเรียงบนชั้น เคาน์เตอร์โล่ง มือหยิบขวดออกได้ง่าย
+     Flow:  มือหยิบขวดขึ้นชั้นทีละชิ้น ~8-10 วิ (ชั้นไม่ขยับ ขวดไม่เพิ่ม/ไม่หาย)
 ```
 
-### 13.4 ที่อยู่ไฟล์
-- pack dir: `storyboard.json` + `storyboard.md`
-- Drive (12.1): `storyboard.md` วางข้าง `prompt.txt` (STP เปิดจากมือถือ) ; `prompt.txt` ยังมี Start/End แบบ A เป็นทางสำรอง
-- `reel_stitch.py` เปลี่ยนจาก argv (clip1 clip2 ...) เป็นอ่าน storyboard.json (คง argv เดิมเป็น legacy)
+### 13.3 Reel-suitability check ตอนเลือกสินค้า (step 3 shortlist, ก่อนติด -V)
+- Reel pick (-V) ต้องผ่าน: เห็นการเปลี่ยนจาก 1 action ด้วยตา ใน 8-10 วิ ; สินค้าอยู่ใน Start ได้โดยไม่ต้องเสก
+- ไม่ผ่าน = ไม่มี Reel (ยังโพสต์รูปตามปกติ ไม่ติด -V): สินค้าผลช้า/มองไม่เห็น เช่น สเปรย์ ขวดน้ำ ไรฝุ่น ; สินค้ายากต้องหลาย action
+- ไม่ฝืนหา workaround ให้เคสยาก ; code: ฟิลด์ `reel_ok` + เหตุผลใน product.json (เติมเมื่อ shortlist) ; ไม่ผ่านจะไม่สร้าง -V link / reel-caption
 
-### 13.5 QA gate ใหม่ G7b (ก่อน G7 / ก่อนอัป Reel)
-```
-G7b storyboard+clip  script+ตา
-  - script: sum sec >= 12 ; ทุก shot มี image/text/flow_prompt ; ใช้ images/ ; ฟอนต์ Mali-Italic
-  - ตา:     ข้อความตรง story ของ callout ; ทุกรอยต่อ = hard cut (ไม่ morph/crossfade)
-            ไม่มี LED/object-pop (ของโผล่/หายกลางคลิป) เทียบเฟรมก่อน-หลังตัด
-            เฟรมแรก=ปัญหา เฟรมท้าย=ผล (G7 เดิม) ; ความยาวรวม >= 12 วิ
-```
-- ลำดับ: G7b ผ่าน -> G7 -> STP อัป (ใส่เพลง)
+### 13.4 Brief + รูป: ออกแบบ Start/End ตั้งแต่ pack gen
+- Start = รูปปัญหา + สินค้ามี ; End = เฟรมเดิมหลัง action เดียว
+- role เดิม 1-problem / 4-result ที่ตรงกฎ 13.2 ครบ -> ใช้เป็น Start/End เลย
+- ถ้าไม่ตรง (เช่น 4-result เปลี่ยนมุม/แสง) -> brief เพิ่ม `reel_start` / `reel_end` gen เป็น edit จาก anchor เดียวกัน (รูป 2-product) ไม่ gen ใหม่จากศูนย์ ; ไฟล์ `reel-start.png`, `reel-end.png` (ไม่ขึ้นโพสต์)
+- brief.json เพิ่ม: `reel_action` (1 ประโยค), `reel_keep` (ของที่ต้องคงเหมือนเดิม), `reel_change` (state/position ที่เปลี่ยน) ; `render-brief` ใส่ลง prompt ของ edit
+- prompt.txt (Start/End) ยังเป็นอินพุตหลักของ Flow ; Drive 12.1 คงเดิม: `1-start-problem`, `2-end-result`
 
-### 13.6 Token
-script-first: skeleton + lint + stitch เป็น code ล้วน ; AI 1 call ต่อ pack (รวมกับ step 9 ได้) ; ไม่เพิ่มรอบดูรูป ; งบ step 18-19 ไม่เพิ่มจากข้อ 10 (Sonnet เป็นหลัก)
-
-### 13.7 Fail handling
-- shot ไหน pop/เพี้ยน -> regen เฉพาะ shot นั้น (ไม่ regen ทั้งคลิป) ด้วยโหมด/prompt ที่เปลี่ยน ; ห้าม prompt เดิมซ้ำ
-- shot ที่ยังไม่ผ่าน -> ใช้ still + ken-burns แทน หรือตัด shot ออก (ยังต้อง >= 12 วิ)
-- ไม่ผ่านหลัง retry 1 ครั้ง -> ข้าม Reel pack นี้ (ไม่กระทบโพสต์รูป) ตามกติกา 6.1
-
-### 13.8 ต่างจาก as-is
+### 13.5 QA gate G7b (revised) : ตรวจก่อนส่ง STP gen และหลัง gen
 ```
-as-is (ตอนนี้)                      to-be (13)
-Start=1 End=4 ให้ Flow morph        hard cut ต่อ shot ตาม storyboard
-10 วิ ตายตัว                         >= 12 วิ
-ข้อความ/ลำดับในหัว                    storyboard.json เป็นสัญญา
-reel_stitch รับ argv                 reel_stitch อ่าน storyboard.json
-G7 เช็คเฟรมแรก/ท้าย                  + G7b เช็คข้อความ/รอยต่อ/pop/ความยาว
+G7b-in  (ก่อน gen, ตรวจคู่ Start/End)       script + ตา
+  - object-existence: ทุกชิ้นใน End อยู่ใน Start (ตาเทียบ + list reel_keep ใน brief)
+  - scene lock: มุม/แสง/ฉาก/ตำแหน่งสินค้าไม่เปลี่ยน (pre_qa: คล้ายกันเชิงภาพ เกณฑ์ตั้งตอน P5b)
+  - single action: reel_action มี 1 ประโยค 1 การกระทำ ; reel_ok=true
+G7b-out (หลัง gen คลิป, ดูเฟรม 0/ครึ่ง/ท้าย)   ตา
+  - no pop-in: ไม่มีของโผล่/หาย/เปลี่ยนรูปกลางคลิป
+  - เฟรมแรก = Start, เฟรมท้าย = End ; ทิศถูกตลอด ; ไม่มี text/โลโก้
 ```
-กระทบ: drive_sync (เพิ่ม storyboard.md), video_prompt.py (flow_prompt ต่อ shot), PHONE.txt (checklist G7b), rules/video.md, reel_stitch.py
+- G7b-in ไม่ผ่าน = แก้รูป (regen เฉพาะ reel-end) ก่อนให้ STP ไป gen ; ลำดับ: G7b-in -> STP gen -> G7b-out -> G7 (ffprobe) -> STP อัป (ใส่เพลง)
+
+### 13.6 storyboard.json / reel_stitch = FALLBACK เท่านั้น
+- ใช้เมื่อคลิปที่ได้ต้อง trim/ชะลอ/เติมข้อความ (เช่น ได้ 8 วิ ต้องยืด, ต้องการ callout text) ; ไม่สร้าง default
+- reel_stitch.py (branch นี้) คงไว้ ; storyboard.json สร้างเฉพาะเมื่อ fallback ถูกเรียก (script skeleton จาก callout ; AI ขัดข้อความ 1 call) ; ความยาว >= 12 วิ เฉพาะ fallback
+- Reel หลัก = 10 วิ (ตามเพดาน Flow) ไม่บังคับ 12 วิ
+
+### 13.7 Token / Fail handling
+- script-first: reel_ok, reel_keep check, G7b-in pre_qa เป็น code ; AI เพิ่มแค่ 1 บรรทัด reel_action ต่อ pack ใน brief call เดิม ; ไม่เพิ่มรอบดูรูป (ดู Start/End รอบเดียวพร้อม G3/G4)
+- gen ไม่ผ่าน G7b-out: retry 1 ครั้งด้วย account ที่ 2 + เปลี่ยน prompt/โหมด (ห้ามซ้ำ) ; ไม่ผ่าน = fallback 13.6 ถ้าแก้ด้วย trim ได้ มิฉะนั้นข้าม Reel วันนั้น (ไม่กระทบโพสต์รูป)
+
+### 13.8 ต่างจากฉบับก่อน (storyboard-first) และ as-is
+```
+ฉบับก่อน (stitch)               ฉบับนี้
+หลาย shot hard cut + text        คลิปเดียว Start->End
+storyboard.json เป็นสัญญา         reel_action/reel_keep ใน brief ; storyboard = fallback
+>= 12 วิ                         10 วิ (12 วิเฉพาะ fallback)
+G7b เช็ครอยต่อ/ข้อความ            G7b เช็ค object-existence/single action/no pop-in/scene lock
+ทุกสินค้ามี Reel                  เฉพาะสินค้าผ่าน reel_ok
+```
+กระทบ: shortlist (reel_ok), brief.py (reel_*), pre_qa (G7b-in), video_prompt.py, rules/video.md + image.md, PHONE.txt, reel_stitch.py (ลดบทบาท)
 
 ### 13.9 Test plan
-- unit (pytest): storyboard lint (sum<12 fail, annotated path fail, ขาด field fail) ; skeleton จาก brief ม่านดาวต้องได้ 4 shot รวม >= 12 วิ
-- reel_stitch: render จาก storyboard.json ม่านดาว เทียบความยาว/ขนาด 720x1280 (ffprobe)
-- ตา: ดูคลิปม่านดาวผ่าน G7b ทุกข้อ
-- drive_sync dry-run: มี storyboard.md ใน packs-ba ทั้ง 4 pack
+- unit: reel_ok=false -> ไม่สร้าง -V/reel-caption ; brief ที่ขาด reel_action/reel_keep fail ; object-existence lint (End มีของที่ไม่อยู่ใน reel_keep = fail)
+- ตา: ชั้นวาง/ม่านม้วน/ม็อบ 3 pack ผ่าน G7b-in ; ม่านดาวเป็น regression (Start ต้องมีม่านไฟ ไฟปิด)
+- gen จริง 1 สินค้าใน Flow เทียบ G7b-out
 
 ### 13.10 สถานะ
-DRAFT ; ไม่ทำก่อนมี STP OK ; ลำดับเสนอ: หลัง P5 (Reel prompt + preflight) เป็น phase ย่อย P5b ; ไม่แตะ pack ที่ตั้งเวลาไว้แล้ว
+DRAFT ; ไม่ทำก่อนมี STP OK ; ลำดับเสนอ: P5b หลัง P5 (reel_ok + reel_* ใน brief + G7b)

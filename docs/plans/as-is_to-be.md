@@ -58,7 +58,7 @@ weekly ntfy (อา 18:00)
                                                             |
 15 fb_post schedule (ชุดใหม่) / STP สลับในโพสต์เดิม -> 16 ป้าย AI + ตะกร้า -> 17 drive-sync (images/ + reel-prompt ของ pack)
                                                             |
-18 Flow clip Start=1 End=4 (NEW) -> 19 clip QA [G7 เฟรมแรก=ปัญหา/ทิศเดียว/เฟรมท้าย=ผล] -> 20 Reel 20:30 (-V)
+18 Flow clip คลิปเดียวจาก Start/End (NEW; ของใน End ต้องอยู่ใน Start, 1 action, 10 วิ; before-after-flow ข้อ 13) -> 19 clip QA [G7b-in/out + G7] -> 20 Reel (-V เฉพาะสินค้าผ่าน reel_ok)
 21 Shopee Video (STP มือ)
 22 measurement: export click+conversion -> import -> report แยก layout ba vs legacy (NEW)
 ```
