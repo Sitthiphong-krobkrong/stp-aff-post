@@ -40,7 +40,7 @@ class BatchTests(unittest.TestCase):
         m = candidate_grid.merge_batch([("2026-12-14", {"primaries": [E, E], "spares": [E]}),
                                         ("2026-12-15", {"primaries": [E, E], "spares": []})])
         self.assertEqual([e["_slot"] for e in m["primaries"]],
-                         ["12-14 12:00", "12-14 21:00", "12-15 12:00", "12-15 21:00"])
+                         ["12-14 12:00", "12-14 19:30", "12-15 12:00", "12-15 19:30"])
         self.assertEqual(len(m["spares"]), 1)
 
     def test_review_sheet(self):

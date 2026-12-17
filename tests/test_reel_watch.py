@@ -61,7 +61,7 @@ def test_match_by_filename_and_single_candidate(tmp_path):
 
 def test_next_free_slot_skips_taken_and_past():
     now = datetime(2026, 12, 17, 21, 50, tzinfo=TZ)
-    # 22:00 วันนี้ห่างน้อยกว่า lead 15 นาที -> วันถัดไป
+    # 20:30 วันนี้ผ่านไปแล้ว -> วันถัดไป
     assert rw.next_free_slot(date(2026, 12, 17), set(), now) == date(2026, 12, 18)
     assert rw.next_free_slot(date(2026, 12, 18), {date(2026, 12, 18)}, now) == date(2026, 12, 19)
     # pack วันอนาคตไกล = วันของ pack

@@ -152,7 +152,19 @@ class PostingRulesTest(unittest.TestCase):
             errs = fb_post.check_posting_rules(me, dirs, idx)
             self.assertTrue(any("ครบ 2" in e for e in errs))
             bad_time = self._mk(root / "b", "2026-12-20_1800-q", item="5", cap="q")
-            self.assertTrue(any("12:00/21:00" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+            self.assertTrue(any("12:00/19:30" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+
+    def test_old_scheduled_photo_keeps_2100_slot(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pkg = self._mk(root / "scheduled", "2026-12-20_2100-old")
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            self.assertTrue(any("12:00/19:30" in e for e in fb_post.check_posting_rules(pkg, (root / "scheduled",), idx)))
+            post = json.loads((pkg / "post.json").read_text(encoding="utf-8"))
+            post["fb_scheduled"] = {"photos": "existing-id"}
+            (pkg / "post.json").write_text(json.dumps(post), encoding="utf-8")
+            self.assertFalse(any("12:00/19:30" in e for e in fb_post.check_posting_rules(pkg, (root / "scheduled",), idx)))
 
     def test_repost_within_14_days(self):
         with tempfile.TemporaryDirectory() as d:

@@ -72,6 +72,19 @@ class UsageStatsTest(unittest.TestCase):
 
 
 class WeeklyReportTest(unittest.TestCase):
+    def test_reel_time_keeps_old_posts_at_2200(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for day in ("2026-12-17", "2026-12-18"):
+                p = root / "output" / "published" / f"{day}_1200-reel"
+                p.mkdir(parents=True)
+                (p / "product.json").write_text(json.dumps({
+                    "item_id": day, "video_sub_id": f"STPPicks-Home-12345678901-FB{day.replace('-', '')}-V"}))
+                (p / "post.json").write_text(json.dumps({"fb_scheduled": {"reel": "reel-id"}}))
+            posts = wr.load_posts(root, now=datetime(2026, 12, 19, 9, tzinfo=TZ), days=3)
+            by_day = {p["when"].date().isoformat(): p["video_when"].strftime("%H:%M") for p in posts}
+            self.assertEqual(by_day, {"2026-12-17": "22:00", "2026-12-18": "20:30"})
+
     def _pack(self, root, folder, item, sub, fb_id, hook="hook"):
         p = root / "output" / "published" / folder
         p.mkdir(parents=True)

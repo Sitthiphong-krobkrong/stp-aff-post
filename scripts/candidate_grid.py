@@ -53,9 +53,9 @@ def card_lines(e: dict) -> list[str]:
 
 
 def merge_batch(days: list[tuple[str, dict]]) -> dict:
-    """รวม shortlist หลายวันเป็นชุดเดียว: primaries ทุกวัน (ติดป้าย วัน+ช่อง 12:00/21:00) ก่อน แล้วค่อย spares
+    """รวม shortlist หลายวันเป็นชุดเดียว: primaries ทุกวัน (ติดป้าย วัน+ช่อง 12:00/19:30) ก่อน แล้วค่อย spares
     เลขในภาพ = เลขที่ STP ตอบครั้งเดียว; _slot บอกช่องที่เสนอ (spare = ไม่มีช่อง ใช้แทนตัวที่ตก)"""
-    slots = ("12:00", "21:00")
+    slots = ("12:00", "19:30")
     pri, spare = [], []
     for d, data in days:
         for i, e in enumerate(data.get("primaries", [])):

@@ -40,7 +40,7 @@ MIN_LIFT = 0.25      # rate ต้องสูงกว่าอันดับ�
 MAX_STEP = 0.10      # weight ขยับได้ไม่เกิน 10 จุดต่อรอบ
 EXPLORE_FLOOR = 0.10  # ทุก arm ต้องเหลือ weight อย่างน้อย 10%
 DRAWS = 4000
-SLOTS = ("12:00", "21:00")
+SLOTS = ("12:00", "19:30")
 
 
 def _read(p: Path) -> dict:
@@ -178,7 +178,7 @@ def propose(posts: list[dict], active: dict | None = None) -> dict:
     for t in types:
         cur_mix.setdefault(t, EXPLORE_FLOOR)
     new_mix = shift_weights(cur_mix, hook["winner"]) if hook["winner"] else _normalize(cur_mix)
-    new_slot = slot["winner"] if slot["winner"] in SLOTS else active.get("slot_best")
+    new_slot = slot["winner"] if slot["winner"] in SLOTS else active.get("slot_best") if active.get("slot_best") in SLOTS else None
     changed = (new_mix != _normalize(active.get("hook_mix") or new_mix) and bool(hook["winner"])) or new_slot != active.get("slot_best")
     prop = {"base_rev": active.get("rev", 0), "created": datetime.now(TZ).isoformat(timespec="seconds"),
             "hook_mix": new_mix, "slot_best": new_slot, "changed": changed,
@@ -236,7 +236,7 @@ def revert(active_path: Path = ACTIVE, history: Path = HISTORY) -> tuple[bool, s
 
 
 def hook_plan(n: int, day_ordinal: int, active: dict | None = None) -> list[str]:
-    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 21:00)
+    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 19:30)
     สุ่มแบบถ่วง weight ด้วย seed=วัน (ซ้ำได้) — ทุก arm ที่ weight>0 มีโอกาสออก = exploration; ว่าง = ไม่มี config"""
     active = active if active is not None else current_active()
     mix = active.get("hook_mix") or {}

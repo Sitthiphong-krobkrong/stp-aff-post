@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ / __HOME__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
-<!-- เฝ้า ~/Desktop/Personal/video-aff: คลิปใหม่ -> match pack -> 1080x1920 -> caption -> fb_post reel 22:00
+<!-- เฝ้า ~/Desktop/Personal/video-aff: คลิปใหม่ -> match pack -> 1080x1920 -> caption -> fb_post reel 20:30
      ตั้งเวลา Facebook จริงเมื่อมี REEL_AUTO_LIVE=1 ใน .env เท่านั้น (ไม่มี = dry-run + แจ้งเตือน) -->
 <plist version="1.0">
 <dict>

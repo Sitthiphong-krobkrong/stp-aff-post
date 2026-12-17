@@ -142,6 +142,15 @@ class MarkScheduledTests(unittest.TestCase):
 
 
 class CheckReadyTests(unittest.TestCase):
+    def test_old_scheduled_evening_counts_without_changing_its_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ready, scheduled = root / "ready", root / "scheduled"
+            _make_pkg(scheduled, "2026-12-11_2100-old")
+            rep = lifecycle.check_ready(ready, scheduled, ["19:30"], today=date(2026, 12, 10), days=1)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["legacy_scheduled"]["2026-12-11"], ["2026-12-11_2100-old"])
+
     def test_reports_missing_slots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

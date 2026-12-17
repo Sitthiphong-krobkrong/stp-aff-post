@@ -1,4 +1,4 @@
-"""video_ingest — ลด hands-on ของ Reels 22:00 (Google Flow ยังต้องทำมือ: ไม่มี API)
+"""video_ingest — ลด hands-on ของ Reels 20:30 (Google Flow ยังต้องทำมือ: ไม่มี API)
 
   handoff <pack>   สร้าง video-flow.md + prompt.txt ใน output/.handoff + พิมพ์คำสั่ง pbcopy/open
   qa <file>        ตรวจ duration / aspect 9:16 / ขนาด / codec ด้วย ffprobe (0 tokens)

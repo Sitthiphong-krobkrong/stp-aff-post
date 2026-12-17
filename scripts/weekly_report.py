@@ -1,7 +1,7 @@
 """weekly_report — รายงานรายสัปดาห์ภาษาไทย -> output/reports/weekly-<date>.md
 
 รวม: FB insights (views/reactions/comments ต่อโพสต์) + Shopee clicks ตาม Sub ID (click-reports/*.csv)
-     + A/B (Sub ID suffix -A/-B, slot 12:00 vs 21:00) + orders (หัก non-organic ตาม data/report_exclusions.json)
+     + A/B (Sub ID suffix -A/-B, slot 12:00 vs 19:30) + orders (หัก non-organic ตาม data/report_exclusions.json)
 - sample เล็ก: รายงานแสดงจำนวนโพสต์/คลิกเสมอ และไม่สรุป significance
 - FB fetch เป็น GET เท่านั้น, fail-soft ต่อโพสต์; token อ่านจาก .env ไม่เขียนลง cache/report
 - views metric ชื่อเปลี่ยนบ่อยตาม Graph version -> ลองตามลำดับ VIEW_METRICS; ไม่ได้ = แสดง "-" ไม่เดา
@@ -13,7 +13,7 @@ import csv
 import json
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -31,7 +31,8 @@ VIEW_METRICS = ("post_media_view", "post_impressions_unique")
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
 _SUB_COL = ("sub_id", "sub id", "subid")
 VIDEO_CREDITS = 50  # Google Flow credit ต่อคลิป (STP 11 ธ.ค.) — override ได้ด้วย product.json "video_credits"
-VIDEO_SLOT = (22, 0)  # Reels 22:00 วันเดียวกับ pack
+VIDEO_SLOT = (20, 30)  # Reels 20:30 สำหรับ pack ใหม่
+REEL_SLOT_CHANGE_DATE = date(2026, 12, 18)  # ก่อนหน้านี้ Reel ใช้ 22:00
 _MIN_PER_ARM = 30  # click ต่อ variant ที่ถือว่าเริ่มพอดูทิศทาง (ไม่ใช่ significance)
 
 
@@ -68,7 +69,7 @@ def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) ->
                 # Reels ของ pack นี้ (ตั้งเวลาแล้ว + มีลิงก์ -V) — นับ credit และเวลาโพสต์วิดีโอ
                 "reel": bool((post.get("fb_scheduled") or {}).get("reel")) and parse_variant(str(prod.get("video_sub_id") or "")) == "V",
                 "video_credits": float(prod.get("video_credits") or VIDEO_CREDITS),
-                "video_when": when.replace(hour=VIDEO_SLOT[0], minute=VIDEO_SLOT[1]),
+                "video_when": when.replace(hour=22, minute=0) if when.date() < REEL_SLOT_CHANGE_DATE else when.replace(hour=VIDEO_SLOT[0], minute=VIDEO_SLOT[1]),
             })
     return sorted(out, key=lambda p: p["when"])
 
@@ -205,7 +206,7 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
     video_when = {p["item_id"]: p["video_when"] for p in posts if p["item_id"] and p.get("reel")}
     for c in clicks:
-        if c.get("variant") == "V":  # ช่อง Reels: เทียบเวลากับ 22:00 ของวิดีโอ ไม่ใช่เวลาโพสต์รูป
+        if c.get("variant") == "V":  # ช่อง Reels: เทียบเวลา Reel ตามรอบของ pack ไม่ใช่เวลาโพสต์รูป
             c["kind"] = classify_click(c, video_when.get(c["item_id"]), self_ranges or [])
         else:
             c["kind"] = classify_click(c, when_by_item.get(c["item_id"]), self_ranges or [])
@@ -292,7 +293,7 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
         daily: bool = False, usage: bool = False) -> int:
     now = now or datetime.now(TZ)
     if daily:
-        days = 2  # เมื่อวาน (12:00 + 21:00) + วันนี้ถึงเวลารัน
+        days = 2  # เมื่อวาน (12:00 + 19:30) + วันนี้ถึงเวลารัน
     posts = load_posts(root, now, days)
     if fetch:
         try:

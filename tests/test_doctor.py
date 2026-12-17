@@ -180,7 +180,7 @@ class DoctorChecksTests(unittest.TestCase):
         got = doctor.check_horizon(self.root, 3, TODAY)
         by = {f.msg: f.level for f in got}
         self.assertNotIn("ไม่มี pack 2026-12-12 12:00", by)
-        self.assertEqual(by["ไม่มี pack 2026-12-12 21:00"], FAIL)
+        self.assertEqual(by["ไม่มี pack 2026-12-12 19:30"], FAIL)
         self.assertEqual(by["ไม่มี pack 2026-12-14 12:00"], WARN)
 
     def test_stuck_pack_near_date_fails(self):

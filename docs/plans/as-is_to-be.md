@@ -1,6 +1,6 @@
 # AS-IS vs TO-BE: flow โพสต์ scrape -> measurement (DRAFT รอ STP review)
 
-> draft 16 Dec 2026 | ไม่แก้ code / FB / ไม่ commit
+> snapshot as-is วันที่ 16 Dec 2026; แก้เวลาใน code วันที่ 17 Dec 2026 แล้ว (12:00/19:30, Reel 20:30) แต่ P0-P7 ยังเป็นแผน
 > as-is = พฤติกรรมจริงจาก code + rules ปัจจุบัน (scripts/, rules/) | to-be = before/after flow
 > รายละเอียดเกณฑ์ผ่าน/ไม่ผ่านของ to-be ทุกข้อ: `docs/plans/before-after-flow.md` หัวข้อ A (ไฟล์นี้เป็นสรุปเทียบ ถ้าขัดกันให้ยึดไฟล์นั้น)
 > ป้าย: SAME เหมือนเดิม | CHG เปลี่ยน | NEW ใหม่ | ผู้ทำ: SYS=script, AI=Claude, STP
@@ -33,7 +33,7 @@ weekly ntfy (อา 18:00)
                                                             |
 13 Flow clip (STP กดเอง, Universal prompt, 4 รูปตามลำดับ) -> video_ingest QA (ffprobe) -> reel_watch -> fb_post reel 20:30 (-V)
 14 Shopee Video (STP มือ)
-15 mark-published (12:15/21:15) -> import click report -> ab-report / weekly-report (จันทร์ 09:00)
+15 mark-published (12:15/19:45; 21:15 สำหรับ pack เดิม) -> import click report -> ab-report / weekly-report (จันทร์ 09:00)
 ```
 
 ### TO-BE (before/after)
@@ -52,9 +52,9 @@ weekly ntfy (อา 18:00)
                                                             |
  9 callout story 4 ใบ -> 10 callout QA [G5 ลูกศร/ไม่ทับ/friend-talk/เป็นเรื่องเดียว]
                                                             |
-11 caption x3: v9 + Reel(-V) + Shopee -> 12 caption QA [G6 lint ba]
+11 caption: v9 + Shopee (+ Reel -V เฉพาะ Reel pick) -> 12 caption QA [G6 lint ba]
                                                             |
-13 check-pack + qa-report [G8] -> 14 STP preview [G9] (เห็นเฉพาะที่ผ่านครบ)
+13 check-pack + qa-report G1-G6 [G8] -> 14 STP preview [G9] (ชุดรูปผ่านครบ; G7 ตรวจ Reel ภายหลัง)
                                                             |
 15 fb_post schedule (ชุดใหม่) / STP สลับในโพสต์เดิม -> 16 ป้าย AI + ตะกร้า -> 17 drive-sync (images/ + reel-prompt ของ pack)
                                                             |
@@ -77,11 +77,11 @@ weekly ntfy (อา 18:00)
 | 8 | image QA | SYS `pre_qa` (ขนาด/ภาพเปล่า/exposure/ซ้ำ/hero+close-up อยู่กลาง/room-check) + `qa --check-only` + AI ดู combined-preview; fail = regen.json | + G3: scene-lock 1 vs 4, สัดส่วนจริง, ปัญหา "เห็นจริง/ไม่มีสินค้า", ผลตรงปัญหา; G4 crop มือถือ; role-aware threshold; ตา Opus ดูทีละใบ; fail = regen <= 2 รอบ แล้วหยุดแจ้ง STP | CHG |
 | 9 | callout | AI เขียน 1 ข้อความ/ใบ (2 บรรทัด) + ตำแหน่ง; SYS `overlay.py` ลูกศร | สคริปต์ 4 ใบเป็นเรื่องเดียว key = role; ใบ 2 "เลย..."; friend-talk | CHG |
 | 10 | callout QA | ตาเช็คว่าลูกศรไม่ทับตัวหนังสือ/สินค้า (กฎ QA); ไม่มี lint | SYS callout-lint (คำเขียน/overclaim/ความยาว/safe-zone) + ตา: ปลายลูกศรตรงเป้า, ไม่แตะสินค้า/โลโก้, อ่านเป็นเรื่องเดียว (G5); fail = แก้ข้อความ/ตำแหน่ง ไม่ regen | CHG |
-| 11 | caption | AI เขียน caption.txt (angle/hook 8 แบบ, A/B), score >= 8.0; ตอนนี้ยังมี ✨/bullet ในคิวเดิม | v9 3 ไฟล์: caption (hook ปัญหา > เลยลองดู > ของเดิมแต่ > CTA > hashtag > พิกัด; 265-315 ตัว; ไม่ emoji/bullet) + reel-caption (-V) + shopee-caption | CHG |
-| 12 | caption QA | SYS `lint-caption --sync` (CTA ท้าย, hashtag 3-6 + 2 บังคับ, banned phrase, emoji <= 2, hook/BODY_TOO_THIN) | lint โหมด ba (รูปทรง v9, emoji 0, ไม่ bullet, ความยาว, ลิงก์ A/B/-V ตรง product.json) (G6) | CHG |
-| 13 | final check | `check-pack` = lint caption + validate brief | + qa-report.md G1-G6 ครบ + image_paths/annotated 4 ใบ/ไฟล์ข้อความ 3 ไฟล์ (G8) | CHG |
+| 11 | caption | AI เขียน caption.txt (angle/hook 8 แบบ, A/B), score >= 8.0; ตอนนี้ยังมี ✨/bullet ในคิวเดิม | v9 caption + shopee-caption ทุก pack; reel-caption (-V) เฉพาะ Reel pick | CHG |
+| 12 | caption QA | SYS `lint-caption --sync` (CTA ท้าย, hashtag 3-6 + 2 บังคับ, banned phrase, emoji <= 2, hook/BODY_TOO_THIN) | lint โหมด ba (รูปทรง v9, emoji 0, ไม่ bullet, ความยาว, ลิงก์ A/B ตรง product.json; ตรวจ -V เฉพาะ Reel pick) (G6) | CHG |
+| 13 | final check | `check-pack` = lint caption + validate brief | + qa-report.md G1-G6 ครบ + image_paths/annotated 4 ใบ/caption 2 ไฟล์ (+ reel-caption เฉพาะ Reel pick) (G8); G7 ตรวจคลิปภายหลัง | CHG |
 | 14 | STP preview | review sheet ntfy; STP approve จากมือถือ | เหมือนเดิม แต่เห็นเฉพาะชุดที่ผ่าน G1-G8 (บังคับด้วย gate) (G9) | CHG (เล็ก) |
-| 15 | ตั้งเวลา FB | SYS `fb_post photos --live` หลัง STP OK; `mark-scheduled`; <= 2 โพสต์/วัน | ชุดใหม่เหมือนเดิม; โพสต์ที่ตั้งไว้แล้ว = STP สลับรูป+caption เองใน Business Suite (ไม่ลบ) | CHG |
+| 15 | ตั้งเวลา FB | SYS `fb_post photos --live` หลัง STP OK; `mark-scheduled`; <= 2 โพสต์/วัน | pack ใหม่อยู่ ready-to-post จนตั้งเวลาแล้วจึงย้าย scheduled; โพสต์ที่ตั้งไว้แล้ว = STP สลับรูป+caption เองใน Business Suite (ไม่ลบ) | CHG |
 | 16 | ป้าย AI + ตะกร้า | รูป: ป้าย AI ผ่าน API, ตะกร้าขึ้นเอง; Reel: STP ใส่เอง; เช็คบนมือถือ | เหมือนเดิม + โพสต์ที่ STP สลับมือต้องใส่ป้าย AI เอง/เช็คตะกร้า | SAME (+ข้อควรระวัง) |
 | 17 | drive-sync | SYS rclone: `generated/` 4 ใบ + prompt.txt (Universal) + reel-caption + shopee-caption; token ~7 วัน; ล้ม = ข้าม best-effort | โครง Drive ใหม่ (before-after-flow ข้อ 12.1): 1-start-problem + 2-end-result + prompt.txt ของ pack + captions + PHONE.txt + extra/ ; คลิปกลับมาที่ clip.mp4 | CHG |
 | 18 | Flow clip | STP กดเอง; Universal Master Prompt verbatim, ref 4 ใบตามลำดับ role เดิม; 50 credits/วัน, ~30/คลิป (1 gen/วัน) | 2 account สลับ (~2 gen/วัน, วิดีโอวันละ 1 สินค้า); | Start=1-problem End=4-result, prompt ระบุทิศ/ห้ามย้อน, preflight, ใช้ images/ เท่านั้น | NEW |

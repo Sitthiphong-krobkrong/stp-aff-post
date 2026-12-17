@@ -25,7 +25,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
                              → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)
                              → STP ทำ Reels ใน Google Flow เอง, โพสต์ 20:30   → rules/video.md
-9. PUBLISH   launchd         mark-published 12:15/21:15, import-reports, check-ready 08:00
+9. PUBLISH   launchd         mark-published 12:15/19:45 (21:15 สำหรับ pack เดิม 21:00), import-reports, check-ready 08:00
                              (check-ready เตือนวันที่ยังไม่มี video candidate) → rules/lifecycle.md
 ```
 

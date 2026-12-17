@@ -212,7 +212,9 @@ def check_ready(
 ) -> dict:
     today = today or datetime.now(TZ).date()
     names = [p.name for p in _package_dirs(ready_dir) + _package_dirs(scheduled_dir)]
+    scheduled_names = [p.name for p in _package_dirs(scheduled_dir)]
     report: dict[str, dict[str, list[str]]] = {}
+    legacy_scheduled: dict[str, list[str]] = {}
     missing: list[str] = []
     for offset in range(1, days + 1):
         d = (today + timedelta(days=offset)).isoformat()
@@ -220,10 +222,15 @@ def check_ready(
         for t in post_times:
             prefix = f"{d}_{t.replace(':', '')}-"
             found = [n for n in names if n.startswith(prefix)]
+            if not found and t == "19:30":
+                found = [n for n in scheduled_names if n.startswith(f"{d}_2100-")]
+                if found:
+                    legacy_scheduled[d] = found
             report[d][t] = found
             if not found:
                 missing.append(f"{d} {t}")
-    return {"today": today.isoformat(), "slots": report, "missing": missing, "ok": not missing}
+    return {"today": today.isoformat(), "slots": report, "legacy_scheduled": legacy_scheduled,
+            "missing": missing, "ok": not missing}
 
 
 # ---------------------------------------------------------------------------

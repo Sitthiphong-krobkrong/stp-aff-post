@@ -1,6 +1,6 @@
 # PLAN: ย้าย before/after เข้า pipeline จริง (DRAFT รอ STP review)
 
-> draft 16 Dec 2026 | ไม่มีการแก้ code / FB / commit | อ้างอิง pilot: `output/packs-ba/` (HANDOFF.md, pilot-4sets-final.md, RULE-PROPOSAL-universal-reel.md) + `docs/plans/before-after-pilot.md`
+> draft 16 Dec 2026; แก้ความขัดกัน 4 จุด 17 Dec 2026 (gate, lifecycle, เวลา, -V) | P0-P7 ยังไม่ implement ทั้ง flow | อ้างอิง pilot: `output/packs-ba/` (HANDOFF.md, pilot-4sets-final.md, RULE-PROPOSAL-universal-reel.md) + `docs/plans/before-after-pilot.md`
 > ทุก "ก่อนทำ" ในเอกสารนี้ = ต้องรอ STP OK (ตามกฎ plan first, OK before code)
 
 ## A. FLOW เต็ม scrape -> measurement (ฉบับตัดสิน; ข้อ 1-1.1 ด้านล่างเป็นรายละเอียดเสริม)
@@ -25,9 +25,9 @@
           │
  [CHG]  9 callout story 4 ใบ ── 10 callout QA G5
           │
- [CHG] 11 caption: โพสต์ v9 + Reel (-V) + Shopee ── 12 caption QA G6
+ [CHG] 11 caption: โพสต์ v9 + Shopee (+ Reel -V เฉพาะ Reel pick) ── 12 caption QA G6
           │
- [CHG] 13 check-pack + qa-report ── G8 ── 14 STP preview (G9)  <- STP เห็นแค่ที่ผ่าน G1-G8
+ [CHG] 13 check-pack + qa-report G1-G6 ── G8 ── 14 STP preview (G9)
           │ OK
  [CHG] 15 ตั้งเวลา FB (ชุดใหม่) หรือ STP สลับในโพสต์เดิม ── 16 AI label + ตะกร้า Shopee
           │
@@ -115,17 +115,17 @@
 
 #### 11 Caption x3 [CHG]
 - ผู้ทำ: AI (Sonnet) ; template เติมโดย SYS
-- Output: `caption.txt` (v9: hook ปัญหา > "เลยลองดู...ตัวนี้" > "...เดิม แต่..." > CTA > เว้นบรรทัด > hashtag > พิกัดสินค้า: link A/B ; ไม่ emoji ไม่ bullet ; ~265-315 ตัว) ; `reel-caption.txt` (สั้นกว่า, link -V) ; `shopee-caption.txt` (CAPTION/SEARCH/LINK)
+- Output: `caption.txt` (v9: hook ปัญหา > "เลยลองดู...ตัวนี้" > "...เดิม แต่..." > CTA > เว้นบรรทัด > hashtag > พิกัดสินค้า: link A/B ; ไม่ emoji ไม่ bullet ; ~265-315 ตัว) ; `reel-caption.txt` (สั้นกว่า, link -V เฉพาะ Reel pick) ; `shopee-caption.txt` (CAPTION/SEARCH/LINK)
 - เขียนทั้ง 3 พร้อมกัน หลังรู้ว่ารูป/callout ผ่านแล้ว (กัน caption อ้างของที่ภาพไม่มี)
 
 #### 12 Caption QA [CHG] (G6)
 - ผู้ทำ: SYS `lint-caption` โหมด ba + check-pack
-- Gate: ตามรูปทรง v9 ครบ ; ยาว 265-315 (ล้ม = warning ก่อน, 1 สัปดาห์แรก) ; emoji = 0 ; ไม่มี bullet ; ไม่มี BANNED_PHRASE ; ลิงก์ A/B ตรง product.json ; reel ใช้ -V ที่ verify แล้ว ; shopee มี 3 หัวข้อ ; hook ตรงใบ 1 ; "ของเดิม แต่" ตรงใบ 4 ; ไม่สั่งให้ "ดูรูปแรก/สุดท้าย"
+- Gate: ตามรูปทรง v9 ครบ ; ยาว 265-315 (ล้ม = warning ก่อน, 1 สัปดาห์แรก) ; emoji = 0 ; ไม่มี bullet ; ไม่มี BANNED_PHRASE ; ลิงก์ A/B ตรง product.json ; เฉพาะ Reel pick ต้องมี reel-caption และ -V ที่ verify แล้ว ; shopee มี 3 หัวข้อ ; hook ตรงใบ 1 ; "ของเดิม แต่" ตรงใบ 4 ; ไม่สั่งให้ "ดูรูปแรก/สุดท้าย"
 - Fail: แก้แล้ว lint ซ้ำ (ไม่จำกัด 0 เครดิต)
 
 #### 13 Final check [CHG] (G8)
 - ผู้ทำ: SYS `check-pack`
-- Gate: images 4 + annotated 4 + caption 3 ไฟล์ + post.json image_paths + product.json link/Sub ID/ab_variant ครบ + qa-report.md G1-G6 ผ่านทั้งหมด
+- Gate: images 4 + annotated 4 + caption.txt + shopee-caption.txt (+ reel-caption.txt เฉพาะ Reel pick) + post.json image_paths + product.json link/Sub ID/ab_variant ครบ + qa-report.md G1-G6 ผ่านทั้งหมด; G7 ตรวจแยกก่อนเผยแพร่ Reel ไม่บล็อกโพสต์รูป
 - Fail: ไม่ผ่าน = ชุดไม่เข้า preview
 
 #### 14 STP preview [CHG] (G9)
@@ -137,7 +137,7 @@
 #### 15 ตั้งเวลา/สลับบน FB [CHG]
 - ผู้ทำ: ชุดใหม่ = SYS `fb_post --live` เมื่อ STP สั่ง ; โพสต์ที่ตั้งไว้แล้ว (18-20 ธ.ค.) = STP สลับรูป+caption เองใน Business Suite (ไม่ลบ ไม่มีโพสต์ซ้ำ)
 - Input: annotated/ ตาม post.json image_paths + caption.txt
-- Output: post.json fb_scheduled (+ fb_scheduled_prev เมื่อสลับ) ; `mark-scheduled`
+- Output: pack ใหม่ที่ผ่าน QA อยู่ `output/ready-to-post/` จนตั้งเวลาแล้วจึง `mark-scheduled` ย้ายไป `output/scheduled/`; post.json fb_scheduled (+ fb_scheduled_prev เมื่อสลับ)
 - Gate: ก่อนสั่ง --live: dry-run แสดงรูป 4 ใบถูกลำดับ/ถูกชุด ไม่ใช่ images/ (ตัวหนังสือไม่มี) ; <= 2 โพสต์รูป/วัน ; เวลา 12:00/19:30 ; ลิงก์ในโพสต์ = affiliate_link
 - Fail: API ล้ม = ห้าม retry เกิน 4 ครั้ง ของ git/ntfy แจ้ง ; ห้ามลบอะไรบน FB โดยไม่มีคำสั่ง STP ชัด
 - Limit: โพสต์รูป 12:00 + 19:30 ; ต้องสลับเสร็จก่อนเวลาโพสต์ (ไม่ทัน = โพสต์แบบเดิมวันนั้น)
@@ -198,7 +198,7 @@ step                  ตอนนี้                                  ให
 8 image QA            room-check + pre_qa + ตา                + scene-lock 1 vs 4, ปัญหา/ผลตรงกัน, crop มือถือ  [CHG]
 9-10 callout          ใบละข้อความ ไม่มีสคริปต์เรื่อง           สคริปต์ 4 ใบเป็นเรื่องเดียว + callout-lint  [CHG]
 11-12 caption         จุดเด่น/bullet/emoji ได้ไม่เกิน 2         v9 + reel + shopee พร้อมกัน, lint ba  [CHG]
-13 check-pack         lint caption + validate brief           + qa-report G1-G8  [CHG]
+13 check-pack         lint caption + validate brief           + qa-report G1-G6 แล้วผ่าน G8 (G7 สำหรับ Reel ภายหลัง)  [CHG]
 14 STP preview        ดูหลัง QA                               เห็นเฉพาะที่ผ่านครบ (เหมือนกฎเดิม แต่บังคับด้วย gate)
 15 FB schedule        fb_post                                 SAME ; สลับมือสำหรับโพสต์ที่ตั้งแล้ว
 16 AI label/basket    SAME
@@ -208,7 +208,7 @@ step                  ตอนนี้                                  ให
 21 Shopee Video       SAME (มือ)
 22 measurement        ab-report ตาม hook type                 + แยก layout ba vs legacy  [CHG]
 ```
-สถานะ: step ที่เป็น [NEW]/[CHG] ทั้งหมดยังเป็นแผน ไม่มี code ; ระหว่างรอ P0-P7 ใช้วิธีทำมือตาม pilot (ข้อ 7.4) โดยยึด gate ข้างบนเหมือนกัน ผู้ตรวจเป็น AI+STP แทน script ที่ยังไม่มี
+สถานะ: เวลาโพสต์ใหม่ใน code และความขัดกันของแผน 4 จุดแก้แล้ว; flow before/after P0-P7 ยังไม่ implement ครบ ระหว่างรอใช้วิธีทำมือตาม pilot (ข้อ 7.4) โดยยึด gate ข้างบนเหมือนกัน ผู้ตรวจเป็น AI+STP แทน script ที่ยังไม่มี
 
 ## 0. TL;DR
 
@@ -241,16 +241,16 @@ G3+G4 QA: scene-lock 1 vs 4 + สัดส่วน + safe-zone มือถื�
 callout story (4 ใบ = 1 เรื่อง)  >  overlay  >  G5 callout lint + ตา
    |
    v
-caption v9 (image) + reel-caption (-V) + shopee-caption  >  G6 caption lint (ba mode)
+caption v9 (image) + shopee-caption (+ reel-caption -V เฉพาะ Reel pick)  >  G6 caption lint (ba mode)
    |
    v
-reel-prompt (Start=1-problem, End=4-result, direction) > Flow (2 account ~2 gen/วัน, 1 สินค้า/วัน) > G7 เช็คคลิป
-   |
-   v
-G8 check-pack + qa-report.md  >  G9 STP preview (เห็นเฉพาะที่ผ่านครบ)
+G8 check-pack + qa-report.md (G1-G6)  >  G9 STP preview (ชุดรูป)
    |
    v
 (ผ่านแล้ว) STP OK  >  fb_post/สลับ FB (+AI label)  >  drive-sync
+   |
+   v
+reel-prompt (Start=1-problem, End=4-result, direction) > Flow (2 account ~2 gen/วัน, 1 สินค้า/วัน) > G7 เช็คคลิปก่อนลง Reel
 ```
 
 ## 1.1 QA gates (ทุก stage มี gate; STP เห็นเฉพาะชุดที่ผ่านครบ)
@@ -282,13 +282,13 @@ G5 callout script+ตา  - ลูกศรชี้ตรงเป้า (ป�
                         วิธีตรวจ: callout-lint (a,f + ความยาว) + AI Opus อ่านทั้ง 4 บรรทัดต่อกันออกเสียง 1 รอบ แล้วเขียนผลสอบ (a-e) ลง qa-report.md ; ไม่ผ่านข้อใด = แก้ข้อความ ไม่ regen รูป
 G6 caption script     - caption-lint โหมด ba ผ่าน (v9 shape, 265-315 ตัว, ไม่มี emoji/bullet, hashtag, CTA, ลิงก์ A/B ตรง product.json)
                       - ไม่อ้างเกินหลักฐาน/ไม่ใช้ BANNED_PHRASE ; hook ตรงกับใบ 1 ; "ของเดิม แต่..." ตรงกับใบ 4
-                      - reel-caption ใช้ลิงก์ -V ; shopee-caption มี CAPTION/SEARCH/LINK ครบ
+                      - เฉพาะ Reel pick: reel-caption ใช้ลิงก์ -V ; pack รูปที่ไม่ได้ทำ Reel ไม่ต้องมี -V ; shopee-caption มี CAPTION/SEARCH/LINK ครบ
 G7 reel    script+ตา  - preflight: เฟรมแรก = 1-problem, เฟรมท้าย = 4-result, ใช้ images/ ไม่ใช้ annotated/
                       - prompt ระบุทิศทางเดียว ห้ามย้อน (เช่น ม่าน DOWNWARD only) + ไม่มี "Do not demonstrate functionality"
                       - เช็คคลิปหลัง gen 3 จุด: เฟรมแรกปัญหา / ทิศตลอดคลิปถูก / เฟรมท้ายผลลัพธ์ ก่อน ingest
                       - ไม่ผ่าน = retry 1 ครั้ง (account ที่ 2) ด้วย prompt/โหมดที่แก้แล้ว ห้ามใช้ prompt เดิมซ้ำ ; ผ่านไม่ได้ 2 ครั้ง = ข้าม Reel วันนั้น
-G8 final   script     - `pipeline.py check-pack` ทั้ง pack: รูป 4 + annotated 4 + caption 3 ไฟล์ + post.json image_paths + product.json ลิงก์/Sub ID ครบ
-                      - สรุปผล gate G1-G7 ลงไฟล์ qa-report.md ใน pack (ใครตรวจ/ผ่านเมื่อไร/regen กี่ครั้ง)
+G8 final   script     - `pipeline.py check-pack` ทั้ง pack: รูป 4 + annotated 4 + caption.txt + shopee-caption.txt (+ reel-caption.txt เฉพาะ Reel pick) + post.json image_paths + product.json ลิงก์/Sub ID ครบ
+                      - สรุปผล gate G1-G6 ลงไฟล์ qa-report.md ใน pack (ใครตรวจ/ผ่านเมื่อไร/regen กี่ครั้ง); G7 บันทึกภายหลังเฉพาะ Reel pick
 G9 STP     STP        - เห็นเฉพาะชุดที่ G1-G8 ผ่านครบ ผ่าน review sheet (ntfy) ; STP OK แล้วค่อยสลับ/ตั้งเวลา
 ```
 หลักการ: gate ที่ script ตรวจได้ = deterministic 0 token (แยก error ชัด); ตรวจด้วยตาไม่ได้ข้าม (โลโก้ สัดส่วน ความเป็นเรื่องเดียว) ดูรูปจริงด้วย AI แบบประหยัด (ข้อ 10: sheet รวม 1 call ก่อน เปิดรายใบเฉพาะใบที่ถูก flag);
@@ -300,7 +300,7 @@ G9 STP     STP        - เห็นเฉพาะชุดที่ G1-G8 ผ�
 ```
 <pack>/
   product.json  brief.json  post.json
-  caption.txt  reel-caption.txt  shopee-caption.txt  reel-prompt.md
+  caption.txt  shopee-caption.txt  [reel-caption.txt reel-prompt.md เฉพาะ Reel pick]
   original/ (ref-512.webp)   images/ (text-free 4 ใบ)   annotated/ (+callout)   work/   video/
 images/ และ annotated/:  1-problem.png  2-product.png  3-in-use.png  4-result.png
 ```
@@ -366,9 +366,9 @@ drive_sync, flow_prep, review_sheet, auto_gen, video_flow, video_ingest, video_p
 CTA ท้าย | เว้นบรรทัด | hashtag 3-6 (มี #STPPicks #ShopeeAffiliate) | พิกัดสินค้า: <link>   (ลำดับตามที่ pilot ใช้อยู่)
 ความยาว ~265-315 ตัวอักษร (ตั้งเป็น warning ไม่ใช่ error ก่อน) | emoji = 0 | ไม่มี bullet / "✨ จุดเด่น" | ไม่อ้าง "รูปแรก/รูปสุดท้าย"
 ```
-- reel-caption: สั้นกว่า + ลิงก์ -V; shopee-caption: CAPTION / SEARCH / LINK (สร้างจาก template ใน script, ไม่ใช้ token)
+- reel-caption: สร้างเฉพาะ Reel pick, สั้นกว่า + ลิงก์ -V; shopee-caption: CAPTION / SEARCH / LINK ทุก pack (สร้างจาก template ใน script, ไม่ใช้ token)
 - พังได้: (a) lint เดิมให้ emoji <= 2 และมี "BODY_TOO_THIN" กับ hook-type classifier (8 แบบ) -> v9 hook ขึ้น "other" ทำ A/B report เพี้ยน (b) `fb_post.reel_caption` ทำ caption.replace(photo_link, vlink) และ `drive_sync.short_reel_caption` สร้างเอง -> ถ้ามี reel-caption.txt ใน pack ต้องให้ไฟล์นั้นชนะ + ยัง fail closed เมื่อ -V ไม่ถูก (c) `reel_watch.shopee_text/_pack_caption` สร้าง shopee-caption เอง -> จะทับไฟล์ที่เขียนไว้
-- เทส: lint test ด้วย caption v9 ของ 4 pack (ผ่านหมด) + caption legacy เดิม (ผ่านเหมือนเดิม) + caption มี emoji/bullet ใน ba (ต้องตก); test fb_post.reel dry-run เลือก reel-caption.txt และ block ถ้าลิงก์ไม่ใช่ -V
+- เทส: lint test ด้วย caption v9 ของ 4 pack (ผ่านหมด) + caption legacy เดิม (ผ่านเหมือนเดิม) + caption มี emoji/bullet ใน ba (ต้องตก); pack ที่ไม่ใช่ Reel pick ผ่านได้โดยไม่มี -V; test fb_post.reel dry-run เลือก reel-caption.txt และ block ถ้าลิงก์ไม่ใช่ -V
 - ตัดสินใจ A/B: ดู Q4
 
 ### P5 Reel prompt + preflight (video_prompt.py, video_flow.py, video_ingest.py, rules/video.md, videos/UNIVERSAL_VIDEO_PROMPT.md)
@@ -378,7 +378,7 @@ CTA ท้าย | เว้นบรรทัด | hashtag 3-6 (มี #STPPick
 - เทส: snapshot Universal ของ legacy; ba prompt ของ roller-blind ต้องมี "DOWNWARD", "exact first frame", ไม่มี "Do not demonstrate functionality"
 
 ### P6 fb_post / drive_sync / lifecycle / dashboard
-- fb_post: อ่านรูปจาก post.json image_paths -> ใช้ได้ทันทีถ้า post.json ba มี `image_paths` (ตอนนี้ packs-ba/post.json มีแค่ image_callouts ต้องเติม); ต้องเช็คเพิ่ม: ไม่ส่งรูปจาก images/ (text-free) โดยบังเอิญ; record_scheduled/fb_scheduled_prev ใช้แบบเดิม
+- fb_post: อ่านรูปจาก post.json image_paths -> ใช้ได้ทันทีถ้า post.json ba มี `image_paths` (ตอนนี้ packs-ba/post.json มีแค่ image_callouts ต้องเติม); ต้องเช็คเพิ่ม: ไม่ส่งรูปจาก images/ (text-free) โดยบังเอิญ; pack ใหม่ผ่าน QA อยู่ ready-to-post แล้ว mark-scheduled จึงย้ายไป scheduled; record_scheduled/fb_scheduled_prev ใช้แบบเดิม
 - drive_sync: `generated/` + IMAGE_NAMES -> resolver; ส่ง 4 รูป text-free จาก `images/`; text_files ส่ง prompt.txt จาก reel-prompt.md (ไม่ใช่ master_prompt เดิม) + reel-caption + shopee-caption
 - lifecycle/archive_pack/pack_status/doctor/dashboard_sync: เช็คว่าใครอ้างโฟลเดอร์ generated/ หรือชื่อไฟล์ (grep ตอนทำ) ; dashboard ควรมีคอลัมน์ layout
 - พังได้: drive-sync pack legacy ที่อยู่บน Drive แล้ว (_done/) ; token Drive หมดอายุ ~7 วัน (ไม่เกี่ยว layout แต่ทดสอบจริงไม่ผ่านถ้า expired)
@@ -529,7 +529,7 @@ B รอ code ครบก่อน            สะอาด แต่ 18 ธ.
 
 ```
 Q1 ชุดรูปโพสต์ = 4 ใบ problem/product/in-use/result (ตัด close-up/wide)?          แนะนำ: ใช่ (ตามที่ STP อนุมัติ pilot)
-Q2 pack ใหม่อยู่ที่ไหน: ให้ pipeline สร้างตรงใน output/scheduled (layout ba-v1)    แนะนำ: ใช่; packs-ba เก็บเป็น pilot/fixture
+Q2 pack ใหม่อยู่ที่ไหน: ให้ pipeline สร้างใน output/ready-to-post (layout ba-v1) หลัง QA; ย้ายไป output/scheduled เมื่อตั้งเวลาแล้ว; packs-ba เก็บเป็น pilot/fixture
    หรือ packs-ba เป็นที่ทำงานต่อไป?
 Q3 scale/คุณภาพที่เสียจากตัด wide/close-up: ย้ายไป callout ใบ 2-3 + caption (ขนาดจาก listing)?   แนะนำ: ใช่ ; ดูผลจาก pilot ก่อนปรับ
 Q4 A/B: v9 ทุกตัวขึ้นต้นด้วยปัญหา -> A/B เดิม (hook type) ไม่ต่างกันแล้ว  แนะนำ: ติด tag layout ใน analytics (ba vs legacy) + A/B ต่อด้วยรูปแบบ hook (moment/question/wish_but) ที่ยังเป็น "ปัญหา" ; เพิ่ม hook type ใหม่ "problem" ใน caption_lint
@@ -541,7 +541,7 @@ Q7 Reel คืนนี้/17 ธ.ค./19-20 ธ.ค. ตามตาราง 7
 
 ### 8.1 คำตอบ STP (16 ธ.ค. 11:21) + ผลต่อแผน
 ```
-Q1 ใช่ (4 ใบ ตัด close-up/wide)        Q2 ใช่ (pack ใหม่ใน output/scheduled layout ba-v1)     Q3 ใช่ (scale/คุณภาพ -> callout 2-3 + caption)
+Q1 ใช่ (4 ใบ ตัด close-up/wide)        Q2 ใช่ (pack ใหม่ใช้ lifecycle ปกติ: ready-to-post -> scheduled หลังตั้งเวลา)     Q3 ใช่ (scale/คุณภาพ -> callout 2-3 + caption)
 Q4 ถามกลับ: A/B hook ยังต้องแยกไหม? STP ชอบแบบ pilot แต่บางคำดูแปลก
    -> ข้อเสนอ: เลิก A/B ตาม hook; ใช้ v9 เป็นแบบเดียว; ที่แก้คือ "คำ" -> word list ใน caption-lint/callout-lint (คำเขียน/คำแปลก เติมได้เรื่อยๆ จากที่ STP บอก); field A/B ใน Sub ID คงไว้เป็นแท็กเฉยๆ ไม่ใช้ตัดสิน
 Q5 แปลงทั้ง 6 ตัวที่เหลือ

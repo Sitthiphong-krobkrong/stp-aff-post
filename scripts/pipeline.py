@@ -60,7 +60,7 @@ SCHEDULED_DIR = Path("output/scheduled")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
 PUBLISHED_INDEX = Path("output/published_index.json")
-POST_TIMES = ["12:00", "21:00"]
+POST_TIMES = ["12:00", "19:30"]
 COOKIE_FILE = Path(".shopee_session.json")  # gitignored; export จาก Affiliate Portal
 ALBUM_SIZE = 4
 
@@ -901,9 +901,9 @@ def status():
     else:
         print("  (none)")
 
-    # Reels 22:00 (เฉพาะ pack ที่เป็น video candidate)
+    # Reels 20:30 (เฉพาะ pack ที่เป็น video candidate)
     from scripts.video_ingest import stage as video_stage
-    print("\n=== Reels 22:00 ===")
+    print("\n=== Reels 20:30 ===")
     reel_rows = [(p.name, video_stage(p)) for d in (READY_DIR, SCHEDULED_DIR) if d.exists()
                  for p in sorted(d.iterdir()) if p.is_dir() and video_stage(p) != "none"]
     for name, st in reel_rows:
@@ -1075,7 +1075,7 @@ def run_lifecycle(args) -> int:
 
     if args.command == "check-ready":
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
-        # video candidate (Reels 22:00) — เตือนอย่างเดียว ไม่ทำให้ ok=false
+        # video candidate (Reels 20:30) — เตือนอย่างเดียว ไม่ทำให้ ok=false
         from scripts.vss import video_candidate_for
         rep["video"] = {d: video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
         rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
