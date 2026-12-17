@@ -27,11 +27,11 @@ weekly ntfy (อา 18:00)
                                                             |
 10 review sheet ntfy -> STP preview/OK (มือถือ)
                                                             |
-11 fb_post photos --live (12:00/21:00, ป้าย AI ผ่าน API, ตะกร้าขึ้นเอง) -> mark-scheduled
+11 fb_post photos --live (12:00/19:30, ป้าย AI ผ่าน API, ตะกร้าขึ้นเอง) -> mark-scheduled
                                                             |
 12 drive-sync (generated/ 4 ใบ + Universal prompt + reel/shopee caption)
                                                             |
-13 Flow clip (STP กดเอง, Universal prompt, 4 รูปตามลำดับ) -> video_ingest QA (ffprobe) -> reel_watch -> fb_post reel 22:00 (-V)
+13 Flow clip (STP กดเอง, Universal prompt, 4 รูปตามลำดับ) -> video_ingest QA (ffprobe) -> reel_watch -> fb_post reel 20:30 (-V)
 14 Shopee Video (STP มือ)
 15 mark-published (12:15/21:15) -> import click report -> ab-report / weekly-report (จันทร์ 09:00)
 ```
@@ -58,7 +58,7 @@ weekly ntfy (อา 18:00)
                                                             |
 15 fb_post schedule (ชุดใหม่) / STP สลับในโพสต์เดิม -> 16 ป้าย AI + ตะกร้า -> 17 drive-sync (images/ + reel-prompt ของ pack)
                                                             |
-18 Flow clip Start=1 End=4 (NEW) -> 19 clip QA [G7 เฟรมแรก=ปัญหา/ทิศเดียว/เฟรมท้าย=ผล] -> 20 Reel 22:00 (-V)
+18 Flow clip Start=1 End=4 (NEW) -> 19 clip QA [G7 เฟรมแรก=ปัญหา/ทิศเดียว/เฟรมท้าย=ผล] -> 20 Reel 20:30 (-V)
 21 Shopee Video (STP มือ)
 22 measurement: export click+conversion -> import -> report แยก layout ba vs legacy (NEW)
 ```
@@ -86,7 +86,7 @@ weekly ntfy (อา 18:00)
 | 17 | drive-sync | SYS rclone: `generated/` 4 ใบ + prompt.txt (Universal) + reel-caption + shopee-caption; token ~7 วัน; ล้ม = ข้าม best-effort | โครง Drive ใหม่ (before-after-flow ข้อ 12.1): 1-start-problem + 2-end-result + prompt.txt ของ pack + captions + PHONE.txt + extra/ ; คลิปกลับมาที่ clip.mp4 | CHG |
 | 18 | Flow clip | STP กดเอง; Universal Master Prompt verbatim, ref 4 ใบตามลำดับ role เดิม; 50 credits/วัน, ~30/คลิป (1 gen/วัน) | 2 account สลับ (~2 gen/วัน, วิดีโอวันละ 1 สินค้า); | Start=1-problem End=4-result, prompt ระบุทิศ/ห้ามย้อน, preflight, ใช้ images/ เท่านั้น | NEW |
 | 19 | clip QA | SYS `video_ingest` (ffprobe: ยาว/9:16/ขนาด/codec) | + G7: เฟรมแรก=ปัญหา, ทิศถูกตลอดคลิป, เฟรมท้าย=ผล, สินค้าไม่เพี้ยน, ไม่มี text; fail = retry 1 ครั้งด้วย account ที่ 2 โดยแก้ prompt/โหมด (ห้าม prompt เดิมซ้ำ) ไม่ผ่านทั้ง 2 ครั้ง = ข้าม Reel วันนั้น | CHG |
-| 20 | Reel | SYS `reel_watch` -> `fb_post reel` 22:00; ต้องมี -V และ Sub ID -V (fail closed); REEL_AUTO_LIVE=1 ถึงตั้งจริง; caption = caption รูป replace ลิงก์ | STP อัปเองเพื่อใส่เพลง (ไม่ใช้ auto reel_watch/fb_post reel); SYS เตรียม reel-caption.txt (-V) ให้ copy; ต้องตรวจ -V ก่อนวาง | CHG |
+| 20 | Reel | SYS `reel_watch` -> `fb_post reel` 20:30; ต้องมี -V และ Sub ID -V (fail closed); REEL_AUTO_LIVE=1 ถึงตั้งจริง; caption = caption รูป replace ลิงก์ | STP อัปเองเพื่อใส่เพลง (ไม่ใช้ auto reel_watch/fb_post reel); SYS เตรียม reel-caption.txt (-V) ให้ copy; ต้องตรวจ -V ก่อนวาง | CHG |
 | 21 | Shopee Video | STP โพสต์เอง ไม่มี API/Sub ID | เหมือนเดิม ใช้ shopee-caption.txt + คลิปเดียวกัน | SAME |
 | 22 | measurement | launchd import click-report; `ab-report` ตาม hook; weekly-report จันทร์ 09:00 + daily; ต้อง export ใหม่ (ข้อมูลหยุด 9 ธ.ค.) | + แยก layout ba vs legacy; pilot 4 ชุด = ชุดวัด; n >= 3/กลุ่ม | CHG |
 

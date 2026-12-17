@@ -24,7 +24,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
                                XF36, HOMEBERG, ม่าน) ไม่ต้องปักมือ; STP สุ่มเช็คในแอป FB บนมือถือ 1-2 โพสต์/รอบ
                              → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)
-                             → STP ทำ Reels ใน Google Flow เอง, โพสต์ 22:00   → rules/video.md
+                             → STP ทำ Reels ใน Google Flow เอง, โพสต์ 20:30   → rules/video.md
 9. PUBLISH   launchd         mark-published 12:15/21:15, import-reports, check-ready 08:00
                              (check-ready เตือนวันที่ยังไม่มี video candidate) → rules/lifecycle.md
 ```
@@ -43,7 +43,7 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 
 ## Daily posting cadence
 
-- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 21:00 (Asia/Bangkok) + Reels 22:00 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`
+- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 19:30 (Asia/Bangkok) + Reels 20:30 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก
 
@@ -51,7 +51,7 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 
 - ตั้งเวลาโพสต์ล่วงหน้าหลัง package ผ่าน QA เท่านั้น (fb_post.py --live ต้องได้ OK จาก STP); ห้ามเผยแพร่ทันที
 - caption ต้องมี affiliate link เสมอ (fb_post.py ไม่ยิงถ้าไม่มี)
-- image post สูงสุด 2/วัน (12:00, 21:00 เท่านั้น; Reels 22:00 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
+- image post สูงสุด 2/วัน (12:00, 19:30 เท่านั้น; Reels 20:30 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
   — fb_post.py บังคับทั้งจาก package ในเครื่องและคิว scheduled บน Page; check-ready แสดง over_limit
 - ลำดับตั้งเวลา/ตะกร้า Shopee/ป้าย AI: ดู `rules/lifecycle.md` (อ่านก่อนแตะ fb_post.py)
 - ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลา

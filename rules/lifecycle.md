@@ -2,7 +2,7 @@
 
 ## Schedule + publish
 
-- รอบโพสต์ 12:00, 21:00 (Reels 22:00 ทดลอง): หลัง STP OK Agent รัน `python3 scripts/fb_post.py photos --package <dir> --live`
+- รอบโพสต์ 12:00, 19:30 (Reels 20:30 ทดลอง): หลัง STP OK Agent รัน `python3 scripts/fb_post.py photos --package <dir> --live`
   (default = dry-run) ตั้งเวลาผ่าน Graph API แล้ว `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
 - STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
   ถ้ายกเลิกโพสต์ ให้ย้าย package ออกจาก scheduled/ ก่อนถึงเวลานั้น

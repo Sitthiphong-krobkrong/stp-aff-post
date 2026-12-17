@@ -33,7 +33,7 @@
           │
  [CHG] 17 drive-sync (images/ + prompt + captions)
           │
- [NEW] 18 Flow clip (Start=1, End=4) ── 19 clip QA G7 ── 20 ตั้งเวลา Reel 22:00 (-V)
+ [NEW] 18 Flow clip (Start=1, End=4) ── 19 clip QA G7 ── 20 ตั้งเวลา Reel 20:30 (-V)
           │                                              └─ 21 Shopee Video (STP มือ)
  [CHG] 22 measurement: export click+conversion ── import ── report แยก layout ba vs legacy
 ```
@@ -60,7 +60,7 @@
 #### 3 Shortlist [SAME]
 - ผู้ทำ: SYS ทำ grid (`candidate_grid.py`, `daily-shortlist`) ; STP เลือกเลข ; veto ได้ก่อน veto_deadline (`pipeline.py veto`)
 - Output: `output/.handoff/shortlist-<date>.json` + grid.jpg ; เสนอ Reel pick (VSS) 1 ตัว/วัน พร้อมธง "motion ปลอดภัย/ทิศชัด" [NEW]
-- Gate: ครบจำนวนวัน/slot (12:00 + 21:00) ; วันเดียวกัน A กับ B
+- Gate: ครบจำนวนวัน/slot (12:00 + 19:30) ; วันเดียวกัน A กับ B
 - Fail: STP ไม่ตอบก่อน deadline -> auto-prepare ใช้ลำดับที่ระบบเลือก (กฎเดิม ไม่เปลี่ยน)
 
 #### 4 Links A/B + -V [SAME]
@@ -138,9 +138,9 @@
 - ผู้ทำ: ชุดใหม่ = SYS `fb_post --live` เมื่อ STP สั่ง ; โพสต์ที่ตั้งไว้แล้ว (18-20 ธ.ค.) = STP สลับรูป+caption เองใน Business Suite (ไม่ลบ ไม่มีโพสต์ซ้ำ)
 - Input: annotated/ ตาม post.json image_paths + caption.txt
 - Output: post.json fb_scheduled (+ fb_scheduled_prev เมื่อสลับ) ; `mark-scheduled`
-- Gate: ก่อนสั่ง --live: dry-run แสดงรูป 4 ใบถูกลำดับ/ถูกชุด ไม่ใช่ images/ (ตัวหนังสือไม่มี) ; <= 2 โพสต์รูป/วัน ; เวลา 12:00/21:00 ; ลิงก์ในโพสต์ = affiliate_link
+- Gate: ก่อนสั่ง --live: dry-run แสดงรูป 4 ใบถูกลำดับ/ถูกชุด ไม่ใช่ images/ (ตัวหนังสือไม่มี) ; <= 2 โพสต์รูป/วัน ; เวลา 12:00/19:30 ; ลิงก์ในโพสต์ = affiliate_link
 - Fail: API ล้ม = ห้าม retry เกิน 4 ครั้ง ของ git/ntfy แจ้ง ; ห้ามลบอะไรบน FB โดยไม่มีคำสั่ง STP ชัด
-- Limit: โพสต์รูป 12:00 + 21:00 ; ต้องสลับเสร็จก่อนเวลาโพสต์ (ไม่ทัน = โพสต์แบบเดิมวันนั้น)
+- Limit: โพสต์รูป 12:00 + 19:30 ; ต้องสลับเสร็จก่อนเวลาโพสต์ (ไม่ทัน = โพสต์แบบเดิมวันนั้น)
 
 #### 16 AI label + ตะกร้า Shopee [SAME]
 - ผู้ทำ: รูป = SYS ใส่ is_ai_generated ตอนสร้าง ; ตะกร้า Shopee ขึ้นอัตโนมัติ ; Reel + โพสต์ที่ STP สลับมือ = STP ใส่ป้าย AI เอง (ตรวจบนแอปมือถือ)
@@ -169,9 +169,9 @@
 #### 20 ตั้งเวลา Reel [CHG: STP อัปเอง เพราะใส่เพลง (STP 16 ธ.ค.)]
 - ผู้ทำ: STP อัปคลิปเองใน Facebook/Business Suite + ใส่เพลง + ป้าย AI + ตะกร้า Shopee ; SYS ช่วยเตรียม reel-caption.txt (ลิงก์ -V) ให้ copy ; `reel_watch`/`fb_post reel` auto ไม่ใช้ (REEL_AUTO_LIVE ปิด)
 - Input: คลิปที่ผ่าน G7 + reel-caption.txt (-V)
-- Gate: -V มี + Sub ID ลงท้าย -V ; ไม่ตั้งซ้ำ ; slot 22:00 ว่าง ; ใช้ reel-caption.txt ของ pack (ชนะ caption.replace เดิม)
+- Gate: -V มี + Sub ID ลงท้าย -V ; ไม่ตั้งซ้ำ ; slot 20:30 ว่าง ; ใช้ reel-caption.txt ของ pack (ชนะ caption.replace เดิม)
 - Fail: fail closed (ไม่มี/ผิด -V = ห้ามโพสต์) ; ป้าย AI + ตะกร้า = STP มือ (16)
-- Limit: 22:00 / 1 Reel ต่อวัน
+- Limit: 20:30 / 1 Reel ต่อวัน
 
 #### 21 Shopee Video [SAME]
 - ผู้ทำ: STP โพสต์เอง (ไม่มี API ไม่มี Sub ID) ใช้คลิปเดียวกับ Reel + shopee-caption.txt + checklist `videos/SHOPEE_VIDEO_CHECKLIST.md`
@@ -204,7 +204,7 @@ step                  ตอนนี้                                  ให
 16 AI label/basket    SAME
 17 drive-sync         generated/ 4 ใบ + Universal prompt      images/ + reel-prompt ของ pack  [CHG]
 18-19 clip            Universal prompt, 4 รูปตามลำดับ         Start/End frame + ทิศระบุ + preflight + QA 3 จุด  [NEW]
-20 Reel               SAME (-V, 22:00)                        ใช้ reel-caption.txt ของ pack
+20 Reel               SAME (-V, 20:30)                        ใช้ reel-caption.txt ของ pack
 21 Shopee Video       SAME (มือ)
 22 measurement        ab-report ตาม hook type                 + แยก layout ba vs legacy  [CHG]
 ```
@@ -451,11 +451,11 @@ D โมเดลถูกกว่า/Fast ถ้า Flow ยังเปิด
 ```
 slot             pack              ใน FB แล้ว   A/B  -V   รูป/caption ตอนนี้
 18 ธ.ค. 12:00    curtain-rod       photos       A    มี   4 รูปเก่า + caption มี ✨/bullet
-18 ธ.ค. 21:00    solar-light       photos       B    ไม่มี  เหมือนกัน
+18 ธ.ค. 19:30    solar-light       photos       B    ไม่มี  เหมือนกัน
 19 ธ.ค. 12:00    led-star-curtain  photos       A    มี   เหมือนกัน (Reel pick เดิม)
-19 ธ.ค. 21:00    makeup-bag        photos       A    ไม่มี  เหมือนกัน
+19 ธ.ค. 19:30    makeup-bag        photos       A    ไม่มี  เหมือนกัน
 20 ธ.ค. 12:00    water-bottle      photos       B    มี   เหมือนกัน (Reel pick เดิม)
-20 ธ.ค. 21:00    dog-toy           photos       A    ไม่มี  เหมือนกัน
+20 ธ.ค. 19:30    dog-toy           photos       A    ไม่มี  เหมือนกัน
 (16-17 ธ.ค. = pilot 4 ชุด STP จัดการแล้ว; ยังไม่มี Reel ตั้งไว้ของ 18-20 -> ไม่ต้องลบคลิปเก่า)
 ```
 ข้อสังเกต: ทั้ง 6 caption เดิมใช้ ✨ + bullet ("✨ จุดเด่น •...") = ผิดมาตรฐาน v9 ต้องเขียนใหม่ทั้งหมด; 19 ธ.ค. เป็น A ทั้งคู่ (กฎ A/B วันละ 1+1 -> เช็คก่อนตั้งใหม่)
@@ -492,11 +492,11 @@ slot             pack              ใน FB แล้ว   A/B  -V   รูป/
 อ. 16 ธ.ค. (วันนี้)  - STP OK แผนนี้ + เลือกคำตอบข้อ 8
                      - ผมทำ brief v2 + gen ใบ 1/4 ของ curtain-rod, solar-light (+ led ถ้าเวลาพอ)
 พ. 17 ธ.ค. เช้า      - preview ชุด 18 ธ.ค. (curtain-rod, solar) + callout + caption v9 -> STP ดู/แก้
-พ. 17 ธ.ค. บ่าย-เย็น - STP OK -> STP สลับรูป/caption ใน Business Suite ของ 2 โพสต์ (ต้องเสร็จก่อน 18 ธ.ค. 12:00; แนะนำก่อน 17 ธ.ค. 21:00)
+พ. 17 ธ.ค. บ่าย-เย็น - STP OK -> STP สลับรูป/caption ใน Business Suite ของ 2 โพสต์ (ต้องเสร็จก่อน 18 ธ.ค. 12:00; แนะนำก่อน 17 ธ.ค. 19:30)
                      - ผม gen + QA ชุด 19 ธ.ค. (led, makeup)
-พฤ. 18 ธ.ค. เช้า      - preview ชุด 19 ธ.ค. -> STP OK -> สลับก่อน 18 ธ.ค. 21:00 (เผื่อก่อน 19 ธ.ค. 12:00 ~15 ชม.)
+พฤ. 18 ธ.ค. เช้า      - preview ชุด 19 ธ.ค. -> STP OK -> สลับก่อน 18 ธ.ค. 19:30 (เผื่อก่อน 19 ธ.ค. 12:00 ~15 ชม.)
                      - gen + QA ชุด 20 ธ.ค. (bottle, dog-toy)
-ศ. 19 ธ.ค. เช้า      - preview ชุด 20 ธ.ค. -> STP สลับก่อน 19 ธ.ค. 21:00 (dog-toy ยากสุด เผื่อเวลามากสุด -> เริ่มทำ 18 ธ.ค. ได้)
+ศ. 19 ธ.ค. เช้า      - preview ชุด 20 ธ.ค. -> STP สลับก่อน 19 ธ.ค. 19:30 (dog-toy ยากสุด เผื่อเวลามากสุด -> เริ่มทำ 18 ธ.ค. ได้)
 ```
 ถ้า gen ช้ากว่าแผน: โพสต์ใดไม่ทัน = ปล่อยเป็นแบบเดิมวันนั้น (ไม่รีบสลับของไม่ผ่าน QA) แล้วย้าย before/after ไปโพสต์รอบถัดไป
 
@@ -511,9 +511,9 @@ b) ลบ + ตั้งใหม่ด้วย fb_post (ต้อง STP ส�
 ### 7.3 Reel (วันละ 1 สินค้า; gen ได้ ~2 ครั้ง/วันจาก 2 account) กับ 18-20 ธ.ค.
 ```
 หน้าต่าง credits (reset 22:00)      คลิป                         โพสต์ Reel
-16 ธ.ค. 22:00 -> 17 ธ.ค. 22:00      wall-shelf (ค้างจาก pilot)    17 ธ.ค. 22:00   (STP ตัดสินเรื่อง roller-blind คืนนี้ก่อน)
-17 ธ.ค. 22:00 -> 18 ธ.ค. 22:00      led-star-curtain  (A mode)   19 ธ.ค. 22:00   (Reel pick เดิม -V มี)
-18 ธ.ค. 22:00 -> 19 ธ.ค. 22:00      water-bottle                 20 ธ.ค. 22:00   (-V มี)
+16 ธ.ค. 22:00 -> 17 ธ.ค. 22:00      wall-shelf (ค้างจาก pilot)    17 ธ.ค. 20:30   (STP ตัดสินเรื่อง roller-blind คืนนี้ก่อน)
+17 ธ.ค. 22:00 -> 18 ธ.ค. 22:00      led-star-curtain  (A mode)   19 ธ.ค. 20:30   (Reel pick เดิม -V มี)
+18 ธ.ค. 22:00 -> 19 ธ.ค. 22:00      water-bottle                 20 ธ.ค. 20:30   (-V มี)
 สำรอง: gen ที่ 2 ของแต่ละวัน (account 2) = retry ของคลิปวันนั้น หรือเตรียมคลิปวันถัดไปล่วงหน้าเมื่อคลิปแรกผ่านแล้ว ; ที่ลับมีด + ไม้ถูพื้น: ไม่ทำ Reel (STP: วันละ 1 สินค้า, ย้าย _done แล้ว) ; Reel 18 ธ.ค. (curtain-rod): ทำได้ถ้า STP ต้องการ เพราะมี gen เผื่อแล้ว แต่ยังต้องเป็น 1 สินค้า/วัน
 ```
 หมายเหตุ: wall-shelf 17 ธ.ค. ยังเป็นคลิปเก่าในคิว (HANDOFF packs-ba) ต้องให้ STP ตัดสินแยก; ตารางข้างบนเป็นข้อเสนอ ไม่ได้ตั้งอะไร
