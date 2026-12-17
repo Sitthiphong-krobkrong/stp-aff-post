@@ -686,10 +686,12 @@ STP 17 ธ.ค. เปลี่ยนทิศ: ไม่ stitch/ตัดต่
 FIXED (กลาง ทุกสินค้า)                       SLOT (ต่อสินค้า จาก storyboard)
 - 10 วิ 720p 9:16 photorealistic             {scene}      ห้องน้ำ / ห้องนั่งเล่น
 - 0-1 วิ ค้าง Start / 9-10 วิ ค้าง End        {start}      ขวด 5 ใบบนอ่าง / ไฟยังไม่ติด
-- กล้องนิ่ง ซูมเข้าช้านิดเดียว                 {action}     มือหยิบขวดขึ้นชั้น / กดรีโมท
+- กล้องนิ่งสนิท (static) ห้าม push-in/dolly     {action}     มือหยิบขวดขึ้นชั้น / กดรีโมท
 - 1 action ต่อเนื่อง ไม่ตัดภาพ ไม่ morph       {end}        ขวดบนชั้น / ไฟติดครบ
 - ห้ามของใหม่ ห้ามหายระหว่างคลิป              {invariants} ชั้นไม่ขยับ / จำนวนไฟคงที่
 - มือไม่เห็นหน้า ไม่มี text/โลโก้
+- ห้ามเขียนคำอุปกรณ์กล้อง (tripod/ขาตั้ง/rig) ใน prompt (Flow วาดออกมา)
+- state change สั้น ~0.5 วิ ไม่ fade 6 วิ ; สินค้า self-state (ไฟ) ใช้ reel_mode: stitch (13.11)
 ```
 ตัวอย่างสั้น (ที่ slot ทำงาน)
 ```
@@ -747,9 +749,13 @@ G7b-in  (ก่อน gen, ตรวจคู่ Start/End)       script + ต�
   - object-existence: ทุกชิ้นใน End อยู่ใน Start (ตาเทียบ + list reel_keep ใน brief)
   - scene lock: มุม/แสง/ฉาก/ตำแหน่งสินค้าไม่เปลี่ยน (pre_qa: คล้ายกันเชิงภาพ เกณฑ์ตั้งตอน P5b)
   - single action: reel_action มี 1 ประโยค 1 การกระทำ ; reel_ok=true
+  - prompt ไม่มีคำ tripod/ขาตั้ง/dolly/push-in ; ระบุ "กล้องนิ่งสนิท" ; state change ~0.5 วิ
+  - reel_mode: สินค้าไฟ/เปลี่ยนสถานะเอง = stitch (13.11) ไม่ส่งเข้า morph Start/End
+  - PHONE.txt checklist: STP แนบไฟล์ reel-start/reel-end ของ pack นี้ใน Flow จริง (เห็น thumbnail ถูกฉาก) ก่อนกด gen
 G7b-out (หลัง gen คลิป, ดูเฟรม 0/ครึ่ง/ท้าย)   ตา
   - no pop-in: ไม่มีของโผล่/หาย/เปลี่ยนรูปกลางคลิป
   - เฟรมแรก = Start, เฟรมท้าย = End ; ทิศถูกตลอด ; ไม่มี text/โลโก้
+  - ไม่มีอุปกรณ์กล้อง (ขาตั้ง) โผล่ในเฟรม ; ฉากตรงไฟล์ที่แนบ (ไม่ใช่ฉากที่ Flow สร้างเอง)
 ```
 - G7b-in ไม่ผ่าน = แก้รูป (regen เฉพาะ reel-end) ก่อนให้ STP ไป gen ; ลำดับ: G7b-in -> STP gen -> G7b-out -> G7 (ffprobe) -> STP อัป (ใส่เพลง)
 
@@ -777,6 +783,20 @@ G7b เช็ครอยต่อ/ข้อความ            G7b เช�
 - unit: reel_ok=false -> ไม่สร้าง -V/reel-caption ; brief ที่ขาด reel_action/reel_keep fail ; object-existence lint (End มีของที่ไม่อยู่ใน reel_keep = fail)
 - ตา: ชั้นวาง/ม่านม้วน/ม็อบ 3 pack ผ่าน G7b-in ; ม่านดาวเป็น regression (Start ต้องมีม่านไฟ ไฟปิด)
 - gen จริง 1 สินค้าใน Flow เทียบ G7b-out
+
+### 13.11 บทเรียนทดสอบ Flow (17 ธ.ค. ไฟโซลาร์, 3 gens)
+```
+1. Flow อาจทิ้งสินค้าที่ "ดับ/ไม่ active" จาก Start แล้วสร้างใหม่ตอนติด = pop-in
+   -> สินค้าไฟ/เปลี่ยนสถานะเอง: วางแผน hard cut ดับ->ติด ตั้งแต่ต้น (ต่อจาก 1 gen, fallback reel_stitch)
+   -> ใส่ storyboard: reel_mode: stitch (default = morph)
+2. ห้ามเขียน tripod/ขาตั้ง/อุปกรณ์กล้องใน prompt (Flow วาดออกมาในฉาก)
+3. ระบุ "กล้องนิ่งสนิท" ; push-in/dolly ทำให้ Flow สร้างของเพิ่มเอง
+4. state change สั้น ~0.5 วิ ไม่ใช่ fade 6 วิ
+5. ตรวจว่า STP แนบไฟล์ Start/End ของ pack นั้นใน Flow จริง (เคยรันแล้วฉากหาย = Flow สร้างฉากเอง)
+   -> เพิ่มใน PHONE.txt checklist + G7b-in (pre-gen check)
+```
+- ที่แก้ในแผนแล้ว: FIXED list ใน 13.0 (กล้องนิ่งสนิท, ห้ามคำอุปกรณ์กล้อง, state change สั้น) + G7b-in/out ใน 13.5
+- กระทบโค้ด (ยังไม่ทำ): brief.py (reel_mode), video_prompt.py (FIXED + ตรวจคำต้องห้าม), drive_sync (PHONE.txt checklist)
 
 ### 13.10 สถานะ
 DRAFT ; ไม่ทำก่อนมี STP OK ; ลำดับเสนอ: P5b หลัง P5 (reel_ok + reel_* ใน brief + G7b)
