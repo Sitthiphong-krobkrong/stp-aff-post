@@ -17,3 +17,7 @@
 - A/B ทีละตัวแปร: เขียน hook 2 แบบ (A = เดิม, B = อีกแบบ) แล้วใช้แบบที่ตรงกับ `ab_variant`
 - Sub ID field 5 = variant: `offer_snippet.py` ใส่ให้เอง (--pick ใช้ ab_variant ใน product.json; candidate สลับ A/B) และ `browser_link.py --apply` บันทึก variant จาก link ลง product.json + data/ab_state.json — เขียน hook ตาม `ab_variant` หลัง apply link
 - ดูผล: `python3 scripts/pipeline.py ab-report`
+
+## ห้ามอ้างร้านแทนคำพูดเอง (STP 2026-12-18)
+- ห้ามใช้ "ร้านระบุ / ร้านบอก / ร้านว่า" ทั้งใน caption และ callout (lint จับใน BANNED_PHRASES; callout ตรวจมือ) เพราะฟังไม่เหมือนเพื่อนเล่า
+- กฎ overclaim ยังอยู่: แก้โดยพูดเฉพาะสิ่งที่เห็นในรูป (เช่น "ยางหนา ลายนูน") หรือตัดคุณสมบัติที่พิสูจน์จากรูปไม่ได้ (ทน, กันน้ำ, เสียง) ออก ไม่ใช่โยนให้ร้าน
