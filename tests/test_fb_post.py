@@ -178,3 +178,89 @@ class FailClosedTest(unittest.TestCase):
         s.get.return_value = FakeResp({"data": [{"id": "9_1", "message": "hello world"}]})
         self.assertEqual(fb_post.find_scheduled_by_caption(s, "T", "1", "v27.0", "hello world"), "9_1")
         self.assertIsNone(fb_post.find_scheduled_by_caption(s, "T", "1", "v27.0", "other"))
+
+
+class ReplacesFlagTest(unittest.TestCase):
+    """--replaces: ข้าม guard เฉพาะ pack/โพสต์เก่าที่ระบุ; ไม่ส่ง flag = พฤติกรรมเดิม"""
+
+    def _mk(self, root, name, item, cap, fb=None):
+        p = root / name
+        p.mkdir(parents=True)
+        d = {"item_id": item, "caption": cap}
+        if fb:
+            d["fb_scheduled"] = {"photos": fb}
+        (p / "post.json").write_text(json.dumps(d), encoding="utf-8")
+        (p / "product.json").write_text(json.dumps(
+            {"item_id": item.zfill(8), "sub_id": f"STPPicks-Box-{item.zfill(8)}-FB20261218---"}), encoding="utf-8")
+        return p
+
+    def test_skips_only_replaced_pack(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            old = self._mk(root / "sched", "2026-12-18_1200-x", "9", "same\n\nพิกัดสินค้า: o", fb="OLD_1")
+            self._mk(root / "sched", "2026-12-18_2100-y", "8", "other", fb="OLD_2")
+            me = self._mk(root / "ba", "2026-12-18_1200-x", "9", "same\n\nพิกัดสินค้า: n")
+            dirs = (root / "sched", root / "ba")
+            errs = fb_post.check_posting_rules(me, dirs, idx)
+            self.assertTrue(any("สินค้าเดียวกัน" in e for e in errs))  # พฤติกรรมเดิมไม่เปลี่ยน
+            self.assertEqual(fb_post.check_posting_rules(me, dirs, idx, replaces="OLD_1"), [])
+            self.assertTrue(old.exists())
+
+    def test_unknown_replaces_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            me = self._mk(root / "ba", "2026-12-18_1200-x", "9", "c")
+            errs = fb_post.check_posting_rules(me, (root / "ba",), idx, replaces="NOPE")
+            self.assertTrue(any("ไม่พบ pack" in e for e in errs))
+
+    def test_replaces_does_not_hide_other_same_day_post(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            self._mk(root / "sched", "2026-12-18_1200-x", "9", "a", fb="OLD_1")
+            self._mk(root / "sched", "2026-12-18_2100-y", "8", "b", fb="OLD_2")
+            self._mk(root / "sched", "2026-12-18_0900-z", "7", "c", fb="OLD_3")
+            me = self._mk(root / "ba", "2026-12-18_1200-q", "5", "d")
+            errs = fb_post.check_posting_rules(me, (root / "sched", root / "ba"), idx, replaces="OLD_1")
+            self.assertTrue(any("ครบ 2" in e for e in errs))
+
+    def test_page_day_count_excludes_replaced(self):
+        when = datetime(2026, 12, 18, 12, 0, tzinfo=fb_post.TZ)
+        ts = int(when.timestamp())
+        data = {"data": [{"id": "OLD_1", "scheduled_publish_time": ts}, {"id": "OLD_2", "scheduled_publish_time": ts + 3600 * 9}]}
+        s = mock.Mock()
+        s.get.return_value = FakeResp(data)
+        self.assertEqual(fb_post.page_day_count(s, "T", "1", "v27.0", when), 2)
+        self.assertEqual(fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id="OLD_1"), 1)
+        with self.assertRaises(RuntimeError):
+            fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id="MISSING")
+
+    def test_multiple_replaces(self):
+        when = datetime(2026, 12, 18, 21, 0, tzinfo=fb_post.TZ)
+        ts = int(when.timestamp())
+        data = {"data": [{"id": "OLD_1", "scheduled_publish_time": ts - 9 * 3600},
+                         {"id": "OLD_2", "scheduled_publish_time": ts},
+                         {"id": "NEW_1", "scheduled_publish_time": ts - 9 * 3600}]}
+        s = mock.Mock()
+        s.get.return_value = FakeResp(data)
+        self.assertEqual(fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id=["OLD_1", "OLD_2"]), 1)
+        with self.assertRaises(RuntimeError):
+            fb_post.page_day_count(s, "T", "1", "v27.0", when, exclude_id=["OLD_1", "MISSING"])
+
+    def test_multiple_replaces_local_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            idx = root / "idx.json"
+            idx.write_text("[]")
+            self._mk(root / "sched", "2026-12-18_1200-x", "9", "a", fb="OLD_1")
+            self._mk(root / "sched", "2026-12-18_2100-y", "8", "b", fb="OLD_2")
+            me = self._mk(root / "ba", "2026-12-18_2100-y", "8", "b2")
+            dirs = (root / "sched", root / "ba")
+            self.assertTrue(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2"]) == [])
+            self.assertEqual(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2", "OLD_1"]), [])
+            self.assertTrue(any("ไม่พบ pack" in e for e in fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2", "NOPE"])))
