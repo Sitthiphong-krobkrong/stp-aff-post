@@ -766,6 +766,7 @@ G7b-out (หลัง gen คลิป, ดูเฟรม 0/ครึ่ง/ท
 
 ### 13.7 Token / Fail handling
 - script-first: reel_ok, reel_keep check, G7b-in pre_qa เป็น code ; AI เพิ่มแค่ 1 บรรทัด reel_action ต่อ pack ใน brief call เดิม ; ไม่เพิ่มรอบดูรูป (ดู Start/End รอบเดียวพร้อม G3/G4)
+- (สินค้าไฟ ดู 13.12 ข้อ 7: พลาด 1 รอบ -> hard cut reel_stitch ไม่ gen ใหม่)
 - gen ไม่ผ่าน G7b-out: retry 1 ครั้งด้วย account ที่ 2 + เปลี่ยน prompt/โหมด (ห้ามซ้ำ) ; ไม่ผ่าน = fallback 13.6 ถ้าแก้ด้วย trim ได้ มิฉะนั้นข้าม Reel วันนั้น (ไม่กระทบโพสต์รูป)
 
 ### 13.8 ต่างจากฉบับก่อน (storyboard-first) และ as-is
@@ -797,6 +798,29 @@ G7b เช็ครอยต่อ/ข้อความ            G7b เช�
 ```
 - ที่แก้ในแผนแล้ว: FIXED list ใน 13.0 (กล้องนิ่งสนิท, ห้ามคำอุปกรณ์กล้อง, state change สั้น) + G7b-in/out ใน 13.5
 - กระทบโค้ด (ยังไม่ทำ): brief.py (reel_mode), video_prompt.py (FIXED + ตรวจคำต้องห้าม), drive_sync (PHONE.txt checklist)
+
+### 13.12 กฎรูป Reel เพิ่ม (STP 18 ธ.ค. OK) : Start ตามชนิดสินค้า + ลำดับ gen
+```
+1. รูปโพสต์ไม่เปลี่ยน: 1 ปัญหา (ไม่มีสินค้า) > 2 สินค้า > 3 ใช้งาน > 4 ผลลัพธ์
+2. Reel Start ตามชนิดสินค้า (brief: reel_start_source = image1 | new_edit | none)
+   state-change (ม่านม้วน, ไฟ, ม็อบ)     -> image1  ใช้ 1-problem เป็น Start (ของอยู่ในเฟรมแล้ว)
+   storage (ชั้นวาง, กล่อง, ตะขอ)          -> new_edit  +1 gen `reel-start.png` แก้จากรูป 4
+                                              (สินค้าเปล่าติดตั้งแล้ว ของยังรก) เพราะ 1-problem ไม่มีสินค้า
+   ยากจะโชว์                               -> none  ไม่มี Reel (เหมือน reel_ok=false, 13.3)
+   End = รูป 4 เสมอ
+3. ลำดับ gen: รูป 4 ก่อน แล้ว edit ย้อน -> 1 -> reel-start -> 2 -> 3
+   (ฉาก มุม แสง ตรงกันทุกใบ ; เสริมกฎ anchor ใน 13.4)
+4. Reel action ย้ายของไม่เกิน 3-5 ชิ้น (มากกว่านี้ Flow ทำไม่ทันใน 10 วิ แล้วเสกของแทน)
+5. prompt ห้ามคำเรื่องกล้อง (tripod, push-in, zoom, dolly) -> เขียน "static shot / ภาพนิ่ง" (ซูมแล้ว Flow เสกของเพิ่ม)
+6. QA ก่อนขึ้น Drive (G7b-in) นับของ End เทียบ Start: ทุกชิ้นใน End มีใน Start จำนวน+ตำแหน่งตรง
+   ไม่ตรง = แก้รูปก่อน ไม่เสีย credit Flow
+7. สินค้าไฟ: Flow พลาด 1 รอบ -> ตัดตรง ดับ->ติด ด้วย reel_stitch (hard cut) แทน gen ใหม่
+```
+- gen order ใหม่ (ต่อ pack, สอดคล้อง P1 gen 2 wave): wave1 = รูป 4 ; wave2 = edit จากรูป 4 -> 1, [reel-start ถ้า new_edit], 2, 3
+- brief.json เพิ่ม `reel_start_source` ; `render-brief` สร้าง prompt reel-start (edit จากรูป 4) เฉพาะ new_edit ; `reel_action` ต้องระบุจำนวนของที่ย้าย <= 5 (lint)
+- G7b-in เพิ่ม: นับ object End vs Start ด้วยตารอบเดียวพร้อม G3/G4 ; prompt lint ห้ามคำกล้อง (เพิ่ม zoom)
+- cost/token: new_edit +1 image gen (ใช้ credit รูป ไม่ใช่ Flow ; ~1 edit ต่อ pack storage) ; ไม่เพิ่มรอบ AI ดูรูป ; fallback stitch ประหยัด Flow credit ~30 ต่อการ retry ไฟ
+- กระทบโค้ด (ยังไม่ทำ): brief.py (reel_start_source, ลำดับ gen), gen_images.py (wave), pre_qa (G7b-in นับ/lint), video_prompt.py (คำต้องห้าม), reel_stitch.py (fallback ไฟ)
 
 ### 13.10 สถานะ
 DRAFT ; ไม่ทำก่อนมี STP OK ; ลำดับเสนอ: P5b หลัง P5 (reel_ok + reel_* ใน brief + G7b)
