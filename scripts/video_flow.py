@@ -16,6 +16,16 @@ BEATS = (
     ("03-wide-angle", "wide_angle", "Lifestyle", "6-10s", "b1"),
     ("04-context", "context", "Context", "10-13s", "b2"),
 )
+
+
+def beats(pack) -> tuple:
+    """BEATS ของ pack: legacy = BEATS เดิมทุกประการ; layout อื่นเปลี่ยนเฉพาะชื่อรูป + key ตาม pack_layout (label/เวลาเหมือนเดิมจนกว่า P5)"""
+    from scripts.pack_layout import LEGACY, image_stems, layout_of, roles
+    if layout_of(pack) == LEGACY:
+        return BEATS
+    return tuple((stem, key, label, t, tk) for stem, key, (_i, _k, label, t, tk) in zip(image_stems(pack), roles(pack), BEATS))
+
+
 CTA = "ลิงก์อยู่ในคอมเมนต์ / ใต้โพสต์ กดดูรายละเอียดได้เลย"
 MAX_TEXT = 48  # ตัวอักษรต่อบรรทัดบนจอ (ตัดคำใน CapCut ได้อีกที)
 
@@ -52,7 +62,7 @@ def build(pack: Path, universal: Path = UNIVERSAL) -> str:
     for i, b in enumerate(bullets[:3]):
         texts[f"b{i}"] = b
     rows, uploads = [], []
-    for img, key, role, t, tk in BEATS:
+    for img, key, role, t, tk in beats(pack):
         exists = (pack / "annotated" / f"{img}.png").exists()
         uploads.append(f"{len(uploads) + 1}. annotated/{img}.png" + ("" if exists else "  (ไม่พบไฟล์!)"))
         txt = _short(texts[tk]) or "-"

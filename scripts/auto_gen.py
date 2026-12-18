@@ -136,6 +136,7 @@ def stage_pre_qa(packs: list[Path], regen=None) -> tuple[list[Path], list[Path]]
     """pre-QA script; ใบที่ flag ถูกย้ายเข้า generated/archive/ แล้ว gen ใหม่ 1 รอบ (regen callable(packs));
     คืน (ผ่าน, ไม่ผ่านหลัง regen)"""
     from scripts import pre_qa
+    from scripts.pack_layout import gen_dir
     bad = []
     for p in packs:
         res = pre_qa.check_package(p)
@@ -143,10 +144,10 @@ def stage_pre_qa(packs: list[Path], regen=None) -> tuple[list[Path], list[Path]]
             bad.append((p, res))
     if bad and regen:
         for p, res in bad:
-            arch = p / "generated" / "archive"
+            arch = gen_dir(p) / "archive"
             arch.mkdir(parents=True, exist_ok=True)
             for name in res.get("regen", []):
-                src = p / "generated" / name
+                src = gen_dir(p) / name
                 if src.exists():
                     src.replace(arch / f"{Path(name).stem}_pre{int(time.time())}.png")
         regen([p for p, _ in bad])
@@ -163,9 +164,9 @@ def stage_qa(packs: list[Path], ai=run_claude) -> list[Path]:
     if not packs:
         return []
     ai(QA_PROMPT.format(packs=_list(packs)), "ai_qa")
-    from scripts.prepare_assets import IMAGE_NAMES
+    from scripts.pack_layout import image_names
     return [p for p in packs if not (p / "regen.json").exists()
-            and all((p / "annotated" / n).exists() for n in IMAGE_NAMES)]
+            and all((p / "annotated" / n).exists() for n in image_names(p))]
 
 
 def _drive_upload(packs: list[Path], notify_fn, drive_fn=None) -> None:

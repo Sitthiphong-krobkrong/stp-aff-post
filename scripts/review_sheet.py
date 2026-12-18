@@ -18,16 +18,20 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.overlay import _find_font
-from scripts.prepare_assets import IMAGE_NAMES
+from scripts.pack_layout import gen_dir, image_names
 
 TILE, PAD, LABEL = 300, 8, 44
 
 
+def _complete(pack: Path) -> bool:
+    return all((gen_dir(pack) / n).exists() for n in image_names(pack))
+
+
 def build_sheet(packs: list[Path], out: Path) -> Path:
-    rows = [(i + 1, p) for i, p in enumerate(packs) if all((p / "generated" / n).exists() for n in IMAGE_NAMES)]
+    rows = [(i + 1, p) for i, p in enumerate(packs) if _complete(p)]
     if not rows:
         raise ValueError("ไม่มี pack ที่รูปครบ")
-    cols = len(IMAGE_NAMES)
+    cols = max(len(image_names(p)) for _, p in rows)
     w = cols * (TILE + PAD) + PAD
     h = len(rows) * (TILE + LABEL + PAD) + PAD
     img = Image.new("RGB", (w, h), (245, 245, 247))
@@ -36,8 +40,8 @@ def build_sheet(packs: list[Path], out: Path) -> Path:
     for r, (num, pack) in enumerate(rows):
         y = PAD + r * (TILE + LABEL + PAD)
         d.text((PAD, y + 8), f"{num}. {pack.name}", fill=(30, 30, 35), font=font)
-        for c, name in enumerate(IMAGE_NAMES):
-            t = Image.open(pack / "generated" / name).convert("RGB")
+        for c, name in enumerate(image_names(pack)):
+            t = Image.open(gen_dir(pack) / name).convert("RGB")
             t.thumbnail((TILE, TILE))
             img.paste(t, (PAD + c * (TILE + PAD), y + LABEL))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +60,7 @@ def main() -> int:
     print(out)
     if a.notify:
         from scripts.notify import notify
-        n = sum(1 for p in packs if all((p / "generated" / x).exists() for x in IMAGE_NAMES))
+        n = sum(1 for p in packs if _complete(p))
         notify("STP Picks: รอ approve รูป", f"{n} pack — ตอบ ok หรือเลขแถวที่ต้องแก้ (แถวเรียงตามภาพ)",
                tags="frame_with_picture", image=out)
     return 0

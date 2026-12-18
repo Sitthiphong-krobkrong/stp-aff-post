@@ -1,27 +1,38 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-15T09:28+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-16T00:51+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
 
 ### Git
 - branch: `main`
-- uncommitted: (clean)
+- uncommitted:
+```
+ M data/ab_state.json
+ M docs/HANDOFF.md
+?? docs/plans/before-after-pilot.md
+```
 - unpushed: (none/unknown)
 - recent commits:
 ```
+e766677 docs: refresh handoff auto section
 e4aa1a2 docs: trim HANDOFF and archive history; slim handoff generator
 e3fc031 docs: update handoff for 19-20 Dec packs
-46185e6 chore(data): update ab_state, fb_insights and tune_pending
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: caption=1 (รวม 1 pack)
-  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: เขียน caption
-      $ python3 scripts/pipeline.py lint-caption --package output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม- --sync
+  batch: sub_id_link=1, ref_512=1 (รวม 2 pack)
+  [STP] shortlist 2026-12-15 รอเลือกเลข -> python3 scripts/candidate_grid.py output/.handoff/shortlist-2026-12-15.json
+  [STP] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: ต้องมี link A/B + offer สด
+      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
+  [STP] 40022904218-โปรคู่ผิวสวย--กลูต้าซากุระพีช1ห่อ+-คอลลา: รูป listing โหลดไม่ได้
+      $ python3 scripts/pipeline.py prepare --help
+  สรุปที่ STP ต้องทำ (รวมเป็นรอบเดียว):
+    $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
+    $ python3 scripts/pipeline.py prepare --help
 
 === Handoff Files ===
   handoff-17dec-mop.json: 2 products, status=research_pending_manual_verification
@@ -37,13 +48,7 @@ e3fc031 docs: update handoff for 19-20 Dec packs
   handoff-2026-12-14.json: 3 products, status=candidates_link_verified
   handoff-2026-12-15.json: 2 products, status=research_pending_manual_verification
   handoff-2026-12-16.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-17.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-18.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-19.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-20.json: 2 products, status=research_pending_manual_verification
-  handoff-xf36-context.json: 2 products, status=research_pending_manual_verification
-
-... (+47 lines, run the command for full output)
+... (+50 lines, run the command for full output)
 ```
 
 > queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)
@@ -58,6 +63,16 @@ e3fc031 docs: update handoff for 19-20 Dec packs
 - Reels: XF36 15 ธ.ค., roller-blind 16, wall-shelf 17 (-V ทั้งหมด); STP ลองเพิ่มเพลง FB เองใน Business Suite
 - ไฟโซล่า 18 ธ.ค. 21:00 สต็อก ~150 เช็คสดก่อนโพสต์ (ต้องผ่าน session Shopee)
 - pack dust-mite-spray 13 ธ.ค. product_type sofa ซ้ำ ปล่อยไปตามเดิม
+
+### Pilot before/after (15 ธ.ค. อัปเดตท้ายวัน)
+- โครง: 4 รูป ฉาก/กล้องเดียวกัน ปัญหา -> สินค้า -> ใช้ -> ผลลัพธ์; รายละเอียด `docs/plans/before-after-pilot.md`; ยังไม่แตะ FB / ไม่ลบ / ไม่ตั้งเวลาใหม่ (รอ STP สั่ง)
+- ไม้ถูพื้น: STP อนุมัติ รูป1 = `generated/00-problem_v5.png`, รูป4 = `generated/05-result_v8.png` (ไฟล์ข้างๆ ยังไม่ทับชื่อ canonical); กลไกจริง: ถังสองช่อง ซ้ายล้าง ขวาตะกร้าสแตนเลสปั่น วางผ้าในตะกร้าแล้วกดด้ามลงให้หมุน (ด้ามยาว 97-125 ซม. ต้องสมสัดส่วนกับถัง)
+- gen รูปแก้จากรูปในชุด: scripts ชั่วคราวใช้ `gen_images.run_codex` (timeout 900, plate = 05-result) ส่ง room_plate
+- caption draft 4 ชุด: `output/drafts-captions-v2/{sharpener,roller-blind,spin-mop,wall-shelf}/caption.txt` + `all-4-captions.txt` (ผ่าน lint; hook_type "other" เสนอ tag มือเป็น moment / moment+recurring + flag before_after; รอ STP OK ก่อนทับ pack)
+- ชุดจัดเรียงใหม่ + callout draft: `output/research/image-tests/pilot-ba/<ชุด>/{generated,annotated,post.json}` (ไม่เข้า git); preview `output/previews/beforeafter-v2/pilot_4sets_callouts_v2.jpg`
+- STP ว่า callout "คำแปลก ไม่ธรรมชาติ และลูกศรบางรูปชี้ไม่ตรง"; v2 แก้คำ+ปลายลูกศรแล้ว (ยังไม่ยืนยัน STP; ชั้นห้องน้ำรูป3 ลูกศรอาจไม่ตรงมือ). STP สั่ง "อย่าเพิ่งแก้" รอคำตอบ/เปิด session ใหม่
+- เธรดแยกที่ coordinator เปิดแล้ว: รีวิว caption, ทำ prompt Reel (ม่านม้วน Reel ต้อง regen: ดู plans/flow-prompt-roller-blind-v2.txt ใน project library)
+- ยังไม่ตัดสิน: จะทับ pack ใน scheduled แล้วให้ STP ตั้งเวลาโพสต์ใหม่เอง หรือทำ package ใหม่
 
 ### วิธีเดินต่อ
 - เติมคิว: `pipeline.py status` -> batch-prep (skill) -> link snippet `offer_snippet.py --links-only ...` -> STP วางใน Console -> `offer_apply.py` -> gen -> QA -> review_sheet -> STP approve -> `fb_post.py` ตั้งเวลา

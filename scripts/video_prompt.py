@@ -17,7 +17,7 @@ import json
 import struct
 from pathlib import Path
 
-from scripts.video_flow import BEATS, master_prompt
+from scripts.video_flow import BEATS, beats, master_prompt
 from scripts.vss import score_product
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,7 +55,7 @@ def png_size(path: Path) -> tuple[int, int] | None:
 def preflight(pack: Path, product: dict) -> dict:
     res = score_product(product)
     images, warns = [], []
-    for img, _key, role, _t, _tk in BEATS:
+    for img, _key, role, _t, _tk in beats(pack):
         p = pack / "annotated" / f"{img}.png"
         size = png_size(p) if p.exists() else None
         images.append({"file": f"annotated/{img}.png", "role": role, "exists": p.exists(), "size": size})
@@ -74,7 +74,7 @@ def preflight(pack: Path, product: dict) -> dict:
     return {"vss": res, "images": images, "warnings": warns, "risk": risk}
 
 
-def addendum(product: dict, brief: dict, category: str) -> str:
+def addendum(product: dict, brief: dict, category: str, beat_rows: tuple = BEATS) -> str:
     """PRODUCT ADDENDUM ของ Variant B — ประกอบจากข้อมูลที่ verified ใน pack เท่านั้น"""
     hint, _risk, neg = CATEGORY_HINTS.get(category, DEFAULT_HINT)
     shots = brief.get("shots") or {}
@@ -85,7 +85,7 @@ def addendum(product: dict, brief: dict, category: str) -> str:
     if brief.get("is_electric"):
         lines.append("The product has a power cord; keep the cord visible, with the same exit point and route, in every shot.")
     lines.append(f"Camera character for this category: {hint}.")
-    for i, (_img, key, role, _t, _tk) in enumerate(BEATS, 1):
+    for i, (_img, key, role, _t, _tk) in enumerate(beat_rows, 1):
         s = str(shots.get(key) or "").strip()
         if s:
             lines.append(f"Reference {i} ({role}) shows: {s}")
@@ -107,7 +107,7 @@ def build(pack: Path) -> tuple[str, str, str]:
     pf = preflight(pack, product)
     res = pf["vss"]
     a = master_prompt()
-    b = a + "\n\n" + addendum(product, brief, res.category)
+    b = a + "\n\n" + addendum(product, brief, res.category, beats(pack))
     img_lines = [
         f"{n}. {i['file']} — {i['role']}" + (f" ({i['size'][0]}x{i['size'][1]})" if i["size"] else "")
         + ("" if i["exists"] else "  (ไม่พบไฟล์!)")

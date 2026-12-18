@@ -27,6 +27,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # รันตรงด้วย python3 scripts/overlay.py ได้
+
+from scripts.pack_layout import gen_dir as _pack_gen_dir  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Font
 # ---------------------------------------------------------------------------
@@ -337,7 +341,7 @@ def overlay_package(package_dir: Path, callouts_map: dict[str, list[dict]]):
 
     callouts_map: {"01-hero.png": [{"text": "...", "x": 0.5, "y": 0.3}], ...}
     """
-    gen_dir = package_dir / "generated"
+    gen_dir = _pack_gen_dir(package_dir)
     out_dir = package_dir / "annotated"
     out_dir.mkdir(exist_ok=True)
 

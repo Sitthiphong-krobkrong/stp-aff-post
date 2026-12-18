@@ -795,10 +795,11 @@ def assemble(handoff_path: str):
 
     for pd in handoff["products"]:
         output_dir = Path(pd["output_dir"])
-        gen_dir = output_dir / "generated"
+        from scripts.pack_layout import gen_dir as _pack_gen_dir, image_names as _pack_image_names
+        gen_dir = _pack_gen_dir(output_dir)
 
         # หารูปที่ gen แล้ว — ใช้ canonical names ตาม T09-G
-        from scripts.qa_assemble import IMAGE_NAMES as _IMAGE_NAMES
+        _IMAGE_NAMES = _pack_image_names(output_dir)
         gen_images = [gen_dir / n for n in _IMAGE_NAMES if (gen_dir / n).exists()] if gen_dir.exists() else []
         if len(gen_images) < ALBUM_SIZE:
             missing = [n for n in _IMAGE_NAMES if not (gen_dir / n).exists()] if gen_dir.exists() else list(_IMAGE_NAMES)
@@ -894,7 +895,9 @@ def status():
     if READY_DIR.exists():
         for pkg in sorted(READY_DIR.iterdir()):
             if pkg.is_dir() and not pkg.name.startswith("."):
-                has_images = (pkg / "generated").exists() and any((pkg / "generated").iterdir())
+                from scripts.pack_layout import gen_dir as _pack_gen_dir
+                _g = _pack_gen_dir(pkg)
+                has_images = _g.exists() and any(_g.iterdir())
                 has_caption = (pkg / "caption.txt").exists()
                 status_icon = "ready" if (has_images and has_caption) else "incomplete"
                 print(f"  {pkg.name}: {status_icon}")

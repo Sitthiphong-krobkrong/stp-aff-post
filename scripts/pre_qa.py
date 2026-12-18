@@ -25,9 +25,10 @@ from PIL import Image, ImageFilter, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
 from scripts.qa_assemble import _dhash, _hamming_distance
 
-IMAGE_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
+IMAGE_NAMES = LEGACY_IMAGE_NAMES  # legacy; ใช้ image_names(pkg) เมื่อมี pack
 COMPOSITION_CHECKED = ("01-hero.png", "02-close-up.png")  # wide/context ไม่ต้องอยู่กลาง
 TH = {
     "min_side": 512,
@@ -103,16 +104,17 @@ def check_images(images: dict[str, Path], th: dict | None = None) -> list[dict]:
 def check_package(pkg: Path, root: Path | None = None) -> dict:
     """pre-QA ของ pack: image checks + room-check; เขียน pre-qa.json; regen = ชื่อรูปที่ควร gen ใหม่"""
     from scripts.room_check import check_package as room_check_package
-    gen = pkg / "generated"
-    missing = [n for n in IMAGE_NAMES if not (gen / n).is_file()]
+    gen = gen_dir(pkg)
+    names = image_names(pkg)
+    missing = [n for n in names if not (gen / n).is_file()]
     if missing:
         return {"ok": False, "error": f"ไม่ครบ 4 รูป: {missing}", "flags": [], "regen": list(missing)}
-    flags = check_images({n: gen / n for n in IMAGE_NAMES})
+    flags = check_images({n: gen / n for n in names})
     room = room_check_package(pkg, root)
     for text in room.get("flags", []):
         name = text.split(":", 1)[0]
-        flags.append({"image": name if name in IMAGE_NAMES else "", "code": "room", "detail": text})
-    regen = sorted({f["image"] for f in flags if f["image"] in IMAGE_NAMES})
+        flags.append({"image": name if name in names else "", "code": "room", "detail": text})
+    regen = sorted({f["image"] for f in flags if f["image"] in names})
     res = {"ok": not flags, "flags": flags, "regen": regen}
     (pkg / "pre-qa.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return res
