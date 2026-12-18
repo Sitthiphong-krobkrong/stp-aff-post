@@ -33,7 +33,8 @@ class PackStatusTests(unittest.TestCase):
 
     def test_render_empty(self):
         with tempfile.TemporaryDirectory() as t:
-            self.assertIn("ไม่มี pack ค้าง", pack_status.render(Path(t)) if not pack_status.pending_shortlists(Path(t)) else "ไม่มี pack ค้าง")
+            with mock.patch.object(pack_status, "pending_shortlists", return_value=[]):
+                self.assertIn("ไม่มี pack ค้าง", pack_status.render(Path(t)))
 
 
 if __name__ == "__main__":
