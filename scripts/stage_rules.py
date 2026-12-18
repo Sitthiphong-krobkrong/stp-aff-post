@@ -93,13 +93,14 @@ def brief_context(pkg: Path) -> dict:
 
 def check_pack(pkg: Path) -> dict:
     """ตรวจ caption (ไม่ sync) + brief (validate) ในคำสั่งเดียว; อ่านอย่างเดียว ใช้ฟังก์ชันเดียวกับ gate เดิม"""
-    from scripts.brief import validate_brief
+    from scripts.brief import brief_layout, validate_brief
     from scripts.caption_lint import lint_package
     result: dict = {"package": str(pkg), "caption": lint_package(pkg, sync=False)}
     brief_path = pkg / "brief.json"
     if brief_path.exists():
         product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
-        errs = validate_brief(json.loads(brief_path.read_text(encoding="utf-8")), product.get("product_type", ""))
+        brief = json.loads(brief_path.read_text(encoding="utf-8"))
+        errs = validate_brief(brief, product.get("product_type", ""), brief_layout(brief, product))
         result["brief"] = {"ok": not errs, "errors": errs}
     else:
         result["brief"] = {"ok": False, "errors": ["ไม่พบ brief.json"]}

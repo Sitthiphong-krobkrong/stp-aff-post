@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.brief import BRIEF_TEMPLATE, validate_brief
+from scripts.brief import BRIEF_TEMPLATE, brief_layout, validate_brief
 from scripts.caption_lint import lint_caption
 from scripts.offer_evidence import link_problem
 from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
@@ -199,7 +199,7 @@ def queue_state(pkg: Path) -> dict:
         "ref_512": (pkg / "original" / REF_NAME).exists(),
         "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and link_problem(product) is None,
         "caption": caption_ok,
-        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", "")),
+        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", ""), brief_layout(brief, product)),
         "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in names),
         "images": all((gen / n).exists() for n in names),
     }

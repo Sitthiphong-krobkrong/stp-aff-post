@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import pack_layout as pl
 from scripts import drive_sync, review_sheet, video_flow
-from scripts.brief import BRIEF_TEMPLATE, render_markdown
+from scripts.brief import BA_BRIEF_TEMPLATE, BRIEF_TEMPLATE, render_markdown
 
 BA = ("1-problem.png", "2-product.png", "3-in-use.png", "4-result.png")
 LEGACY = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
@@ -127,8 +127,12 @@ class BriefProvenanceTest(unittest.TestCase):
         self.assertIn("| generated/01-hero.png |", md)
 
     def test_ba_layout_provenance_uses_images(self):
-        md = render_markdown(dict(self.BRIEF), {"product_type": "x", "layout": "ba-v1"}, today="2026-12-16")
-        self.assertIn("| images/01-hero.png |", md)
+        brief = {**BA_BRIEF_TEMPLATE, "product": "a pan", "scene": "on a counter", "grounding": "wooden counter",
+                 "shots": {"problem": "p", "product": "m", "in_use": "hand holds it", "result": "r"},
+                 "changes": {"problem": "add mess", "result": "clean"}}
+        md = render_markdown(brief, {"product_type": "x", "layout": "ba-v1"}, today="2026-12-16")
+        self.assertIn("| images/2-product.png |", md)
+        self.assertIn("| images/1-problem.png |", md)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.pack_layout import gen_dirname
+from scripts.pack_layout import BA_V1, LEGACY, gen_dirname
 
 REF_PATH = "original/ref-512.webp"
 
@@ -54,6 +54,28 @@ SHOTS = (
      "point), same light direction and color temperature as 01-hero, no posed or advertising-style hands"),
 )
 
+# layout ba-v1 (docs/plans/before-after-flow.md ข้อ 3 P1): wave 1 gen-from-ref (product, in_use); wave 2 edit จากรูป wave 1 (problem, result)
+BA_SHOTS = (
+    ("product", "2-product.png", "2-product", "medium shot, product alone and centered"),
+    ("in_use", "3-in-use.png", "3-in-use",
+     "hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
+     "product at TRUE real-life size relative to the hand (check against the reference), relaxed natural grip with "
+     "anatomically correct fingers, the motion exactly as the product is really used (correct angle, direction and contact "
+     "point), same light direction and color temperature as 2-product, no posed or advertising-style hands"),
+)
+BA_EDIT_SHOTS = (
+    ("problem", "1-problem.png", "1-problem"),
+    ("result", "4-result.png", "4-result"),
+)
+BA_EDIT_BASES = ("in_use", "product")
+BA_WAVE1 = tuple(f for _k, f, _r, _kw in BA_SHOTS)
+BA_WAVE2 = tuple(f for _k, f, _r in BA_EDIT_SHOTS)
+BA_LOCKED_SHOTS = ("product",)
+EDIT_TEMPLATE = (
+    "Edit the attached scene reference {base}. Keep EXACTLY the same room, window, props, camera angle and light. "
+    "Change only: {change}. Output one square 1:1 smartphone photo for {file_name}, role {role}."
+)
+
 # โครง brief.json ที่ prepare สร้างให้ — AI เติมเฉพาะค่าว่าง
 BRIEF_TEMPLATE = {
     "room": "",             # room library id (config/room_plates.json) — prepare เติมจาก product_type; ว่าง = ใช้ mapping
@@ -65,6 +87,14 @@ BRIEF_TEMPLATE = {
     "cord_route": "",       # EN: เช่น "the counter" (เมื่อ is_electric)
     "storage_after_state": "",  # EN: ของที่ใส่ใน hero ถ้าเป็นสินค้าเก็บของ เช่น "2-4 spice jars placed loosely"
     "shots": {"hero": "", "close_up": "", "wide_angle": "", "context": ""},
+}
+
+BA_BRIEF_TEMPLATE = {
+    **{k: v for k, v in BRIEF_TEMPLATE.items() if k != "shots"},
+    "layout": BA_V1,
+    "shots": {"problem": "", "product": "", "in_use": "", "result": ""},
+    "edit_base": "in_use",  # รูป wave 1 ที่ใช้เป็นฐานแก้ (in_use หรือ product)
+    "changes": {"problem": "", "result": ""},  # บอกเฉพาะสิ่งที่เปลี่ยนจากรูปฐาน
 }
 
 _PERCENT_RE = re.compile(r"\d+\s*%")
@@ -92,8 +122,34 @@ def _forbidden_hits(brief: dict, room: str) -> list[str]:
     return hits
 
 
-def validate_brief(brief: dict, product_type: str = "") -> list[str]:
+def brief_layout(brief: dict, product: dict | None = None) -> str:
+    """layout ของ brief: product.json > brief.json; ไม่มี = legacy"""
+    return str((product or {}).get("layout") or brief.get("layout") or LEGACY)
+
+
+def _validate_ba(brief: dict) -> list[str]:
+    errors: list[str] = []
+    shots = brief.get("shots") or {}
+    changes = brief.get("changes") or {}
+    for key in ("problem", "product", "in_use", "result"):
+        text = str(shots.get(key, "")).strip()
+        if not text:
+            errors.append(f"shots.{key}: ว่าง")
+        elif _PERCENT_RE.search(text):
+            errors.append(f"shots.{key}: ห้ามบังคับขนาดเป็น %")
+    if shots.get("in_use") and not _HAND_RE.search(str(shots["in_use"])):
+        errors.append("shots.in_use: ต้องมี action ของมือ/แขน (hand/forearm)")
+    if brief.get("edit_base") not in BA_EDIT_BASES:
+        errors.append(f"edit_base: ต้องเป็น 1 ใน {BA_EDIT_BASES}")
+    for key in ("problem", "result"):
+        if not str(changes.get(key, "")).strip():
+            errors.append(f"changes.{key}: ว่าง (บอกเฉพาะสิ่งที่เปลี่ยนจากรูปฐาน)")
+    return errors
+
+
+def validate_brief(brief: dict, product_type: str = "", layout: str = LEGACY) -> list[str]:
     """คืน list error (ว่าง = ผ่าน)"""
+    ba = layout == BA_V1
     from scripts.room_plates import room_ids
     errors: list[str] = []
     room = resolve_room(brief, product_type)
@@ -107,25 +163,39 @@ def validate_brief(brief: dict, product_type: str = "") -> list[str]:
     for key in ("product", "scene", "grounding"):
         if not str(brief.get(key, "")).strip():
             errors.append(f"{key}: ว่าง")
-    shots = brief.get("shots") or {}
-    for key, _file, _role, _kw in SHOTS:
-        text = str(shots.get(key, "")).strip()
-        if not text:
-            errors.append(f"shots.{key}: ว่าง")
-        elif _PERCENT_RE.search(text):
-            errors.append(f"shots.{key}: ห้ามบังคับขนาดเป็น %")
-    if shots.get("context") and not _HAND_RE.search(str(shots["context"])):
-        errors.append("shots.context: ต้องมี action ของมือ/แขน (hand/forearm)")
+    if ba:
+        errors += _validate_ba(brief)
+    else:
+        shots = brief.get("shots") or {}
+        for key, _file, _role, _kw in SHOTS:
+            text = str(shots.get(key, "")).strip()
+            if not text:
+                errors.append(f"shots.{key}: ว่าง")
+            elif _PERCENT_RE.search(text):
+                errors.append(f"shots.{key}: ห้ามบังคับขนาดเป็น %")
+        if shots.get("context") and not _HAND_RE.search(str(shots["context"])):
+            errors.append("shots.context: ต้องมี action ของมือ/แขน (hand/forearm)")
     if brief.get("is_electric") and not (str(brief.get("cord_exit", "")).strip() and str(brief.get("cord_route", "")).strip()):
         errors.append("is_electric=true แต่ cord_exit/cord_route ว่าง")
     return errors
+
+
+def build_edit_prompt(brief: dict, key: str) -> str:
+    """prompt แบบ edit-from-image ของ problem/result (layout ba-v1): แก้จากรูปฐาน wave 1 เฉพาะสิ่งที่ระบุใน changes"""
+    _k, file_name, role = next(s for s in BA_EDIT_SHOTS if s[0] == key)
+    base_key = brief["edit_base"]
+    base_file = next(s[1] for s in BA_SHOTS if s[0] == base_key)
+    return EDIT_TEMPLATE.format(base=base_file, change=brief["changes"][key].strip().rstrip("."),
+                                file_name=file_name, role=role)
 
 
 def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
     """ประกอบ final prompt ของ shot เดียว — ลำดับ: role, reference, product, scene, shot, extras, camera, negatives
     room: lock ฉากจาก room library; plate: path plate ที่ approve แล้ว (แนบตอน gen)
     """
-    _k, file_name, role, keyword = next(s for s in SHOTS if s[0] == key)
+    if key in [k for k, _f, _r in BA_EDIT_SHOTS]:
+        return build_edit_prompt(brief, key)
+    _k, file_name, role, keyword = next(s for s in SHOTS + BA_SHOTS if s[0] == key)
     if room:
         from scripts.room_plates import never_list, scene_lock
         scene_parts = [f"Locked home scene (identical in every shot of every post): {scene_lock(room)}"]
@@ -152,7 +222,7 @@ def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
     if key == "hero" and str(brief.get("storage_after_state", "")).strip():
         parts.append(f"Show the after state, not an empty showroom: {brief['storage_after_state'].strip()}.")
     locks = [LOCK_NO_LOGO]
-    if key in LOCKED_SHOTS:
+    if key in LOCKED_SHOTS or key in BA_LOCKED_SHOTS:
         locks.insert(0, LOCK_CENTERED)
     if not brief.get("multi_item"):
         locks.append(LOCK_SINGLE)
@@ -171,6 +241,7 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
     room = resolve_room(brief, product.get("product_type", ""))
     plate_path = approved_plate(room) if room else None
     plate = str(plate_path.relative_to(ROOT)) if plate_path else ""
+    ba = brief_layout(brief, product) == BA_V1
     lines = [
         f"# Image Generation Brief — {name}",
         "",
@@ -185,11 +256,18 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
         "",
         "## Final prompts",
         "",
-        "Codex: ส่ง prompt ด้านล่างเข้า image_gen ตามตัวอักษร แนบ ref-512 ทุก call; "
-        "01-hero ก่อน แล้ว 02/03/04 parallel; ห้ามแก้ prompt",
+        ("Codex: wave 1 (2-product + 3-in-use) gen จาก ref-512 parallel; wave 2 (1-problem + 4-result) "
+         "edit จากรูป wave 1 ที่ผ่าน pre-QA แนบรูปฐานเป็น -i; ห้ามแก้ prompt" if ba else
+         "Codex: ส่ง prompt ด้านล่างเข้า image_gen ตามตัวอักษร แนบ ref-512 ทุก call; "
+         "01-hero ก่อน แล้ว 02/03/04 parallel; ห้ามแก้ prompt"),
         "",
     ]
-    for key, file_name, _role, _kw in SHOTS:
+    if ba:
+        order = [(k, f, r) for k, f, r, _kw in BA_SHOTS] + list(BA_EDIT_SHOTS)
+        order.sort(key=lambda t: t[1])
+    else:
+        order = [(k, f, r) for k, f, r, _kw in SHOTS]
+    for key, file_name, _role in order:
         lines += [f"### {file_name}", "", "```text", build_prompt(brief, key, room, plate), "```", ""]
     lines += [
         "## Provenance log",
@@ -197,7 +275,7 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
         "|---|---|---|---|",
     ]
     gdir = gen_dirname(product.get("layout") or brief.get("layout"))
-    for _key, file_name, role, _kw in SHOTS:
+    for _key, file_name, role in order:
         lines.append(f"| {role} | | | {gdir}/{file_name} |")
     return "\n".join(lines) + "\n"
 
@@ -226,7 +304,7 @@ def render_package(pkg: Path) -> dict:
         return {"ok": False, "errors": [f"ไม่พบ {brief_path}"]}
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
     product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
-    errors = validate_brief(brief, product.get("product_type", ""))
+    errors = validate_brief(brief, product.get("product_type", ""), brief_layout(brief, product))
     if errors:
         return {"ok": False, "errors": errors}
     out = pkg / "image-generation.md"
