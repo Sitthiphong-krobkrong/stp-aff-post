@@ -1,54 +1,52 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-16T00:51+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-18T19:32+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
 
 ### Git
-- branch: `main`
+- branch: `feat/ba-brief-v2`
 - uncommitted:
 ```
  M data/ab_state.json
- M docs/HANDOFF.md
-?? docs/plans/before-after-pilot.md
 ```
 - unpushed: (none/unknown)
 - recent commits:
 ```
-e766677 docs: refresh handoff auto section
-e4aa1a2 docs: trim HANDOFF and archive history; slim handoff generator
-e3fc031 docs: update handoff for 19-20 Dec packs
+efcf61f feat: gen_images two-wave generation for ba-v1 (edit from wave 1 base, per-kind timeout)
+e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/result, edit prompts)
+2bf479a test: make test_render_empty independent of real shortlist
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: sub_id_link=1, ref_512=1 (รวม 2 pack)
+  batch: sub_id_link=1, ref_512=9, offer_live=4 (รวม 14 pack)
   [STP] shortlist 2026-12-15 รอเลือกเลข -> python3 scripts/candidate_grid.py output/.handoff/shortlist-2026-12-15.json
+  [STP] shortlist 2026-12-21 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-21.png
+  [STP] shortlist 2026-12-22 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-22.png
+  [STP] shortlist 2026-12-23 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-23.png
+  [STP] shortlist 2026-12-24 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-24.png
   [STP] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: ต้องมี link A/B + offer สด
       $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
   [STP] 40022904218-โปรคู่ผิวสวย--กลูต้าซากุระพีช1ห่อ+-คอลลา: รูป listing โหลดไม่ได้
       $ python3 scripts/pipeline.py prepare --help
-  สรุปที่ STP ต้องทำ (รวมเป็นรอบเดียว):
-    $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
-    $ python3 scripts/pipeline.py prepare --help
-
-=== Handoff Files ===
-  handoff-17dec-mop.json: 2 products, status=research_pending_manual_verification
-  handoff-17dec-new.json: 2 products, status=research_pending_manual_verification
-  handoff-17dec-shelf.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-04.json: 3 products, status=ready_3_of_3
-  handoff-2026-12-06.json: 3 products, status=ready_3_of_3
-  handoff-2026-12-07.json: 3 products, status=qa-pending-offer-variant
-  handoff-2026-12-08.json: 3 products, status=research_pending_manual_verification
-  handoff-2026-12-09.json: 3 products, status=published_3_of_3_user_reported
-  handoff-2026-12-12.json: 2 products, status=scheduled_2_of_2_user_reported
-  handoff-2026-12-13.json: 1 products, status=research_pending_manual_verification
-  handoff-2026-12-14.json: 3 products, status=candidates_link_verified
-  handoff-2026-12-15.json: 2 products, status=research_pending_manual_verification
-  handoff-2026-12-16.json: 2 products, status=research_pending_manual_verification
-... (+50 lines, run the command for full output)
+  [STP] 25685506465-(สินค้ามาใหม่)-ผ้าม่านblack-out-กันแสงกั: รูป listing โหลดไม่ได้
+      $ python3 scripts/pipeline.py prepare --help
+  [STP] 28809654390-เสื้อรัดอก-พร้อมสายจูง-สายจูง-สายจูงสัตว: รูป listing โหลดไม่ได้
+      $ python3 scripts/pipeline.py prepare --help
+  [STP] 4983910270-3m-สเปรย์ขจัดคราบกาว-ลอกคราบกาว-52.5g-|-: offer evidence ยังไม่ผ่าน
+      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
+  [STP] 55200095037-cleamix-ผงขจัดคราบ-ขจัดคราบเสื้อผ้าฝังแน: offer evidence ยังไม่ผ่าน
+      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
+  [STP] 22703136360-🍭ถุงอัดสูญญากาศ🍭16x24-17x25-18x25-20x25-: offer evidence ยังไม่ผ่าน
+      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
+  [STP] 26966199836-grepower-ผงล้างเครื่องซักผ้า-125g*3ถุง-ล: offer evidence ยังไม่ผ่าน
+      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
+  [STP] 40360332677-ไฟตาข่ายแสงอาทิตย์ขนาด-3mx2m,-ไฟแสงอาทิต: รูป listing โหลดไม่ได้
+      $ python3 scripts/pipeline.py prepare --help
+... (+75 lines, run the command for full output)
 ```
 
 > queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)
@@ -56,6 +54,22 @@ e3fc031 docs: update handoff for 19-20 Dec packs
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 18 ธ.ค. 20:00 ICT (หยุดตาม STP)
+- ชุด 21 ธ.ค. ทำแล้วใน output/packs-ba/2026-12-21_1200-3m-adhesive-remover และ 2026-12-21_1930-cleamix (รูป 4 ใบ + callout + caption v9 ผ่าน lint, Reel kit 3M ใน reel-kit/, รูปขึ้น Drive แล้ว) แต่ STP ปฏิเสธ: สินค้า/layout ยังไม่สมส่วน (แก้ 1 รอบแล้วยังเพี้ยน) ยังไม่ตั้งเวลา
+- 22 ธ.ค. ยังไม่ทำ: ถุงสูญญากาศ 22703136360 เป็นถุงซีลอาหาร (ใหญ่สุด 32x45 ซม.) ไม่ตรงเรื่องเล่าผ้าห่ม รอ STP เลือก A ซีลอาหาร / B สลับสินค้า; GrePower ยังไม่เริ่ม
+- ไม่ commit/push; ห้าม gen เพิ่มจนกว่า STP สั่ง; งบ weekly ใกล้เป้า 10%
+### งานค้าง 21-22 ธ.ค. (18 ธ.ค. 19:35 ICT) -- ทำมือสไตล์ before/after เหมือน 19-20 ธ.ค. (ดู output/packs-ba/2026-12-19_2100-makeup-bag)
+- STP อนุมัติสินค้า (หลัง scrape 3 รอบ; กรองด้วย gate เดิม + แก้ปัญหา + Reel ง่าย; งบ weekly ~10% ต้องประหยัด):
+  - 21 ธ.ค. 12:00 -V: 3M สเปรย์ขจัดคราบกาว item 4983910270 (shop 257832924) / 19:30: Cleamix ผงขจัดคราบเสื้อ 55200095037 (shop 1622826850)
+  - 22 ธ.ค. 12:00 -V: ถุงสูญญากาศ 22703136360 (shop 778054145, ต้องมีรูปเริ่ม Reel แยก) / 19:30: GrePower ผงล้างเครื่องซักผ้า 26966199836 (shop 1393109033)
+  - Reel -V 20:30 เฉพาะ 3M กับถุงสูญญากาศ
+- pack อยู่ output/research/01-scrapes/prepare-2026-12-21/ และ prepare-2026-12-22/ (4 ตัวนี้ + pack spare ที่ auto-prepare สร้างไว้เดิม ม่าน/เสื้อหมา/ไฟโซล่า/ไม้ค้ำ ไม่ใช้)
+- ลิงก์ A และ V สร้างแล้ว apply แล้ว (offer_apply ok; ไม่มี A/B split แล้ว ใช้ A ตัวเดียว)
+- ยังไม่ได้: offer-verify (หลักฐาน offer สด; scrape วันนี้มี stock/คอม ราคา: 3M 195 คอม7 stock797 / Cleamix 105-295 คอม9 / GrePower 104-254 คอม7 / ถุงสูญญากาศ 115-455 คอม11 แต่ไม่รู้ชื่อ variant ต้องหาจาก offer list ไม่ถาม STP ถ้าดึงได้)
+- เรื่องเล่าที่ STP OK: 3M = โหลแก้วติดกาวสติ๊กเกอร์ > ฉีดเช็ค > โหลใสเรียงชั้น; Cleamix = เสื้อนักเรียนขาวคอ/ใต้แขนเหลือง > แช่กะละมัง > ขาวบนไม้แขวน; ถุงสูญญากาศ = ผ้าห่มล้นตู้ > ดูดลมด้วยเครื่องดูดฝุ่น > ถุงแบนเหลือที่ว่างครึ่งตู้; GrePower = ขอบถังเครื่องซักผ้าคราบดำ > เทผงปั่น > ถังเงาสะอาด
+- ขั้นถัดไป: caption v9 (ห้าม ร้านระบุ/ร้านบอก/ร้านว่า) + brief ba-v1 + gen รูป 4 ใบต่อชุด (ปัญหา>สินค้า>ใช้>ผล ฉากเดียวกัน แก้ปัญหา/ผลจากรูปของชุดเอง) + callout เรื่องเดียวกันแบบเพื่อนเล่า + QA รอบเดียว + preview ให้ STP ก่อนตั้งเวลา; ตั้งเวลาด้วย fb_post.py จาก main พร้อมป้าย AI; ห้าม push; main มี local merge ที่ยังไม่ push ห้าม rewrite history
+- บทเรียน: ก่อน pbcopy snippet ที่มีภาษาไทยต้องแปลงเป็น \\u escape (Mac ไม่มี LANG ทำภาษาไทยเพี้ยน) ใช้ไฟล์ *-ascii.js ใน output/.handoff/ และ pbcopy ด้วย LC_ALL=en_US.UTF-8
+
 ### สถานะ (15 ธ.ค.)
 - ตั้งเวลาบน FB แล้วถึง 20 ธ.ค.: 19 ธ.ค. 12:00 ไฟม่านดาว (Reels pick, -V) / 21:00 กระเป๋าเครื่องสำอาง; 20 ธ.ค. 12:00 ขวดน้ำ 4L (B, -V) / 21:00 MOMOVIDA ของเล่นหมา (A)
 - Pack ที่ตั้งเวลาแล้วอยู่ `output/scheduled/`; รูป text-free sync ขึ้น Drive `stp-picks-flow` (Reels เสร็จแล้วย้ายไป `_done/`)
