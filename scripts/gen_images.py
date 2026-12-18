@@ -20,15 +20,16 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.brief import REF_PATH, parse_final_prompts, parse_room_plate
+from scripts.brief import BA_SHOTS, BA_WAVE2, REF_PATH, parse_final_prompts, parse_room_plate
 from scripts.offer_evidence import offer_problems
-from scripts.pack_layout import gen_dir, image_names
+from scripts.pack_layout import BA_V1, gen_dir, image_names, layout_of
 from scripts.run_log import add_tokens, parse_codex_tokens
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
 CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
 CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "120"))  # ต่อรูป; ปกติ <= 90 วิ, ค้าง = kill + retry; codex เคยค้างเกิน 10 นาที
+EDIT_TIMEOUT_S = int(os.environ.get("EDIT_TIMEOUT_S", "900"))  # wave 2 (edit จากรูป wave 1) ใช้เวลานานกว่า gen มาก
 GEN_RETRIES = int(os.environ.get("GEN_RETRIES", "2"))
 GEN_PARALLEL = int(os.environ.get("GEN_PARALLEL", "4"))
 
@@ -65,11 +66,13 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
         if len(prompts) < ALBUM_SIZE:
             all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "brief_missing"})
             continue
+        ba = layout_of(output_dir) == BA_V1
         for idx, name in enumerate(image_names(output_dir), 1):
             output_path = gen_dir(output_dir) / name
             if resume and output_path.exists():
                 continue
-            all_prompts.append({
+            wave_info = _wave_info(output_dir, name) if ba else {}
+            all_prompts.append({**wave_info,
                 "item_id": item_id,
                 "product_name": product.get("name", ""),
                 "image_index": idx,
@@ -81,8 +84,32 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
     return all_prompts
 
 
+def _wave_info(output_dir: Path, name: str) -> dict:
+    """layout ba-v1: wave 1 = 2-product/3-in-use (gen จาก ref); wave 2 = 1-problem/4-result (edit จากรูป edit_base ของ wave 1)"""
+    if name not in BA_WAVE2:
+        return {"wave": 1}
+    try:
+        base_key = json.loads((output_dir / "brief.json").read_text(encoding="utf-8")).get("edit_base") or "in_use"
+    except (OSError, ValueError):
+        base_key = "in_use"
+    base_file = next((f for k, f, _r, _kw in BA_SHOTS if k == base_key), "3-in-use.png")
+    return {"wave": 2, "base_image": str(gen_dir(output_dir) / base_file)}
+
+
+def _edit_command(output_dir: Path, item: dict) -> list[str]:
+    """argv ของ `codex exec` สำหรับรูป wave 2: แนบรูปฐานเป็น -i (ไม่แนบ ref-512), -o แยกต่อรูป กันชนกันตอนรันขนาน"""
+    text = (f"Use image_gen to EDIT the attached image. Send the prompt verbatim, unedited. "
+            f"Save to the exact output path. Touch no other files. Reply: OK or FAIL.\n\nOUTPUT: {item['output_path']}\n"
+            f"PROMPT:\n{item['prompt']}")
+    last = gen_dir(output_dir) / f"codex-last-{Path(item['output_path']).stem}.txt"
+    return ["codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
+            "-c", "model_reasoning_effort=low", "-i", item["base_image"], "-o", str(last), text]
+
+
 def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     """argv ของ `codex exec` สำหรับ 1 pack: 01-hero ก่อน แล้ว 02-04 parallel; ref-512 (+ room plate) แนบทุก call"""
+    if len(items) == 1 and items[0].get("base_image"):
+        return _edit_command(output_dir, items[0])
     ref = output_dir / REF_PATH
     plate = next((it.get("room_plate") for it in items if it.get("room_plate")), "")
     plate_note = (f" Also attach the room plate ({plate}) to EVERY call as the environment reference." if plate else "")
@@ -119,6 +146,10 @@ def _run_killable(argv: list[str], timeout: int, **_kw) -> subprocess.CompletedP
 def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int) -> dict:
     """gen 1 รูป: timeout ต่อครั้ง, retry อัตโนมัติถ้าไม่ได้ไฟล์, log ทุก timeout/retry"""
     target = Path(item["output_path"])
+    if item.get("base_image") and not Path(item["base_image"]).exists():
+        print(f"[gen] SKIP {target.name}: base image {Path(item['base_image']).name} missing (wave 1 ไม่ผ่าน)", file=sys.stderr)
+        return {"output_path": item["output_path"], "exists": target.exists(), "codex_exit": "skipped_no_base",
+                "pack_tokens": None, "attempts": 0}
     code, tokens = None, None
     for attempt in range(1, retries + 2):
         try:
@@ -140,12 +171,13 @@ def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int) -> dict:
 
 
 def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = None,
-              retries: int | None = None, parallel: int | None = None) -> list[dict]:
+              retries: int | None = None, parallel: int | None = None, edit_timeout: int | None = None) -> list[dict]:
     """gen ทุกรูปแบบขนาน (default 4): codex exec ต่อรูป, timeout ต่อรูป, retry อัตโนมัติ, kill เฉพาะ process ที่เราเริ่ม
     แล้วเช็คไฟล์ที่ได้จริง (ผลเรียงตาม prompts)"""
     timeout = CODEX_TIMEOUT_S if timeout is None else timeout
     retries = GEN_RETRIES if retries is None else retries
     parallel = GEN_PARALLEL if parallel is None else parallel
+    edit_timeout = EDIT_TIMEOUT_S if edit_timeout is None else edit_timeout
     jobs: list[tuple[Path, dict]] = []
     for it in prompts:
         if "error" in it:
@@ -153,8 +185,15 @@ def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = N
         out = Path(str(Path(it["output_path"]).parent.parent))
         gen_dir(out).mkdir(parents=True, exist_ok=True)
         jobs.append((out, it))
+    results: list[dict | None] = [None] * len(jobs)
     with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
-        results = list(pool.map(lambda j: _gen_one(j[0], j[1], runner, timeout, retries), jobs))
+        # wave 1 (หรือ legacy ทั้งหมด) ก่อน แล้วค่อย wave 2: edit ต้องรอรูปฐานเกิดจริง
+        for wave in sorted({j[1].get("wave", 1) for j in jobs}):
+            idx = [i for i, j in enumerate(jobs) if j[1].get("wave", 1) == wave]
+            tmo = edit_timeout if wave > 1 else timeout
+            done = pool.map(lambda i: _gen_one(jobs[i][0], jobs[i][1], runner, tmo, retries), idx)
+            for i, r in zip(idx, done):
+                results[i] = r
     for r in results:
         add_tokens(r["pack_tokens"])
     return results
