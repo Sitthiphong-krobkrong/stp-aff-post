@@ -138,8 +138,109 @@ def build(pack: Path) -> tuple[str, str, str]:
     return md, a, b
 
 
+BA_VARIANT = "before-after-v1"
+FLOW_FIXED = "Flow ค่าตายตัว: 9:16 | 10 วินาที | 720p | output 1 | gen 1 ครั้ง (~30 credits) ห้ามขึ้นความละเอียด/ความยาว"
+RISKY_MOTION = ("knife", "blade", "spin", "pour", "liquid", "spray", "basket", "มีด", "ปั่น", "เท", "ฉีด", "ของเหลว")
+
+
+def ba_preflight(pack: Path, brief: dict) -> list[str]:
+    """คำเตือนก่อนกด Flow ของ pack ba-v1 (script ล้วน)"""
+    from scripts.pack_layout import gen_dir, image_names
+    warns: list[str] = []
+    gen = gen_dir(pack)
+    names = image_names(pack)
+    for n in (names[0], names[3]):
+        if not (gen / n).exists():
+            warns.append(f"ไม่พบ {gen.name}/{n} (Start/End frame)")
+    if not str(brief.get("action_direction") or "").strip():
+        warns.append("brief.json ไม่มี action_direction (ทิศ action ทางเดียว) -> เติมก่อน gen")
+    if (gen / names[0]).exists() and (gen / names[3]).exists():
+        from scripts.pre_qa import scene_similarity
+        sim = scene_similarity(gen / names[0], gen / names[3])
+        if sim < 0.40:
+            warns.append(f"กรอบกล้องใบ 1 กับ 4 ต่างกัน (corr {sim:.2f}) -> สั่ง pull-back/ค่อยๆ เปลี่ยนกรอบใน prompt ห้ามตัดฉาก")
+    text = " ".join(str(v) for v in [brief.get("action_direction", ""), (brief.get("shots") or {}).get("in_use", "")]).lower()
+    if any(w in text for w in RISKY_MOTION):
+        warns.append("motion เสี่ยง (มีด/ของเหลว/ปั่น) -> พิจารณา hard-cut 4 ช็อตแทนโชว์การใช้งาน")
+    return warns
+
+
+def build_ba(pack: Path) -> tuple[str, str, str]:
+    """reel-prompt.md ของ pack ba-v1: A = Start/End frame (แนะนำ), B = 4 รูป; ใช้รูป text-free เท่านั้น
+    คืน (md, prompt A, prompt B)"""
+    pack = Path(pack)
+    brief = json.loads((pack / "brief.json").read_text(encoding="utf-8")) if (pack / "brief.json").exists() else {}
+    direction = str(brief.get("action_direction") or "").strip().rstrip(".")
+    shots = brief.get("shots") or {}
+    problem = str(shots.get("problem") or "the problem scene").strip().rstrip(".")
+    result = str(shots.get("result") or "the resolved scene").strip().rstrip(".")
+    use = str(shots.get("in_use") or "the hand using the product").strip().rstrip(".")
+    prod = str(brief.get("product") or "the product").strip().rstrip(".")
+    lock = ("Same room, same window, same props, same light. The camera framing stays as close as possible to the first frame; "
+            "if the end frame is wider, pull back slowly and smoothly, never cut.")
+    tail = ("No text, no arrows, no labels, no logos, no music, no dialogue, no split screen, no crossfade, no slideshow, no extra objects. "
+            "Demonstrate only the action visible in the references, keep it small and slow.")
+    a = "\n".join([
+        "Photorealistic vertical 9:16 video, one continuous shot, locked room. The start frame shows: " + problem
+        + ". The end frame shows: " + result + ".",
+        "",
+        "0-2s: hold the start frame, camera almost still.",
+        "2-8s: " + use + ". Direction of the action: " + (direction or "ONE direction only, never reversed") + ".",
+        "8-10s: the end frame is reached, calm and still. Hold.",
+        "",
+        f"Motion direction is strictly one way: {direction or 'as described above'}. Never reverse it. The last frame is exactly the end frame.",
+        "Keep the exact product: " + prod + ".",
+        lock,
+        tail,
+    ])
+    b = "\n".join([
+        "Create a photorealistic 10-second vertical 9:16 video in ONE continuous scene. Use image 1 as the exact FIRST FRAME and "
+        "image 4 as the exact LAST FRAME. Image 3 shows the middle of the action. Image 2 is only a detail reference for the product.",
+        "",
+        "0-2s PROBLEM (image 1): " + problem + ". Camera almost still.",
+        "2-8s ACTION (image 3): " + use + ". Direction: " + (direction or "ONE direction only") + ".",
+        "8-10s RESULT (image 4): " + result + ". Hold still.",
+        "",
+        f"Direction is strictly {direction or 'one way'}; never reverse it. The last frame must match image 4.",
+        "Keep the exact product: " + prod + ".",
+        lock,
+        "The reference images are clean photos. " + tail,
+    ])
+    warns = ba_preflight(pack, brief)
+    md = "\n".join([
+        f"# Reel prompt ({BA_VARIANT}) — {pack.name}",
+        "",
+        FLOW_FIXED,
+        "ใช้รูป text-free ใน images/ เท่านั้น (ห้าม annotated/ ห้าม work/)",
+        *([""] + [f"- WARN: {w}" for w in warns] if warns else []),
+        "",
+        "## A = Start/End frame (ลองก่อน): Start = 1-problem.png, End = 4-result.png",
+        "```", a, "```",
+        "",
+        "## B = 4 รูป (ถ้าไม่มีโหมด Start/End): อัปเรียง 1-problem, 2-product, 3-in-use, 4-result",
+        "```", b, "```",
+        "",
+        "## เช็ค 3 จุดก่อนโหลดคลิป",
+        "1. เฟรมแรก = ปัญหา (ไม่มีสินค้าเรา)  2. ทิศ action ถูกตลอดคลิป  3. เฟรมท้าย = ผลลัพธ์",
+        "ไม่ผ่าน = ห้ามกดซ้ำด้วย prompt เดิม (retry 1 ครั้งด้วย account ที่ 2 โดยแก้ prompt/โหมด)",
+        "",
+    ])
+    return md, a, b
+
+
 def write(pack: Path) -> dict:
     pack = Path(pack)
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pack) == BA_V1:
+        md, a, b = build_ba(pack)
+        out = pack / "reel-prompt.md"
+        out.write_text(md, encoding="utf-8")
+        HANDOFF.mkdir(parents=True, exist_ok=True)
+        pa = HANDOFF / f"flow-prompt-{pack.name}.txt"
+        pb = HANDOFF / f"flow-prompt-{pack.name}-{BA_VARIANT}-4img.txt"
+        pa.write_text(a + "\n", encoding="utf-8")
+        pb.write_text(b + "\n", encoding="utf-8")
+        return {"md": out, "a": pa, "b": pb}
     md, a, b = build(pack)
     out = pack / "video-prompt.md"
     out.write_text(md, encoding="utf-8")

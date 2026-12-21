@@ -97,6 +97,7 @@ BA_BRIEF_TEMPLATE = {
     "changes": {"problem": "", "result": ""},  # บอกเฉพาะสิ่งที่เปลี่ยนจากรูปฐาน
     # size lock: ขนาดจริงของสินค้า + ของอ้างอิงในฉาก (ต้องมีหน่วย cm) ใส่ใน prompt ทุกใบ กัน scale/กล้องเพี้ยน
     "size_lock": {"product": "", "anchor": ""},
+    "action_direction": "",  # EN: ทิศ action ทางเดียวของ Reel เช่น "the blind descends DOWNWARD only" (ใช้ใน reel-prompt)
 }
 
 _PERCENT_RE = re.compile(r"\d+\s*%")
