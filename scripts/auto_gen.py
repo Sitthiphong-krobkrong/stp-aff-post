@@ -46,6 +46,8 @@ CAPTION_BRIEF_PROMPT = """เขียน caption + brief.json ให้ pack �
 2. ต่อ pack: `python3 scripts/pipeline.py brief-context --package <dir>` ดูข้อมูลสั้น ๆ
 3. เขียน <dir>/caption.txt แล้ว `python3 scripts/pipeline.py lint-caption --package <dir> --sync` จนผ่าน
 4. เติม <dir>/brief.json แล้ว `python3 scripts/pipeline.py render-brief --package <dir>` จนผ่าน
+   pack ที่ product.json layout = ba-v1: brief ใช้ shots problem/product/in_use/result + edit_base + changes + size_lock
+   (size_lock.product = ขนาดจริงจาก listing, size_lock.anchor = ของอ้างอิงในฉากพร้อมขนาดจริง ต้องมี cm/mm/m); กล้อง/ระยะเดียวกันทุกใบ
 ห้าม gen รูป ห้าม commit/push ห้ามตั้งเวลาโพสต์ ห้ามแก้ไฟล์นอก pack ด้านบน จบด้วยสรุป 1 บรรทัดต่อ pack (OK/FAIL)"""
 
 QA_PROMPT = """ทำ visual QA + callout ให้ pack ต่อไปนี้ (ผ่าน script pre-QA แล้ว; ทุก pack ในรอบเดียว):
@@ -54,9 +56,11 @@ QA_PROMPT = """ทำ visual QA + callout ให้ pack ต่อไปนี�
 ขั้นตอน:
 1. รัน `python3 scripts/pipeline.py rules qa` อ่านกฎ + checklist
 2. ต่อ pack: `python3 scripts/pipeline.py qa --source <dir> --check-only` ต้อง ok=true
-3. สร้างและดู combined-preview (scripts/combined_preview.py) 1 call; ใบ 04-context เปิดรูปเต็ม; ตรวจ logo/ของซ้ำ/จัดวาง
+3. สร้างและดู combined-preview (scripts/combined_preview.py) 1 call; ใบ in-use (04-context / 3-in-use) เปิดรูปเต็ม; ตรวจ logo/ของซ้ำ/จัดวาง
+   pack ba-v1: เทียบสัดส่วนสินค้ากับ size_lock ใน brief.json ทุกใบ + กล้อง/ระยะใบ 1-problem กับ 4-result ต้องเท่ากัน (pre-qa.json มี warnings scene_drift_warn = ดูเป็นพิเศษ)
 4. PASS -> เขียน image_callouts ใน post.json (สไตล์ arrow ตามกฎ) แล้ว `python3 scripts/overlay.py --package <dir>`
-5. REGEN -> เขียนไฟล์ <dir>/regen.json {{"images": ["01-hero.png", ...], "reason": "..."}} และไม่ทำ callout ให้ pack นั้น
+   CALLOUT RULE v2 (pack ba-v1): บรรยายสิ่งที่เห็นในรูปตรงๆ 4-7 คำ ห้ามคำเสริม ห้ามแต่งปัญหาที่ไม่มีในรูป ห้ามขึ้นต้น "เลย"; ตรวจด้วย `python3 scripts/callout_lint.py <dir>` ต้องผ่านก่อน overlay
+5. REGEN -> เขียนไฟล์ <dir>/regen.json {{"images": ["<ชื่อรูปตาม layout ของ pack>", ...], "reason": "..."}} และไม่ทำ callout ให้ pack นั้น
 ห้าม commit/push ห้ามตั้งเวลาโพสต์ จบด้วยสรุป 1 บรรทัดต่อ pack (PASS/REGEN + เหตุผลสั้น ๆ)"""
 
 

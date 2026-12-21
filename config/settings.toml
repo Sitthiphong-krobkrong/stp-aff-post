@@ -14,6 +14,10 @@ no_price = true
 # ใช้ ChatGPT web ผ่าน Chrome (ไม่ใช้ API)
 provider = "chatgpt_web"
 
+[pack]
+# layout ของ pack ใหม่ที่ prepare สร้าง: "ba-v1" (problem/product/in-use/result) หรือ "legacy"; pack เก่าไม่ถูกแตะ
+default_layout = "ba-v1"
+
 [output]
 # โฟลเดอร์เก็บ post packages
 dir = "output"

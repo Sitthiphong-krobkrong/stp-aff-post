@@ -158,7 +158,7 @@ class PrepareAssetsTests(unittest.TestCase):
             pd = {"item_id": "123", "name": "Box", "affiliate_link": LINK, "sub_id": "S",
                   "target_post_date": "2026-12-12", "target_post_time": "12:00",
                   "image_urls": ["https://down-th.img.susercontent.com/x"],
-                  "affiliate_link_status": "sub_id_link_ok",
+                  "affiliate_link_status": "sub_id_link_ok", "layout": "legacy",
                   "affiliate_link_destination_check": {
                       "matched": True, "sub_id_match": True,
                       "checked_at": __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Bangkok")).isoformat()}}
@@ -317,3 +317,18 @@ class HookTypeTests(unittest.TestCase):
         self.assertEqual(c("ลุกมาตอนเช้าแล้วหาของไม่เจอ"), "moment")
         self.assertEqual(c("แนะนำของดี"), "generic")
         self.assertEqual(c("ห้องนี้โล่งดี"), "other")
+
+
+class NewPackDefaultLayout(unittest.TestCase):
+    def test_new_pack_is_ba_v1_with_ba_brief_and_existing_layout_kept(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            pkg = Path(d)
+            pd = {"item_id": "1", "name": "Box", "product_type": "storage_box"}
+            prepare_assets.write_skeleton(pkg, pd)
+            self.assertEqual(json.loads((pkg / "product.json").read_text(encoding="utf-8"))["layout"], "ba-v1")
+            self.assertIn("size_lock", json.loads((pkg / "brief.json").read_text(encoding="utf-8")))
+            (pkg / "product.json").write_text(json.dumps({"layout": "legacy"}), encoding="utf-8")
+            prepare_assets.write_skeleton(pkg, pd)
+            self.assertEqual(json.loads((pkg / "product.json").read_text(encoding="utf-8"))["layout"], "legacy")

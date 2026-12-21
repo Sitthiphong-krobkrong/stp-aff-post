@@ -44,6 +44,17 @@ def _read_layout_field(path: Path):
     return data.get("layout") if isinstance(data, dict) else None
 
 
+def default_layout() -> str:
+    """layout ของ pack ใหม่ จาก config/settings.toml [pack] default_layout; อ่านไม่ได้/ค่าแปลก = legacy"""
+    try:
+        import tomllib
+        cfg = tomllib.loads((Path(__file__).resolve().parent.parent / "config" / "settings.toml").read_text(encoding="utf-8"))
+        value = (cfg.get("pack") or {}).get("default_layout", LEGACY)
+    except (OSError, ValueError, ImportError):
+        return LEGACY
+    return value if value in LAYOUTS else LEGACY
+
+
 def layout_of(pack) -> str:
     """"legacy" | "ba-v1" จาก field `layout` ของ product.json / post.json; ไม่มี = legacy; ค่าแปลก = ValueError"""
     pack = Path(pack)
