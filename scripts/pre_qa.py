@@ -69,6 +69,45 @@ def composition_stats(img: Image.Image) -> dict:
     return {"offset": round(((cx - 0.5) ** 2 + (cy - 0.5) ** 2) ** 0.5, 3), "border_share": round(ring / total, 3)}
 
 
+def _ring_edges(path: Path) -> list[float]:
+    """edge map 64x64 เฉพาะวงนอก (ตัดกลางภาพ 50% ที่สินค้าเปลี่ยนได้) ใช้เทียบโครงฉาก"""
+    n = 64
+    with Image.open(path) as im:
+        g = im.convert("L").resize((n, n)).filter(ImageFilter.GaussianBlur(1.5))
+    px = list(g.getdata())
+    out = []
+    for y in range(n - 1):
+        for x in range(n - 1):
+            if n // 4 <= x < 3 * n // 4 and n // 4 <= y < 3 * n // 4:
+                continue
+            out.append(abs(px[y * n + x + 1] - px[y * n + x]) + abs(px[(y + 1) * n + x] - px[y * n + x]))
+    mean = sum(out) / len(out)
+    return [v - mean for v in out]
+
+
+def scene_similarity(a: Path, b: Path) -> float:
+    """correlation ของโครงวงนอก -1..1 (สูง = กล้อง/ฉากเดียวกัน); ใช้จับกล้อง/ scale เพี้ยนระหว่างใบ 1 กับใบ 4"""
+    ea, eb = _ring_edges(a), _ring_edges(b)
+    den = (sum(v * v for v in ea) * sum(v * v for v in eb)) ** 0.5
+    return sum(x * y for x, y in zip(ea, eb)) / den if den else 0.0
+
+
+def check_scene_lock(images: dict[str, Path], th: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """ba-v1: ใบ 1-problem vs 4-result ต้องกล้องเดียวกัน; คืน (flags, warnings)
+    calibrate จาก pack จริง: ผ่านปกติ 0.57-0.99, roller-blind ที่กล้องเพี้ยน 0.03, ม่านกันแสงที่เปลี่ยนใหญ่แต่ OK 0.29"""
+    th = {"drift_fail": 0.20, "drift_warn": 0.40, **(th or {})}
+    a, b = images.get("1-problem.png"), images.get("4-result.png")
+    if not (a and b):
+        return [], []
+    sim = scene_similarity(a, b)
+    detail = f"1-problem vs 4-result ring corr {sim:.2f}"
+    if sim < th["drift_fail"]:
+        return [{"image": "4-result.png", "code": "scene_drift", "detail": detail}], []
+    if sim < th["drift_warn"]:
+        return [], [{"image": "4-result.png", "code": "scene_drift_warn", "detail": detail + " (ดูด้วยตา: กล้อง/สัดส่วนต้องเท่าเดิม)"}]
+    return [], []
+
+
 def check_images(images: dict[str, Path], th: dict | None = None) -> list[dict]:
     """คืน flags [{image, code, detail}] (ว่าง = ผ่าน)"""
     th = {**TH, **(th or {})}
@@ -110,12 +149,17 @@ def check_package(pkg: Path, root: Path | None = None) -> dict:
     if missing:
         return {"ok": False, "error": f"ไม่ครบ 4 รูป: {missing}", "flags": [], "regen": list(missing)}
     flags = check_images({n: gen / n for n in names})
+    warnings: list[dict] = []
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pkg) == BA_V1:
+        sl_flags, warnings = check_scene_lock({n: gen / n for n in names})
+        flags += sl_flags
     room = room_check_package(pkg, root)
     for text in room.get("flags", []):
         name = text.split(":", 1)[0]
         flags.append({"image": name if name in names else "", "code": "room", "detail": text})
     regen = sorted({f["image"] for f in flags if f["image"] in names})
-    res = {"ok": not flags, "flags": flags, "regen": regen}
+    res = {"ok": not flags, "flags": flags, "warnings": warnings, "regen": regen}
     (pkg / "pre-qa.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return res
 

@@ -95,6 +95,8 @@ BA_BRIEF_TEMPLATE = {
     "shots": {"problem": "", "product": "", "in_use": "", "result": ""},
     "edit_base": "in_use",  # รูป wave 1 ที่ใช้เป็นฐานแก้ (in_use หรือ product)
     "changes": {"problem": "", "result": ""},  # บอกเฉพาะสิ่งที่เปลี่ยนจากรูปฐาน
+    # size lock: ขนาดจริงของสินค้า + ของอ้างอิงในฉาก (ต้องมีหน่วย cm) ใส่ใน prompt ทุกใบ กัน scale/กล้องเพี้ยน
+    "size_lock": {"product": "", "anchor": ""},
 }
 
 _PERCENT_RE = re.compile(r"\d+\s*%")
@@ -127,6 +129,31 @@ def brief_layout(brief: dict, product: dict | None = None) -> str:
     return str((product or {}).get("layout") or brief.get("layout") or LEGACY)
 
 
+_CM_RE = re.compile(r"\d+(\.\d+)?\s*(x|X|\u00d7|-|to)?\s*(\d+(\.\d+)?)?\s*(cm|mm|m)\b")
+
+
+def _validate_size_lock(brief: dict) -> list[str]:
+    """size_lock.product = ขนาดจริงจาก listing, size_lock.anchor = ของอ้างอิงในฉากพร้อมขนาดจริง (ต้องมีตัวเลข+หน่วย)"""
+    lock = brief.get("size_lock") or {}
+    errors = []
+    for key in ("product", "anchor"):
+        text = str(lock.get(key, "")).strip()
+        if not text:
+            errors.append(f"size_lock.{key}: ว่าง (ใส่ขนาดจริงพร้อมหน่วย cm/mm/m)")
+        elif not _CM_RE.search(text):
+            errors.append(f"size_lock.{key}: ไม่พบตัวเลข+หน่วย (cm/mm/m)")
+    return errors
+
+
+def size_lock_text(brief: dict) -> str:
+    lock = brief.get("size_lock") or {}
+    if not (str(lock.get("product", "")).strip() and str(lock.get("anchor", "")).strip()):
+        return ""
+    return (f"SIZE LOCK: the product is {lock['product'].strip().rstrip('.')} in real life and the reference object in the scene is "
+            f"{lock['anchor'].strip().rstrip('.')}; keep this exact size ratio and the same camera height, distance and lens "
+            "as the other images of this set")
+
+
 def _validate_ba(brief: dict) -> list[str]:
     errors: list[str] = []
     shots = brief.get("shots") or {}
@@ -139,6 +166,7 @@ def _validate_ba(brief: dict) -> list[str]:
             errors.append(f"shots.{key}: ห้ามบังคับขนาดเป็น %")
     if shots.get("in_use") and not _HAND_RE.search(str(shots["in_use"])):
         errors.append("shots.in_use: ต้องมี action ของมือ/แขน (hand/forearm)")
+    errors += _validate_size_lock(brief)
     if brief.get("edit_base") not in BA_EDIT_BASES:
         errors.append(f"edit_base: ต้องเป็น 1 ใน {BA_EDIT_BASES}")
     for key in ("problem", "result"):
@@ -185,8 +213,10 @@ def build_edit_prompt(brief: dict, key: str) -> str:
     _k, file_name, role = next(s for s in BA_EDIT_SHOTS if s[0] == key)
     base_key = brief["edit_base"]
     base_file = next(s[1] for s in BA_SHOTS if s[0] == base_key)
-    return EDIT_TEMPLATE.format(base=base_file, change=brief["changes"][key].strip().rstrip("."),
+    text = EDIT_TEMPLATE.format(base=base_file, change=brief["changes"][key].strip().rstrip("."),
                                 file_name=file_name, role=role)
+    lock = size_lock_text(brief)
+    return f"{text} {lock}." if lock else text
 
 
 def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
@@ -227,6 +257,8 @@ def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
     if not brief.get("multi_item"):
         locks.append(LOCK_SINGLE)
     parts.append("Composition locks: " + "; ".join(locks) + ".")
+    if key in [k for k, _f, _r, *_ in BA_SHOTS] and size_lock_text(brief):
+        parts.append(size_lock_text(brief) + ".")
     if brief.get("is_electric"):
         parts.append(CORD_TEMPLATE.format(exit=brief["cord_exit"].strip(), route=brief["cord_route"].strip()) + ".")
     parts.append(f"Camera: {CAMERA_BLOCK}.")

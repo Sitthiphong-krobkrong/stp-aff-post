@@ -17,6 +17,7 @@ GOOD = {
         "result": "clean shiny floor",
     },
     "changes": {"problem": "add dust and crumbs on the floor, remove the mop", "result": "floor clean and shiny"},
+    "size_lock": {"product": "mop handle 120 cm, head 30 cm wide", "anchor": "sofa seat height 45 cm"},
 }
 
 
@@ -35,6 +36,11 @@ class BaV1Validate(unittest.TestCase):
         errs = " | ".join(b.validate_brief(bad, "", "ba-v1"))
         self.assertIn("shots.in_use", errs)
         self.assertIn("shots.result", errs)
+
+    def test_size_lock_required_with_units(self):
+        errs = " | ".join(b.validate_brief({**GOOD, "size_lock": {"product": "big", "anchor": ""}}, "", "ba-v1"))
+        self.assertIn("size_lock.product", errs)
+        self.assertIn("size_lock.anchor", errs)
 
     def test_legacy_brief_still_validated_as_legacy(self):
         self.assertIn("shots.hero: ว่าง", b.validate_brief({**BRIEF_TEMPLATE, "room": "living_room"}))
@@ -64,6 +70,11 @@ class BaV1Prompts(unittest.TestCase):
         r = b.build_prompt({**GOOD, "edit_base": "product"}, "result")
         self.assertIn("2-product.png", r)
         self.assertIn("4-result.png", r)
+
+    def test_size_lock_in_wave1_and_edit_prompts(self):
+        for key in ("product", "in_use", "problem", "result"):
+            self.assertIn("SIZE LOCK", b.build_prompt(GOOD, key))
+            self.assertIn("120 cm", b.build_prompt(GOOD, key))
 
     def test_render_markdown_orders_files_and_parses(self):
         md = b.render_markdown(GOOD, {"product_type": "", "layout": "ba-v1"}, today="2026-12-18")

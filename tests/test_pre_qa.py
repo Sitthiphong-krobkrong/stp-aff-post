@@ -113,3 +113,30 @@ class MopFamilyTest(unittest.TestCase):
         from scripts.product_type import infer_type_family as fam
         for name in ("SJEASYMOP ไม้ม๊อบพร้อมถังรีดน้ำ", "ไม้ถูพื้นม็อบผ้า1ผืน", "SJ ไม้ถูพืัน ถังปั่นม็อบ", "spin_mop"):
             self.assertEqual(fam(name), "mop", name)
+
+
+class SceneLockTests(unittest.TestCase):
+    def _img(self, path, shift=0, seed=1):
+        import random
+        from PIL import Image, ImageDraw
+        rnd = random.Random(seed)
+        im = Image.new("RGB", (256, 256), (200, 190, 180))
+        d = ImageDraw.Draw(im)
+        for _ in range(14):
+            x, y = rnd.randint(0, 220), rnd.randint(0, 220)
+            d.rectangle([x + shift, y, x + shift + 30, y + 30], fill=(rnd.randint(0, 255),) * 3)
+        im.save(path)
+
+    def test_same_camera_passes_and_different_scene_flags(self):
+        import tempfile
+        from pathlib import Path
+        from scripts.pre_qa import check_scene_lock
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            self._img(t / "a.png")
+            self._img(t / "b.png")
+            self._img(t / "c.png", seed=9)
+            ok = check_scene_lock({"1-problem.png": t / "a.png", "4-result.png": t / "b.png"})
+            self.assertEqual(ok, ([], []))
+            flags, warns = check_scene_lock({"1-problem.png": t / "a.png", "4-result.png": t / "c.png"})
+            self.assertTrue(flags or warns)
