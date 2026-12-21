@@ -27,6 +27,18 @@ def _pack(d: Path) -> Path:
     return d
 
 
+HOOK = "แดดบ่ายส่องโดนทีวีกับโซฟาทุกวัน"
+SCORE = {k: True for k in "01234"}
+
+
+def _options(hook=HOOK):
+    out = {"recommended": "A", "recommended_reason": "ตรงปัญหาที่เห็น"}
+    for k in "ABC":
+        out[k] = {"hook": hook, "rule0": "แดดส่อง > มู่ลี่ปรับใบ > แดดหาย", "score": dict(SCORE),
+                  **{n: {"text": f"{k}ภาพ{i}\nมู่ลี่ไม้ลาย"} for i, n in enumerate(NAMES)}}
+    return out
+
+
 class CalloutSetsTests(unittest.TestCase):
     def test_targets_follow_changed_region_and_text_avoids_it(self):
         with tempfile.TemporaryDirectory() as t:
@@ -46,7 +58,7 @@ class CalloutSetsTests(unittest.TestCase):
             self.assertFalse(hit)
 
     def test_three_sets_preview_and_apply(self):
-        sets = {k: {n: {"text": f"{k}ภาพ{i}\nมู่ลี่ไม้ลาย"} for i, n in enumerate(NAMES)} for k in "ABC"}
+        sets = _options()
         with tempfile.TemporaryDirectory() as t:
             pkg = _pack(Path(t))
             (pkg / callout_sets.OPTIONS).write_text(json.dumps(sets, ensure_ascii=False), encoding="utf-8")
@@ -61,6 +73,49 @@ class CalloutSetsTests(unittest.TestCase):
             self.assertNotIn("avoid", c)
             self.assertTrue((pkg / "annotated" / "2-product.png").exists())
         self.assertIn("ok", ap)
+
+    def _run(self, opts, brief_hook=None, caption=None):
+        with tempfile.TemporaryDirectory() as t:
+            pkg = _pack(Path(t))
+            (pkg / callout_sets.OPTIONS).write_text(json.dumps(opts, ensure_ascii=False), encoding="utf-8")
+            if brief_hook:
+                (pkg / "brief.json").write_text(json.dumps({"hook": brief_hook}, ensure_ascii=False), encoding="utf-8")
+            if caption:
+                (pkg / "caption.txt").write_text(caption, encoding="utf-8")
+            return callout_sets.make_options_preview(pkg), callout_sets.apply_set(pkg, "A")
+
+    def test_hook_required_and_no_exact_price(self):
+        opts = _options()
+        del opts["A"]["hook"]
+        res, ap = self._run(opts)
+        self.assertFalse(res["A"]["ok"])
+        res, _ = self._run(_options("ไม่ถึง 300 บาท ได้ที่ใส่ผ้าครบมุม"))
+        self.assertTrue(any("ราคา" in e for e in res["A"]["errors"]))
+        res, _ = self._run(_options("หลักร้อย ได้ที่ใส่ผ้าครบมุมห้อง"))
+        self.assertTrue(res["A"]["ok"])
+
+    def test_rule0_and_checklist_enforced(self):
+        opts = _options()
+        opts["A"]["score"]["0"] = False
+        opts["B"]["rule0"] = ""
+        res, _ = self._run(opts)
+        self.assertFalse(res["A"]["ok"])
+        self.assertFalse(res["B"]["ok"])
+        self.assertTrue(res["C"]["ok"])
+
+    def test_recommended_hook_matches_brief_and_caption(self):
+        res, ap = self._run(_options(), brief_hook="ผ้ารอซักกองข้างเตียงทุกเย็น")
+        self.assertFalse(res["A"]["ok"])
+        res, ap = self._run(_options(), brief_hook=HOOK, caption="แดดบ่ายส่องโดนทีวีกับโซฟาทุกวัน\n\nเนื้อหา")
+        self.assertTrue(res["A"]["ok"] and ap["ok"])
+        res, ap = self._run(_options(), brief_hook=HOOK, caption="ผ้ารอซักกองข้างเตียงทุกเย็น")
+        self.assertFalse(ap["ok"])
+
+    def test_missing_recommended_reported(self):
+        opts = _options()
+        del opts["recommended"]
+        res, _ = self._run(opts)
+        self.assertFalse(res["recommended"]["ok"])
 
     def test_missing_set_reported(self):
         with tempfile.TemporaryDirectory() as t:

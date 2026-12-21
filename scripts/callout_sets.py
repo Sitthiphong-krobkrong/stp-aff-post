@@ -1,8 +1,10 @@
 """
 callout_sets — เสนอ callout 3 ชุดเต็ม (A/B/C) ในขั้นเดียว + วางลูกศรอัตโนมัติ (docs/plans/optimize-pack-flow.md P3)
 
-ขั้นเดียวของ Claude: เขียน <pack>/callout-options.json (กฎ callout v2 + ตัวอย่างใน rules/qa-package.md)
-    {"A": {"1-problem.png": {"text": "แดดส่องโดน\\nพื้นกับโซฟา"}, "2-product.png": {...}, ...}, "B": {...}, "C": {...}}
+ขั้นเดียวของ Claude: เขียน <pack>/callout-options.json (กฎ callout v2 + rules/hook-callout-guide.md ข้อ 8)
+    {"recommended": "A", "recommended_reason": "...",
+     "A": {"hook": "...", "rule0": "ปัญหา > ฟีเจอร์ > ผล", "score": {"0": true, ..., "4": true},
+           "1-problem.png": {"text": "แดดส่องโดน\\nพื้นกับโซฟา"}, "2-product.png": {...}, ...}, "B": {...}, "C": {...}}
     (ใส่ "target": [tx, ty] ต่อรูปได้ถ้าต้องการชี้จุดเฉพาะ; ไม่ใส่ = script หาเอง)
 
 script (0 token):
@@ -24,13 +26,63 @@ from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.callout_lint import lint_text, load_config
+from scripts.callout_lint import lint_hook, lint_text, load_config
 from scripts.pack_layout import gen_dir, image_names
 from scripts.pre_qa import changed_region
 
 OPTIONS = "callout-options.json"
 PREVIEW = "callout-sets-preview.png"
 _PAD = 0.04
+META_KEYS = ("recommended", "recommended_reason")   # key ระดับบนที่ไม่ใช่ชุด
+SET_META = ("hook", "rule0", "score")               # key ในชุดที่ไม่ใช่รูป
+CHECK_KEYS = ("0", "1", "2", "3", "4")              # checklist ใน rules/hook-callout-guide.md ข้อ 6 (ต้องครบ)
+
+
+def _sets(options: dict) -> dict:
+    return {k: v for k, v in options.items() if k not in META_KEYS and isinstance(v, dict)}
+
+
+def _norm(text: str) -> str:
+    return "".join(ch for ch in str(text) if ch.isalnum())
+
+
+def brief_hook(pkg: Path) -> str:
+    f = pkg / "brief.json"
+    if not f.exists():
+        return ""
+    return str(json.loads(f.read_text(encoding="utf-8")).get("hook", "")).strip()
+
+
+def caption_first_line(pkg: Path) -> str:
+    f = pkg / "caption.txt"
+    if not f.exists():
+        return ""
+    return next((ln.strip() for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()), "")
+
+
+def same_hook(a: str, b: str) -> bool:
+    x, y = _norm(a), _norm(b)
+    return bool(x) and bool(y) and (x in y or y in x)
+
+
+def check_set_meta(entries: dict, is_recommended: bool, pkg_hook: str, cap_line: str) -> list[str]:
+    """rule 0 + checklist 0-4 + hook (guide ข้อ 5-6): hook ต้องผ่าน lint; ชุดแนะนำต้องตรง brief hook และ caption บรรทัดแรก"""
+    errors: list[str] = []
+    hook = str(entries.get("hook", "")).strip()
+    if not hook:
+        errors.append("hook: ไม่มี")
+    else:
+        errors += [f"hook: {m}" for m in lint_hook(hook)]
+        if is_recommended and pkg_hook and not same_hook(hook, pkg_hook):
+            errors.append(f"hook: ชุดแนะนำต้องตรง brief.json hook ({pkg_hook!r})")
+        if is_recommended and cap_line and not same_hook(hook, cap_line):
+            errors.append(f"hook: caption บรรทัดแรกไม่ใช้ hook เดียวกัน ({cap_line!r})")
+    if len(str(entries.get("rule0", "")).strip()) < 8:
+        errors.append("rule0: ต้องเขียนสาย ปัญหา > ฟีเจอร์ > ผล ว่าสินค้าแก้ปัญหายังไง")
+    score = entries.get("score")
+    if not isinstance(score, dict) or any(score.get(k) is not True for k in CHECK_KEYS):
+        errors.append("score: checklist ข้อ 0-4 ต้องผ่านครบ (true) ไม่ผ่าน = เขียนใหม่")
+    return errors
 
 
 def _bright_spot(path: Path, n: int = 48) -> tuple[float, float]:
@@ -58,12 +110,14 @@ def plan_target(gen: Path, names: tuple[str, ...], name: str) -> tuple[tuple[flo
     return (tx, ty), [box]
 
 
-def build_set(pkg: Path, entries: dict) -> tuple[dict, list[str]]:
+def build_set(pkg: Path, entries: dict, meta: bool = False, is_recommended: bool = False) -> tuple[dict, list[str]]:
     """callouts map {image: [callout dict]} พร้อม tx/ty/avoid อัตโนมัติ + รายการ lint error ของชุดนี้"""
     gen, names, cfg = gen_dir(pkg), image_names(pkg), load_config()
     out: dict[str, list[dict]] = {}
     errors: list[str] = []
     seen: dict[str, str] = {}
+    if meta:
+        errors += check_set_meta(entries, is_recommended, brief_hook(pkg), caption_first_line(pkg))
     for name in names:
         e = entries.get(name)
         if not isinstance(e, dict) or not str(e.get("text", "")).strip():
@@ -97,9 +151,13 @@ def make_options_preview(pkg: Path, tmp: Path | None = None, cell: int = 320) ->
     names = image_names(pkg)
     result: dict[str, dict] = {}
     rows: list[list[Path]] = []
+    rec = options.get("recommended")
+    sets = _sets(options)
+    if rec not in sets:
+        result["recommended"] = {"ok": False, "errors": [f"recommended: ต้องระบุชุดที่แนะนำ 1 ชุด (A/B/C) พบ {rec!r}"]}
     with tempfile.TemporaryDirectory() as td:
-        for label, entries in options.items():
-            callouts, errors = build_set(pkg, entries)
+        for label, entries in sets.items():
+            callouts, errors = build_set(pkg, entries, meta=True, is_recommended=(label == rec))
             result[label] = {"ok": not errors, "errors": errors}
             paths = _render_set(pkg, callouts, Path(td) / label) if len(callouts) == len(names) else []
             rows.append(paths)
@@ -117,9 +175,11 @@ def apply_set(pkg: Path, label: str) -> dict:
     from PIL import ImageFont  # noqa: F401  (overlay โหลดฟอนต์เอง)
     from scripts import overlay
     options = json.loads((pkg / OPTIONS).read_text(encoding="utf-8"))
-    if label not in options:
-        return {"ok": False, "errors": [f"ไม่มีชุด {label} (มี {list(options)})"]}
-    callouts, errors = build_set(pkg, options[label])
+    sets = _sets(options)
+    if label not in sets:
+        return {"ok": False, "errors": [f"ไม่มีชุด {label} (มี {list(sets)})"]}
+    # ชุดที่ STP เลือก: hook ต้องผ่าน lint + caption บรรทัดแรกต้องใช้ hook เดียวกัน (hook เดียวทั้ง caption/callout 1/Reel)
+    callouts, errors = build_set(pkg, sets[label], meta=True, is_recommended=True)
     if errors:
         return {"ok": False, "errors": errors}
     gen = gen_dir(pkg)
@@ -136,6 +196,7 @@ def apply_set(pkg: Path, label: str) -> dict:
     post_path = pkg / "post.json"
     post = json.loads(post_path.read_text(encoding="utf-8")) if post_path.exists() else {}
     post["image_callouts"] = callouts
+    post["hook"] = str(sets[label].get("hook", "")).strip()   # Reel 1.5 วิแรกใช้ hook เดียวกัน
     post_path.write_text(json.dumps(post, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     overlay.overlay_package(pkg, callouts)
     return {"ok": True, "errors": [], "set": label, "annotated": str(pkg / "annotated")}
