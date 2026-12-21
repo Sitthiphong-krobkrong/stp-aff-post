@@ -54,6 +54,26 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 21 ธ.ค. ~02:15 ICT (24-25 ธ.ค. packs; STP เลือก 1-4 จาก shortlist)
+- ตั้งเวลาแล้ว (STP OK callout ที่ STP เขียนเอง): 24 ธ.ค. 12:00 ตะกร้าผ้า post 1396554406882557_122111001315572380 / 21:00 ก้านไม้หอม 1396554406882557_122111001879572380 (output/scheduled/2026-12-24_*-ba, ป้าย AI ติดแล้ว, offer-verify variant = 'ราคาต่ำสุดของ listing' เพราะ API ไม่ส่งชื่อ model; stock 480/4827 จาก scrape). STP ย้ายรอบ 21:00 เป็น 19:30 เอง + ปักตะกร้าในแอปแล้วรัน fb_post.py manual-done ถ้าต้องการ
+- 25 ธ.ค. 12:00 มู่ลี่ PVC (-V Reel; ขาด 3-in-use ยัง gen ไม่ผ่าน, 1/2/4 ได้แล้ว) / 21:00 เสื่อโยคะ TRAILTOP (รูป 4 ใบครบ): ทำที่ output/research/01-scrapes/prepare-2026-12-25/*, ยังไม่ QA/callout/ย้ายเข้า packs-ba; callouts.json + caption.txt เขียนแล้ว (ผ่าน lint); งบ weekly 18% (เป้า 10%) หยุดไว้ก่อน
+- ทุก pack ยังไม่ offer-verify (ต้องชื่อ variant + stock + คอมสด; gen_images ถูก bypass gate offer_problems ด้วย scratch script) ต้องทำก่อนตั้งเวลา; ลิงก์ A apply แล้ว; ลิงก์ -V มู่ลี่ยังไม่สร้าง
+- product_type ตั้งมือ: reed_diffuser, window_blind (prepare ทิ้งว่าง/สลับ slot); 25 ธ.ค. ตั้งชื่อ pack dir ตอนย้าย
+- บทเรียน: ก้านไม้หอมต้อง edit ผลลัพธ์จากรูปปัญหา (ไม่ใช่จากรูปสินค้า) props ถึงตรงกัน; codex edit ใช้ timeout 300 วิ ได้ผลเร็วกว่า 900
+- ต้องทำก่อนวันที่ 25: gen 3-in-use มู่ลี่ (retry 1), QA สัดส่วน, callout, offer-verify, ลิงก์ -V + Reel (ม่าน/มู่ลี่ ไม่มีมือ ใบเปิด-ปิด)
+- Reel ม่านโพสต์มือ 21 ธ.ค. 01:20; ไม่มี Reel 3M; Flow start/end = 8 วินาทีคงที่ -> ขยายเป็น 12 วินาทีด้วย hold-extend ในเครื่อง
+- Shopee click export 11-18 ธ.ค. ~26 คลิกจริง (before/after ~2/โพสต์, Reels รวม 2, ออเดอร์ 0); insights script แสดง 0 click (บั๊กนับ แก้วันศุกร์); โค้ดรับเฉพาะ 12:00/21:00 (STP ตั้ง 19:30 เอง)
+- ยังไม่ commit/push
+### สถานะ 21 ธ.ค. 00:50 ICT (ตั้งเวลาครบ 6 โพสต์ ทั้งหมดมีป้าย AI)
+- 21 ธ.ค. 12:00 3M / 21:00 ผ้าไมโครไฟเบอร์; 22 ธ.ค. 12:00 ผ้าม่านกันแสง / 21:00 GrePower; 23 ธ.ค. 12:00 ที่คว่ำจาน Double Lock / 21:00 กล่อง BetterWare (packs ที่ output/scheduled/*-ba)
+- fb_post.py รับรูปแค่ 12:00/21:00 และอ่านเวลาจากชื่อโฟลเดอร์ (YYYY-MM-DD_HHMM-*); 19:30 ถูกปฏิเสธ -> STP จะแก้เอง
+- ยังไม่ทำ: Reel kit ม่าน (มีลิงก์ -V แล้ว) / Reel 3M ใน output/packs-ba/2026-12-21_1200-3m-adhesive-remover/reel-kit (ขึ้น Drive แล้ว)
+- ไม่ commit/push งานรอบนี้ (output/ ไม่เข้า git ส่วนใหญ่); สคริปต์ gen ชั่วคราวอยู่ใน scratchpad (ไม่เก็บ)
+### สถานะ 21 ธ.ค. 00:20 ICT
+- ตั้งเวลา FB แล้ว: 21 ธ.ค. 12:00 3M (output/scheduled/2026-12-21_1200-3m-adhesive-remover-ba) / 22 ธ.ค. 12:00 ผ้าม่านกันแสง (output/scheduled/2026-12-22_1200-blackout-curtain-ba) ทั้งคู่มีป้าย AI; ลิงก์ -V ม่านพร้อม ยังไม่ทำ Reel kit ม่าน
+- 22 ธ.ค. 19:30 GrePower: pack output/packs-ba/2026-12-22_1930-grepower รูป+callout+caption พร้อม รอ STP OK preview (STP ติสัดส่วน ยังไม่ระบุใบ) ยังไม่ตั้งเวลา
+- 21 ธ.ค. 19:30: ตัด Cleamix ทิ้ง (ทำยาก); รอ STP เลือกสินค้าใหม่จาก 3 ตัว: ผ้าไมโครไฟเบอร์ 3D 10522988378 (แนะนำ) / ที่คว่ำจาน Double Lock 924122007 / กล่องพลาสติกฝาสไลด์ 3946623411 ยังไม่สร้างลิงก์
+- บทเรียนรูป: สัดส่วนต้องเทียบของจริงในฉาก (โหล 10 ซม. กระป๋อง 13 ซม.) กล้องเดียวกันทุกใบ gen ฐาน 4-result ก่อนแล้ว edit; codex ค้างได้ ใส่ timeout 5 นาที+retry; ไม่ต้องมือเว้นแต่จำเป็น; ผู้ถูก STP ติแปลก: มือถือกระป๋อง/ฉีด
 ### สถานะ 18 ธ.ค. 20:00 ICT (หยุดตาม STP)
 - ชุด 21 ธ.ค. ทำแล้วใน output/packs-ba/2026-12-21_1200-3m-adhesive-remover และ 2026-12-21_1930-cleamix (รูป 4 ใบ + callout + caption v9 ผ่าน lint, Reel kit 3M ใน reel-kit/, รูปขึ้น Drive แล้ว) แต่ STP ปฏิเสธ: สินค้า/layout ยังไม่สมส่วน (แก้ 1 รอบแล้วยังเพี้ยน) ยังไม่ตั้งเวลา
 - 22 ธ.ค. ยังไม่ทำ: ถุงสูญญากาศ 22703136360 เป็นถุงซีลอาหาร (ใหญ่สุด 32x45 ซม.) ไม่ตรงเรื่องเล่าผ้าห่ม รอ STP เลือก A ซีลอาหาร / B สลับสินค้า; GrePower ยังไม่เริ่ม
