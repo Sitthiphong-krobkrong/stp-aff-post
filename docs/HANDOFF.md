@@ -55,7 +55,7 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 
 <!-- MANUAL:START -->
 ### OPEN ITEMS (22 ธ.ค. ~00:30, ต่อจากทดสอบ ba-v1 มู่ลี่ PVC; STP: โพสต์แค่รูปก่อน ข้าม Reel/Drive คืนนี้)
-- pack มู่ลี่: output/packs-ba/2026-12-25_1200-pvc-blind (รูป 4 ใบ v4 + annotated + callout แบบ 2 ที่ STP OK; ยังไม่ offer-verify, ยังไม่ตั้งเวลา). ต้องรอ STP วาง snippet offer (output/.handoff/offer-2026-12-21.js, รวมเสื่อโยคะ) -> offer_apply.py -> offer-verify -> fb_post.py 25 ธ.ค. 12:00 (มู่ลี่) + 19:30 (เสื่อ; fb_post รับแค่ 12:00/21:00 ต้องจัดการ slot) พร้อมป้าย AI
+- ตั้งเวลาแล้ว 22 ธ.ค. 00:40: 25 ธ.ค. 12:00 มู่ลี่ post 1396554406882557_122111256273572380 / 19:30 เสื่อโยคะ post 1396554406882557_122111257095572380 (ป้าย AI ติดแล้ว; offer-verify variant 'ราคาต่ำสุดของ listing' ราคา 268/109 คอม 10 สต็อกจาก scrape; packs ที่ output/scheduled/2026-12-25_*-ba). caption มู่ลี่ผมเขียนใหม่ให้ตรงรูป (STP ยังไม่เห็น) ลิงก์ใหม่หลัง offer_apply. STP ต้องปักตะกร้าในแอป/Business Suite แล้วรัน fb_post.py manual-done
 - Reel kit มู่ลี่พร้อมในเครื่อง: reel-kit/ (1-start มู่ลี่ม้วนบน, 2-end, prompt.txt 10 วิ มีประโยคพูดทดสอบ, shopee-caption, reel-caption ยังมี {LINK_V}); ยังไม่มีลิงก์ -V; ยังไม่ขึ้น Drive
 - Drive: rclone gdrive token หมดอายุ (invalid_grant) ต้อง `rclone config reconnect gdrive:` (ตอบ y 2 ข้อ แล้ว STP กด Allow)
 - code todo: (1) เช็ค bbox สัดส่วน มู่ลี่ต้องอยู่ในกรอบหน้าต่างใบ 1 + หน้าต่าง/ทีวี (2) gen_images: ใบ 1 gen ใหม่ แล้ว edit ใบ 2-4 จากใบ 1 (ตอนนี้ทำด้วย scratch script) (3) ปิด near_duplicate ใน pre_qa สำหรับ layout edit-จากใบ 1 (4) plate ห้องเลิกใช้ในเทสต์นี้ (STP: ฉากสร้างเองดีกว่า) -> ตัดสินว่าจะเลิกทั้งระบบไหม (5) ดึง offer สดตอนเริ่ม pack (6) เป้าเวลาต่อ pack ~15 นาที
