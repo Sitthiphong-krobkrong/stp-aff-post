@@ -125,6 +125,8 @@ BA_EDIT1_TEMPLATE = {
     # size lock แบบความสัมพันธ์ในภาพ (ไม่ใช้ cm): relation เช่น "the blind fits exactly inside the window frame";
     # hand_scale เช่น "the hand is about as wide as three slats"
     "size_lock": {"relation": "", "hand_scale": ""},
+    # box normalized [x0,y0,x1,y1] ในใบ 1 ที่อนุญาตให้ภาพเปลี่ยน (เช่น หน้าต่าง + จุดแสงบนโซฟา); pre_qa เช็ค 2-product/4-result
+    "edit_region": [],
 }
 
 _PERCENT_RE = re.compile(r"\d+\s*%")
@@ -221,6 +223,10 @@ def _validate_ba_edit1(brief: dict) -> list[str]:
     if changes.get("in_use") and not _HAND_RE.search(str(changes["in_use"])):
         errors.append("changes.in_use: ต้องมี action ของมือ/แขน (hand/forearm)")
     errors += _validate_relational_lock(brief)
+    for box in brief.get("edit_region") or []:
+        if not (isinstance(box, (list, tuple)) and len(box) == 4 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in box)
+                and box[0] < box[2] and box[1] < box[3]):
+            errors.append(f"edit_region: box ต้องเป็น [x0,y0,x1,y1] 0..1 และ x0<x1, y0<y1 (พบ {box})")
     return errors
 
 

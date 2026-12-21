@@ -108,8 +108,54 @@ def check_scene_lock(images: dict[str, Path], th: dict | None = None) -> tuple[l
     return [], []
 
 
-def check_images(images: dict[str, Path], th: dict | None = None) -> list[dict]:
-    """คืน flags [{image, code, detail}] (ว่าง = ผ่าน)"""
+def changed_region(a: Path, b: Path, n: int = 96, thr: int = 40) -> dict:
+    """ส่วนที่ b ต่างจาก a (edit จากใบ 1): bbox normalized 0..1 + สัดส่วนพื้นที่ที่เปลี่ยน + พิกเซลที่เปลี่ยนเป็น list (x, y) normalized"""
+    with Image.open(a) as ia, Image.open(b) as ib:
+        ga = ia.convert("L").resize((n, n)).filter(ImageFilter.GaussianBlur(1.0))
+        gb = ib.convert("L").resize((n, n)).filter(ImageFilter.GaussianBlur(1.0))
+    pa, pb = list(ga.getdata()), list(gb.getdata())
+    pts = [((i % n + 0.5) / n, (i // n + 0.5) / n) for i in range(n * n) if abs(pa[i] - pb[i]) > thr]
+    if not pts:
+        return {"bbox": None, "share": 0.0, "points": []}
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return {"bbox": (min(xs), min(ys), max(xs), max(ys)), "share": len(pts) / (n * n), "points": pts}
+
+
+def _inside(pt: tuple[float, float], boxes: list, pad: float = 0.03) -> bool:
+    return any(x0 - pad <= pt[0] <= x1 + pad and y0 - pad <= pt[1] <= y1 + pad for x0, y0, x1, y1 in boxes)
+
+
+def check_edit_region(images: dict[str, Path], regions: list | None = None, th: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """layout edit-from-1: ส่วนที่เปลี่ยนของ 2-product / 4-result เทียบ 1-problem ต้องอยู่ในกรอบที่ brief.json edit_region ระบุ
+    (box normalized [x0,y0,x1,y1] เช่น หน้าต่าง + จุดแสงบนโซฟา); ไม่มี edit_region = เตือนเมื่อเปลี่ยนกว้างผิดปกติ
+    ใบ 3-in-use ข้าม (มืออยู่หน้ากรอบได้); คืน (flags, warnings)"""
+    th = {"outside_share": 0.15, "wide_share": 0.45, **(th or {})}
+    base = images.get("1-problem.png")
+    flags: list[dict] = []
+    warns: list[dict] = []
+    if not base:
+        return flags, warns
+    for name in ("2-product.png", "4-result.png"):
+        path = images.get(name)
+        if not path:
+            continue
+        ch = changed_region(base, path)
+        if not ch["points"]:
+            flags.append({"image": name, "code": "edit_no_change", "detail": f"{name} ไม่ต่างจาก 1-problem"})
+            continue
+        if regions:
+            out = sum(1 for p in ch["points"] if not _inside(p, regions)) / len(ch["points"])
+            if out > th["outside_share"]:
+                flags.append({"image": name, "code": "edit_outside_region",
+                              "detail": f"{out:.0%} ของส่วนที่เปลี่ยนอยู่นอกกรอบ edit_region (bbox {tuple(round(v, 2) for v in ch['bbox'])})"})
+        elif ch["share"] > th["wide_share"]:
+            warns.append({"image": name, "code": "edit_wide_warn",
+                          "detail": f"เปลี่ยน {ch['share']:.0%} ของภาพ (ดูด้วยตา: ฉาก/สัดส่วนต้องเท่าใบ 1; ใส่ edit_region ใน brief.json เพื่อเช็คอัตโนมัติ)"})
+    return flags, warns
+
+
+def check_images(images: dict[str, Path], th: dict | None = None, skip_duplicate: bool = False) -> list[dict]:
+    """คืน flags [{image, code, detail}] (ว่าง = ผ่าน); skip_duplicate: layout edit-from-1 ทุกใบเป็นฉากเดียวกันโดยตั้งใจ"""
     th = {**TH, **(th or {})}
     flags: list[dict] = []
     hashes: dict[str, int] = {}
@@ -131,13 +177,21 @@ def check_images(images: dict[str, Path], th: dict | None = None) -> list[dict]:
                 flags.append({"image": name, "code": "off_center", "detail": f"offset {c['offset']}"})
             if c["border_share"] > th["border_share"]:
                 flags.append({"image": name, "code": "crowded_edge", "detail": f"border {c['border_share']}"})
-    names = list(hashes)
+    names = [] if skip_duplicate else list(hashes)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             d = _hamming_distance(hashes[a], hashes[b])
             if d <= th["dup_bits"]:
                 flags.append({"image": b, "code": "near_duplicate", "detail": f"{a} vs {b} hamming {d}"})
     return flags
+
+
+def _read_brief(pkg: Path) -> dict:
+    try:
+        data = json.loads((pkg / "brief.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def check_package(pkg: Path, root: Path | None = None) -> dict:
@@ -148,12 +202,19 @@ def check_package(pkg: Path, root: Path | None = None) -> dict:
     missing = [n for n in names if not (gen / n).is_file()]
     if missing:
         return {"ok": False, "error": f"ไม่ครบ 4 รูป: {missing}", "flags": [], "regen": list(missing)}
-    flags = check_images({n: gen / n for n in names})
-    warnings: list[dict] = []
     from scripts.pack_layout import BA_V1, layout_of
+    brief = _read_brief(pkg)
+    from scripts.brief import is_edit_from_1
+    edit1 = layout_of(pkg) == BA_V1 and is_edit_from_1(brief)
+    flags = check_images({n: gen / n for n in names}, skip_duplicate=edit1)
+    warnings: list[dict] = []
     if layout_of(pkg) == BA_V1:
         sl_flags, warnings = check_scene_lock({n: gen / n for n in names})
         flags += sl_flags
+        if edit1:
+            ef, ew = check_edit_region({n: gen / n for n in names}, brief.get("edit_region") or None)
+            flags += ef
+            warnings += ew
     room = room_check_package(pkg, root)
     for text in room.get("flags", []):
         name = text.split(":", 1)[0]

@@ -140,3 +140,47 @@ class SceneLockTests(unittest.TestCase):
             self.assertEqual(ok, ([], []))
             flags, warns = check_scene_lock({"1-problem.png": t / "a.png", "4-result.png": t / "c.png"})
             self.assertTrue(flags or warns)
+
+
+class EditRegionTests(unittest.TestCase):
+    def _base(self, path):
+        img = Image.new("RGB", (640, 640), (120, 130, 140))
+        ImageDraw.Draw(img).rectangle((200, 100, 440, 400), outline=(250, 250, 250), width=6)
+        img.save(path)
+
+    def _edit(self, path, box):
+        self._base(path)
+        img = Image.open(path)
+        ImageDraw.Draw(img).rectangle(box, fill=(20, 20, 20))
+        img.save(path)
+
+    def test_change_inside_region_passes_and_outside_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "1-problem.png")
+            self._edit(d / "2-product.png", (210, 110, 430, 390))   # ในหน้าต่าง
+            self._edit(d / "4-result.png", (20, 450, 200, 620))     # นอกกรอบ
+            imgs = {n: d / n for n in ("1-problem.png", "2-product.png", "4-result.png")}
+            flags, _ = pre_qa.check_edit_region(imgs, [[0.28, 0.12, 0.72, 0.68]])
+        self.assertEqual([f["image"] for f in flags], ["4-result.png"])
+        self.assertEqual(flags[0]["code"], "edit_outside_region")
+
+    def test_no_region_warns_only_when_wide(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "1-problem.png")
+            self._edit(d / "2-product.png", (0, 0, 600, 600))
+            self._edit(d / "4-result.png", (210, 110, 430, 390))
+            imgs = {n: d / n for n in ("1-problem.png", "2-product.png", "4-result.png")}
+            flags, warns = pre_qa.check_edit_region(imgs, None)
+        self.assertEqual(flags, [])
+        self.assertEqual([w["image"] for w in warns], ["2-product.png"])
+
+    def test_near_duplicate_skipped_for_edit_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "a.png")
+            self._base(d / "b.png")
+            imgs = {"a.png": d / "a.png", "b.png": d / "b.png"}
+            self.assertTrue(any(f["code"] == "near_duplicate" for f in pre_qa.check_images(imgs)))
+            self.assertFalse(any(f["code"] == "near_duplicate" for f in pre_qa.check_images(imgs, skip_duplicate=True)))

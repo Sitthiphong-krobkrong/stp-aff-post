@@ -44,6 +44,8 @@
 ## pre-QA (script) ก่อน visual QA
 - `python3 scripts/pre_qa.py --package <dir>` (0 token): size/ภาพเปล่า/exposure/near-duplicate/hero+close-up อยู่กลางภาพ/room-check -> เขียน `pre-qa.json`
 - ติด flag = ย้ายใบนั้นเข้า `generated/archive/` แล้ว gen ใหม่ ไม่ต้องให้ Claude ดู; ตรวจโลโก้แบรนด์ด้วย script ไม่ได้ ยังต้องดูตาใน visual QA
+- pack gen_mode edit-from-1: pre_qa ปิด near_duplicate (ทุกใบฉากเดียวกันโดยตั้งใจ) และเช็คส่วนที่เปลี่ยนของ 2-product/4-result เทียบ 1-problem ต้องอยู่ใน `brief.json edit_region` (box [x0,y0,x1,y1] 0..1 เช่น หน้าต่าง + จุดแสงบนโซฟา; flag `edit_outside_region`); ไม่ใส่ edit_region = เตือน `edit_wide_warn` เมื่อเปลี่ยนเกิน 45% ของภาพ; ใส่ edit_region ตอนเขียน brief
+- visual QA checklist ขนาดมือ/คน (ทุก pack ba-v1, ก่อนส่ง STP): (1) มือเล็ก/ใหญ่ผิดเมื่อเทียบสินค้า (กำลังจับของจริงขนาดเท่านี้ได้ไหม) (2) นิ้วครบ 5 ท่าทางกำถูก (3) สินค้าเทียบหน้าต่าง/เฟอร์นิเจอร์ตามสัดส่วนจริงเหมือนใบ 1 (4) กล้อง/ระยะ/แสงเท่าใบ 1; ข้อใดไม่ผ่าน = regen ใบนั้นเอง ไม่ส่ง STP
 - brief ล็อกค่าเริ่มต้น: สินค้ากลางภาพ, ไม่มีโลโก้/ตัวอักษรเพิ่ม, 1 ชิ้น (`"multi_item": true` ใน brief.json เฉพาะสินค้าเป็นเซ็ตจริง)
 
 
