@@ -54,6 +54,11 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### ทดสอบ flow ba-v1 มู่ลี่ PVC 25 ธ.ค. (21 ธ.ค. ค่ำ)
+- hook ที่ STP OK: แดดบ่ายส่องห้องนั่งเล่น โดนทีวี+โซฟา; callout เสนอ: แดดส่องโดน/ทีวีกับโซฟา | มู่ลี่ลายไม้/ติดหน้าต่าง | จับแท่งหมุน/ปรับใบมู่ลี่ | แสงในห้อง/นุ่มลงกว่าเดิม (ผ่าน lint v2; callout_lint อ่านจาก post.json image_callouts แบบ dict ส่วน callouts.json แบบ list ต้องขึ้นบรรทัดใหม่ <=16 ตัว/บรรทัด)
+- Codex: weekly 14% -> 17% (~3% ต่อ pack, ~9 call; 5h window 18%); gen 4 ใบรอบแรกล้ม 2-product x3 (~4 นาที) รอบสองผ่าน ~2 นาที; edit ใบ 3/4 timeout 300 วิรอบแรก รอบสอง 39 วิ
+- ผล: ใบ 1,2 ตรงกัน; ใบ 3 กรอบกล้องขยับ มือโผล่แค่ขอบ; ใบ 4 near_duplicate กับใบ 2 -> รอ STP เลือก A regen 3-4 / B ใช้ชุดนี้
+- รูปเก่าอยู่ images/_old; gen ต้อง bypass offer_problems (ยังไม่ offer-verify); ยังไม่ merge feat/ba-brief-v2 เข้า main (รอผลทดสอบ + ถาม STP)
 ### สถานะ 21 ธ.ค. (code phases 2-7 เสร็จบน feat/ba-brief-v2, ยังไม่ push, 668 tests ผ่าน)
 - size lock: brief ba-v1 ต้องมี size_lock.product/anchor (+ action_direction ถ้าทำ Reel); pre_qa เช็ค scene drift ใบ 1 vs 4 (ค่า calibrate จาก pack จริง)
 - slot 19:30 รับแล้วใน fb_post/doctor/lifecycle (นับเป็น slot เย็นแทน 21:00)
