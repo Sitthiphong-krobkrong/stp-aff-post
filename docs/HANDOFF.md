@@ -54,6 +54,13 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### OPEN ITEMS (22 ธ.ค. ~00:30, ต่อจากทดสอบ ba-v1 มู่ลี่ PVC; STP: โพสต์แค่รูปก่อน ข้าม Reel/Drive คืนนี้)
+- pack มู่ลี่: output/packs-ba/2026-12-25_1200-pvc-blind (รูป 4 ใบ v4 + annotated + callout แบบ 2 ที่ STP OK; ยังไม่ offer-verify, ยังไม่ตั้งเวลา). ต้องรอ STP วาง snippet offer (output/.handoff/offer-2026-12-21.js, รวมเสื่อโยคะ) -> offer_apply.py -> offer-verify -> fb_post.py 25 ธ.ค. 12:00 (มู่ลี่) + 19:30 (เสื่อ; fb_post รับแค่ 12:00/21:00 ต้องจัดการ slot) พร้อมป้าย AI
+- Reel kit มู่ลี่พร้อมในเครื่อง: reel-kit/ (1-start มู่ลี่ม้วนบน, 2-end, prompt.txt 10 วิ มีประโยคพูดทดสอบ, shopee-caption, reel-caption ยังมี {LINK_V}); ยังไม่มีลิงก์ -V; ยังไม่ขึ้น Drive
+- Drive: rclone gdrive token หมดอายุ (invalid_grant) ต้อง `rclone config reconnect gdrive:` (ตอบ y 2 ข้อ แล้ว STP กด Allow)
+- code todo: (1) เช็ค bbox สัดส่วน มู่ลี่ต้องอยู่ในกรอบหน้าต่างใบ 1 + หน้าต่าง/ทีวี (2) gen_images: ใบ 1 gen ใหม่ แล้ว edit ใบ 2-4 จากใบ 1 (ตอนนี้ทำด้วย scratch script) (3) ปิด near_duplicate ใน pre_qa สำหรับ layout edit-จากใบ 1 (4) plate ห้องเลิกใช้ในเทสต์นี้ (STP: ฉากสร้างเองดีกว่า) -> ตัดสินว่าจะเลิกทั้งระบบไหม (5) ดึง offer สดตอนเริ่ม pack (6) เป้าเวลาต่อ pack ~15 นาที
+- สาเหตุ Codex ค้าง: codex exec ไม่ปิด stdin; แก้แล้วใน gen_images._run_killable (stdin=DEVNULL, commit 74ab8cb); timeout edit 150 วิ
+- merge feat/ba-brief-v2 เข้า main: รอ STP OK (ทดสอบ flow ใหม่ผ่านบางส่วน บทเรียนสัดส่วนข้างบน); ห้าม push เอง
 ### ทดสอบ flow ba-v1 มู่ลี่ PVC 25 ธ.ค. (21 ธ.ค. ค่ำ)
 - hook ที่ STP OK: แดดบ่ายส่องห้องนั่งเล่น โดนทีวี+โซฟา; callout เสนอ: แดดส่องโดน/ทีวีกับโซฟา | มู่ลี่ลายไม้/ติดหน้าต่าง | จับแท่งหมุน/ปรับใบมู่ลี่ | แสงในห้อง/นุ่มลงกว่าเดิม (ผ่าน lint v2; callout_lint อ่านจาก post.json image_callouts แบบ dict ส่วน callouts.json แบบ list ต้องขึ้นบรรทัดใหม่ <=16 ตัว/บรรทัด)
 - Codex: weekly 14% -> 17% (~3% ต่อ pack, ~9 call; 5h window 18%); gen 4 ใบรอบแรกล้ม 2-product x3 (~4 นาที) รอบสองผ่าน ~2 นาที; edit ใบ 3/4 timeout 300 วิรอบแรก รอบสอง 39 วิ
