@@ -105,4 +105,11 @@ def check_pack(pkg: Path) -> dict:
     else:
         result["brief"] = {"ok": False, "errors": ["ไม่พบ brief.json"]}
     result["ok"] = result["caption"]["ok"] and result["brief"]["ok"]
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pkg) == BA_V1 and ((pkg / "post.json").exists() or (pkg / "callouts.json").exists()):
+        from scripts.callout_lint import lint_package as lint_callouts
+        co = lint_callouts(pkg)
+        if co["errors"] != ["ไม่พบ callouts (post.json image_callouts / callouts.json)"]:
+            result["callouts"] = co
+            result["ok"] = result["ok"] and co["ok"]
     return result
