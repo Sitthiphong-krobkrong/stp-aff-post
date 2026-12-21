@@ -39,8 +39,54 @@ def dest_base() -> str:
     return f"{remote.rstrip(':')}:{folder}"
 
 
+PHONE_TXT = """ขั้นตอนบนมือถือ (Reel / Shopee Video)
+1. Flow: เลือกโหมด Start/End frame -> Start = 1-start-problem.png, End = 2-end-result.png (ไม่มีโหมดนี้ใช้ extra/ + prompt-4img.txt)
+2. วาง prompt.txt | ค่า Flow ตายตัว: 9:16 | 10 วินาที | 720p | output 1 | ~30 credits | Generate 1 ครั้งเท่านั้น
+3. เช็ค 3 จุดก่อนโหลด: เฟรมแรก = ปัญหา / ทิศ action ถูกตลอดคลิป / เฟรมท้าย = ผลลัพธ์
+4. ไม่ผ่าน = ห้ามกดซ้ำด้วย prompt เดิม (retry 1 ครั้งด้วย account ที่ 2 โดยแก้ prompt/โหมด) แล้วแจ้ง
+5. ผ่าน = เซฟเป็น clip.mp4 ในโฟลเดอร์นี้
+6. FB Reel: อัป + ใส่เพลง + วาง reel-caption.txt (ลิงก์ -V) + ป้าย AI + ตะกร้า Shopee
+7. Shopee Video: อัป + ติดสินค้า + วาง shopee-caption.txt
+"""
+
+
+def ba_files(pack: Path) -> list[tuple[Path, str]]:
+    """layout ba-v1: (ไฟล์ต้นทาง, path ปลายทางใน Drive) — เฉพาะที่ Reel ใช้จริง; ไม่ส่ง annotated/"""
+    g = gen_dir(pack)
+    return [(g / "1-problem.png", "1-start-problem.png"), (g / "4-result.png", "2-end-result.png"),
+            (g / "2-product.png", "extra/2-product.png"), (g / "3-in-use.png", "extra/3-in-use.png")]
+
+
+def ba_text_files(pack: Path) -> dict[str, str]:
+    """prompt.txt = prompt A (Start/End) ของ pack; prompt-4img.txt = แบบ B; reel/shopee caption ใช้ไฟล์ของ pack ก่อน; ไม่ raise"""
+    out: dict[str, str] = {"PHONE.txt": PHONE_TXT}
+    try:
+        from scripts import video_prompt
+        _md, a, b = video_prompt.build_ba(pack)
+        out["prompt.txt"], out["extra/prompt-4img.txt"] = a + "\n", b + "\n"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        prod = json.loads((pack / "product.json").read_text(encoding="utf-8"))
+        from scripts.reel_watch import _pack_caption, shopee_text
+        if (pack / "shopee-caption.txt").exists():
+            out["shopee-caption.txt"] = (pack / "shopee-caption.txt").read_text(encoding="utf-8")
+        else:
+            out["shopee-caption.txt"] = shopee_text(pack, prod)
+        if (pack / "reel-caption.txt").exists():
+            out["reel-caption.txt"] = (pack / "reel-caption.txt").read_text(encoding="utf-8")
+        else:
+            out["reel-caption.txt"] = short_reel_caption(_pack_caption(pack), str(prod.get("video_affiliate_link") or ""))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def text_files(pack: Path) -> dict[str, str]:
     """ไฟล์ข้อความประกอบ: prompt.txt (Flow master prompt) + reel-caption.txt (caption Reels + ลิงก์ -V ถ้ามี); ไม่ raise"""
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pack) == BA_V1:
+        return ba_text_files(pack)
     out: dict[str, str] = {}
     try:
         from scripts.video_flow import master_prompt
@@ -75,7 +121,9 @@ def short_reel_caption(caption: str, vlink: str) -> str:
 def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
     """copy 4 รูป generated/ -> <base>/<pack.name>/; คืน {pack, ok, uploaded, error}; ไม่ raise"""
     res = {"pack": pack.name, "ok": False, "uploaded": [], "error": ""}
-    imgs = [gen_dir(pack) / n for n in image_names(pack)]
+    from scripts.pack_layout import BA_V1, layout_of
+    pairs = ba_files(pack) if layout_of(pack) == BA_V1 else [(gen_dir(pack) / n, n) for n in image_names(pack)]
+    imgs = [s for s, _d in pairs]
     missing = [i.name for i in imgs if not i.is_file()]
     if missing:
         res["error"] = "missing: " + ",".join(missing)
@@ -85,18 +133,18 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
         return res
     base = base or dest_base()
     try:
-        for img in imgs:
-            argv = ["rclone", "copyto", str(img), f"{base}/{pack.name}/{img.name}"]
+        for img, dest in pairs:
+            argv = ["rclone", "copyto", str(img), f"{base}/{pack.name}/{dest}"]
             if dry_run:
                 argv.append("--dry-run")
             proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
             if proc.returncode != 0:
                 res["error"] = f"{img.name}: {(proc.stderr or '').strip()[-160:]}"
                 return res
-            res["uploaded"].append(img.name)
+            res["uploaded"].append(dest)
         with tempfile.TemporaryDirectory() as td:  # ข้อความเป็น best-effort: ล้มไม่ทำให้ pack fail
             for name, body in text_files(pack).items():
-                f = Path(td) / name
+                f = Path(td) / Path(name).name
                 f.write_text(body, encoding="utf-8")
                 argv = ["rclone", "copyto", str(f), f"{base}/{pack.name}/{name}"] + (["--dry-run"] if dry_run else [])
                 if runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S).returncode == 0:

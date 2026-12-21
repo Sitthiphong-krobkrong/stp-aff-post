@@ -96,8 +96,12 @@ class BaV1ConsumersTest(unittest.TestCase):
             pack = self._ba_pack(Path(t))
             r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
             self.assertTrue(r["ok"])
-            self.assertEqual(r["uploaded"][:4], list(BA))
+            # layout Drive ของ ba-v1 (plan ข้อ 12.1): 2 รูปหลัก + extra/ ; ไม่ส่ง annotated/
+            self.assertEqual(r["uploaded"][:4], ["1-start-problem.png", "2-end-result.png",
+                                                 "extra/2-product.png", "extra/3-in-use.png"])
             self.assertTrue(all("/images/" in c[2] for c in calls[:4]))
+            self.assertIn("PHONE.txt", r["uploaded"])
+            self.assertFalse(any("annotated" in c[2] for c in calls))
 
     def test_review_sheet_reads_images_dir(self):
         with tempfile.TemporaryDirectory() as t:
