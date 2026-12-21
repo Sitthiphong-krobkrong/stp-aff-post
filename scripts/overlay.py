@@ -218,9 +218,10 @@ def _text_box_size(text: str, font: ImageFont.FreeTypeFont) -> tuple[int, int]:
 
 
 def auto_place_text(img: Image.Image, text: str, tx: int, ty: int,
-                    font: ImageFont.FreeTypeFont) -> tuple[int, int]:
+                    font: ImageFont.FreeTypeFont, avoid: list | None = None) -> tuple[int, int]:
     """เลือกตำแหน่งกลางกล่องข้อความอัตโนมัติ จากบริเวณที่รูปเรียบ (detail ต่ำ) และไม่สว่างจนตัวขาวกลืน
     ห่างขอบ >= pad, ไม่ครอบจุดที่ต้องการชี้ และห่างจากจุดชี้ในระยะที่ลูกศรอ่านง่าย
+    avoid: กล่อง px [(x0,y0,x1,y1)] ที่ข้อความห้ามทับ (สินค้า/มือ)
     """
     import numpy as np
 
@@ -251,6 +252,8 @@ def auto_place_text(img: Image.Image, text: str, tx: int, ty: int,
                 continue
             d = math.hypot(cx - tx, cy - ty) / short
             if d < 0.12:
+                continue
+            if avoid and any(x0 < ax1 and x1 > ax0 and y0 < ay1 and y1 > ay0 for ax0, ay0, ax1, ay1 in avoid):
                 continue
             q = lambda v: int(v / 4)
             box = (q(max(0, x0)), q(max(0, y0)), max(q(x0) + 1, q(min(w, x1))), max(q(y0) + 1, q(min(h, y1))))
@@ -315,7 +318,8 @@ def overlay_callouts(
             # ข้อความขาว + เงา + ลูกศรชี้ (ใช้ font ใหญ่กว่า pill เล็กน้อย)
             arrow_font = _find_arrow_font(int(min(w, h) * 0.056)) if not explicit_size else font
             if "x" not in c or "y" not in c or c.get("auto"):
-                cx, cy = auto_place_text(img, c["text"], int(c["tx"] * w), int(c["ty"] * h), arrow_font)
+                avoid = [(a[0] * w, a[1] * h, a[2] * w, a[3] * h) for a in c.get("avoid") or []]
+                cx, cy = auto_place_text(img, c["text"], int(c["tx"] * w), int(c["ty"] * h), arrow_font, avoid or None)
             shadows.append(draw_arrow_callout(overlay, c["text"], cx, cy,
                                               int(c["tx"] * w), int(c["ty"] * h), arrow_font,
                                               -1 if c.get("bend", 1) < 0 else 1))

@@ -13,6 +13,7 @@ description: เตรียมโพสต์ FB ล่วงหน้า N ว
 | # | ทำอะไร | คำสั่ง / ผลลัพธ์ |
 |---|---|---|
 | 1 | หาช่องว่าง | `python3 scripts/pipeline.py check-ready --days N` → ช่องที่ยังไม่มี pack (12:00 / 21:00) |
+| 1.5 | **offer + ลิงก์ -V ครั้งเดียวต่อ batch (ตอนเริ่ม)** | หลังเลือกสินค้าครบ รัน `python3 scripts/offer_snippet.py --week <N วัน> \| pbcopy` ให้ STP paste ครั้งเดียว (ได้ link A/B + -V + ราคา/คอม/สต็อกของทุก pack ใน batch) แล้ว `offer_apply.py`; ห้ามดึง offer/ลิงก์ทีละ pack ระหว่างทำงาน |
 | 2 | snippet ตัวเดียวให้ STP | `python3 scripts/offer_snippet.py --link-date <วันว่างแรก> [--pick <product_type> ...] [--keywords "คำ:Slug" ...] \| pbcopy` → STP เปิด affiliate.shopee.co.th → Console → Cmd+V → Enter (~40 วิ) |
 | 3 | import | `python3 scripts/run_scrape.py --import "<~/Downloads/offer-scrape-*.json ล่าสุด>"` ดู `debug.requests` ถ้า count=0 |
 | 4 | gate + dedup + veto | `pipeline.shortlist(count=..., spares=0)` (veto = `config/veto.json`, override รายตัว = `config/gate_override.json` เมื่อ STP สั่งเท่านั้น) |
