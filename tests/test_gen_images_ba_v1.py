@@ -79,3 +79,43 @@ class BaV1GenTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _edit1_pack(d: str) -> dict:
+    h = _pack(d)
+    Path(d, "brief.json").write_text(json.dumps({"layout": "ba-v1", "gen_mode": "edit-from-1"}), encoding="utf-8")
+    return h
+
+
+class Edit1GenTests(unittest.TestCase):
+    def test_image1_first_then_2_to_4_edit_from_image1(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = gen_images.build_all_prompts(_edit1_pack(d))
+        by = {Path(p["output_path"]).name: p for p in prompts}
+        self.assertEqual(by["1-problem.png"]["wave"], 1)
+        self.assertTrue(by["1-problem.png"]["no_ref"])
+        self.assertNotIn("base_image", by["1-problem.png"])
+        for n in NAMES[1:]:
+            self.assertEqual(by[n]["wave"], 2)
+            self.assertTrue(by[n]["base_image"].endswith("images/1-problem.png"))
+            self.assertTrue(by[n]["attach_ref"])
+
+    def test_commands_first_has_no_images_edit_has_base_and_ref(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = gen_images.build_all_prompts(_edit1_pack(d))
+            by = {Path(p["output_path"]).name: p for p in prompts}
+            first = gen_images.codex_command(Path(d), [by["1-problem.png"]])
+            edit = gen_images.codex_command(Path(d), [by["3-in-use.png"]])
+        self.assertNotIn("-i", first)
+        self.assertEqual(edit.count("-i"), 2)
+        self.assertTrue(edit[edit.index("-i") + 1].endswith("images/1-problem.png"))
+        self.assertIn("ref-512.webp", edit[edit.index("-i", edit.index("-i") + 1) + 1])
+
+    def test_stops_after_two_hangs_across_run(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            prompts = gen_images.build_all_prompts(_edit1_pack(d))
+            runner = MagicMock(side_effect=subprocess.TimeoutExpired("x", 1))
+            results = gen_images.run_codex(prompts, runner=runner, timeout=1, retries=2, parallel=1)
+        self.assertEqual(runner.call_count, 2)  # ใบ 1 ค้าง 2 ครั้ง -> ไม่เรียกต่อ (ใบ 2-4 ถูก skip เพราะไม่มีฐาน)
+        self.assertTrue(all(not r["exists"] for r in results))

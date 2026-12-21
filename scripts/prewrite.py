@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts.brief import BA_BRIEF_TEMPLATE, BRIEF_TEMPLATE, brief_layout, resolve_room, validate_brief
+from scripts.brief import BA_EDIT1_TEMPLATE, BRIEF_TEMPLATE, brief_layout, resolve_room, validate_brief
 from scripts.caption_lint import CTA_PREFIX, caption_hook, classify_hook, lint_caption
 
 LINK_PLACEHOLDER = "{LINK}"
@@ -137,7 +137,7 @@ def check_result(result: dict, product: dict) -> list[str]:
         elif classify_hook(hooks["A"]) == classify_hook(hooks["B"]) != "other":
             errors.append(f"captions: hook A/B เป็น type เดียวกัน ({classify_hook(hooks['A'])}) — rules/caption-hooks.md ให้ใช้ type ต่างกัน")
     layout = brief_layout(result.get("brief") or {}, product)
-    brief = {**(BA_BRIEF_TEMPLATE if layout == "ba-v1" else BRIEF_TEMPLATE), **(result.get("brief") or {})}
+    brief = {**(BA_EDIT1_TEMPLATE if layout == "ba-v1" else BRIEF_TEMPLATE), **(result.get("brief") or {})}
     errors += [f"brief.{e}" for e in validate_brief(brief, product.get("product_type", ""), layout)]
     return errors
 

@@ -64,6 +64,7 @@
 
 ## Layout ba-v1 (brief v2, ใช้เมื่อ product.json/post.json มี `layout: ba-v1`; ไม่มี = legacy กฎด้านบน)
 
+- (pack ใหม่, `gen_mode: "edit-from-1"`, template BA_EDIT1_TEMPLATE) gen 1-problem ครั้งเดียว (ไม่แนบ ref/plate, เลิกใช้ room plate) แล้ว edit 2-product / 3-in-use / 4-result จากใบ 1 ขนานกัน (แนบใบ 1 + ref-512); brief: `shots.problem`, `used_for` (สินค้าใช้ทำอะไร), `changes.product/in_use/result` (เฉพาะสิ่งที่เปลี่ยนจากใบ 1), `size_lock.relation` + `size_lock.hand_scale` เป็นความสัมพันธ์ในภาพ (เช่น "พอดีกรอบหน้าต่าง", "มือกว้างเท่า 3 ใบมู่ลี่") ห้ามใช้ cm; codex exec ปิด stdin, timeout 150 วิ, ค้างครบ 2 ครั้งหยุด gen
 - brief.json: `shots.problem/product/in_use/result`, `edit_base` (`in_use` หรือ `product`), `changes.problem` / `changes.result` (เฉพาะสิ่งที่เปลี่ยนจากรูปฐาน)
 - `render-brief` ทำ prompt 2 ชนิด: gen-from-ref (2-product, 3-in-use) และ edit-from-image (1-problem, 4-result); ค่าตายตัวอยู่ที่ `scripts/brief.py`
 - gen 2 wave: wave 1 (2-product + 3-in-use) ก่อน; wave 2 (1-problem + 4-result) แก้จากรูปฐานของ wave 1 timeout ต่อรูป `EDIT_TIMEOUT_S` (default 150) ; ไม่มีรูปฐาน = ข้าม wave 2

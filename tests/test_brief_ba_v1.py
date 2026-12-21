@@ -84,3 +84,48 @@ class BaV1Prompts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+EDIT1 = {
+    **b.BA_EDIT1_TEMPLATE,
+    "room": "living_room",
+    "product": "horizontal wood-look PVC blind",
+    "scene": "mounted in the living room window",
+    "grounding": "the window frame",
+    "used_for": "blocking afternoon sun in the living room",
+    "shots": {"problem": "bare window, hard sun patch on the sofa", "product": "", "in_use": "", "result": ""},
+    "changes": {"product": "add the blind lowered, slats closed", "in_use": "a hand twists the tilt wand",
+                "result": "blind slats tilted open, soft light"},
+    "size_lock": {"relation": "the blind fits exactly inside the window frame",
+                  "hand_scale": "the hand is about as wide as three slats"},
+}
+
+
+class Edit1Brief(unittest.TestCase):
+    def test_good_passes_and_cm_banned(self):
+        self.assertEqual(b.validate_brief(EDIT1, "", "ba-v1"), [])
+        bad = {**EDIT1, "size_lock": {**EDIT1["size_lock"], "relation": "blind is 100 cm wide"}}
+        self.assertIn("size_lock.relation", " | ".join(b.validate_brief(bad, "", "ba-v1")))
+
+    def test_requires_used_for_and_hand(self):
+        bad = {**EDIT1, "used_for": "", "changes": {**EDIT1["changes"], "in_use": "the blind alone"}}
+        errs = " | ".join(b.validate_brief(bad, "", "ba-v1"))
+        self.assertIn("used_for", errs)
+        self.assertIn("changes.in_use", errs)
+
+    def test_prompts_first_gen_and_edits_from_1(self):
+        first = b.build_prompt(EDIT1, "problem", "living_room")
+        self.assertIn("1-problem.png", first)
+        self.assertIn("blocking afternoon sun", first)
+        self.assertNotIn(b.REF_PATH, first)
+        edit = b.build_prompt(EDIT1, "in_use", "living_room")
+        self.assertIn("attached scene image 1-problem.png", edit)
+        self.assertIn(b.REF_PATH, edit)
+        self.assertIn("SCALE LOCK: the blind fits exactly inside the window frame", edit)
+        self.assertNotRegex(edit, r"\d\s*cm")
+
+    def test_render_has_no_plate_and_four_prompts(self):
+        md = b.render_markdown(EDIT1, {"item_id": "1", "layout": "ba-v1", "product_name": "x"})
+        self.assertIn("gen_mode edit-from-1", md)
+        self.assertEqual(list(b.parse_final_prompts(md)), ["1-problem.png", "2-product.png", "3-in-use.png", "4-result.png"])
+        self.assertEqual(b.parse_room_plate(md), "")

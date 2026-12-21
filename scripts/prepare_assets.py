@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.brief import BA_BRIEF_TEMPLATE, BRIEF_TEMPLATE, brief_layout, validate_brief
+from scripts.brief import BA_EDIT1_TEMPLATE, BRIEF_TEMPLATE, brief_layout, validate_brief
 from scripts.caption_lint import lint_caption
 from scripts.offer_evidence import link_problem
 from scripts.pack_layout import LEGACY_IMAGE_NAMES, default_layout, gen_dir, image_names
@@ -147,7 +147,7 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
     brief_path = pkg / "brief.json"
     if not brief_path.exists():
         from scripts.room_plates import room_for_type
-        template = dict(BA_BRIEF_TEMPLATE if product["layout"] == "ba-v1" else BRIEF_TEMPLATE, room=room_for_type(product.get("product_type", "")))  # AI แก้ได้ถ้า mapping ไม่เหมาะ
+        template = dict(BA_EDIT1_TEMPLATE if product["layout"] == "ba-v1" else BRIEF_TEMPLATE, room=room_for_type(product.get("product_type", "")))  # AI แก้ได้ถ้า mapping ไม่เหมาะ
         brief_path.write_text(json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

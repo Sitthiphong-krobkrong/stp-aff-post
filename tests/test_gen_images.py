@@ -234,9 +234,9 @@ class BriefSourceTests(unittest.TestCase):
             prompts = build_all_prompts(_make_handoff(d))[:1]
             runner = MagicMock(side_effect=subprocess.TimeoutExpired("x", 1))
             results = gen_images.run_codex(prompts, runner=runner, timeout=1, retries=2)
-        self.assertEqual(runner.call_count, 3)
+        self.assertEqual(runner.call_count, 2)  # ค้างครบ MAX_HANGS (2) = หยุด ไม่ retry ครั้งที่ 3
         self.assertFalse(results[0]["exists"])
-        self.assertEqual(results[0]["codex_exit"], "TimeoutExpired")
+        self.assertEqual(results[0]["codex_exit"], "aborted_hangs")
 
     def test_codex_command_and_run(self):
         with tempfile.TemporaryDirectory() as d:

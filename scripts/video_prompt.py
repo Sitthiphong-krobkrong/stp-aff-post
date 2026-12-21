@@ -159,7 +159,7 @@ def ba_preflight(pack: Path, brief: dict) -> list[str]:
         sim = scene_similarity(gen / names[0], gen / names[3])
         if sim < 0.40:
             warns.append(f"กรอบกล้องใบ 1 กับ 4 ต่างกัน (corr {sim:.2f}) -> สั่ง pull-back/ค่อยๆ เปลี่ยนกรอบใน prompt ห้ามตัดฉาก")
-    text = " ".join(str(v) for v in [brief.get("action_direction", ""), (brief.get("shots") or {}).get("in_use", "")]).lower()
+    text = " ".join(str(v) for v in [brief.get("action_direction", ""), (brief.get("shots") or {}).get("in_use") or (brief.get("changes") or {}).get("in_use", "")]).lower()
     if any(w in text for w in RISKY_MOTION):
         warns.append("motion เสี่ยง (มีด/ของเหลว/ปั่น) -> พิจารณา hard-cut 4 ช็อตแทนโชว์การใช้งาน")
     return warns
