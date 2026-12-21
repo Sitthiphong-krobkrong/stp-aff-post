@@ -45,3 +45,9 @@
 - `python3 scripts/pre_qa.py --package <dir>` (0 token): size/ภาพเปล่า/exposure/near-duplicate/hero+close-up อยู่กลางภาพ/room-check -> เขียน `pre-qa.json`
 - ติด flag = ย้ายใบนั้นเข้า `generated/archive/` แล้ว gen ใหม่ ไม่ต้องให้ Claude ดู; ตรวจโลโก้แบรนด์ด้วย script ไม่ได้ ยังต้องดูตาใน visual QA
 - brief ล็อกค่าเริ่มต้น: สินค้ากลางภาพ, ไม่มีโลโก้/ตัวอักษรเพิ่ม, 1 ชิ้น (`"multi_item": true` ใน brief.json เฉพาะสินค้าเป็นเซ็ตจริง)
+
+
+## CALLOUT RULE v2 (pack ba-v1)
+- ข้อความ = บรรยายสิ่งที่เห็นในรูปตรงๆ 4-7 คำ (~10-28 ตัวอักษร, <=2 บรรทัด, <=16 ตัว/บรรทัด) ไม่มีคำเสริม ไม่แต่งปัญหาที่ไม่มีในรูป ไม่ขึ้นต้น "เลย"
+- `python3 scripts/callout_lint.py <pack>` ต้องผ่านก่อน overlay (รวมอยู่ใน check-pack); คำต้องห้ามเติมที่ config/callout_words.json
+- ตาตรวจ: ข้อความตรงกับภาพใบนั้น, คำเรียกสิ่งเดียวกันทั้ง 4 ใบ, ลูกศรไม่ทับสินค้า

@@ -17,3 +17,8 @@
 - A/B ทีละตัวแปร: เขียน hook 2 แบบ (A = เดิม, B = อีกแบบ) แล้วใช้แบบที่ตรงกับ `ab_variant`
 - Sub ID field 5 = variant: `offer_snippet.py` ใส่ให้เอง (--pick ใช้ ab_variant ใน product.json; candidate สลับ A/B) และ `browser_link.py --apply` บันทึก variant จาก link ลง product.json + data/ab_state.json — เขียน hook ตาม `ab_variant` หลัง apply link
 - ดูผล: `python3 scripts/pipeline.py ab-report`
+
+
+## caption v9 ของ ba-v1
+- lint-caption ตรวจ: emoji=0, ไม่มี bullet, ย่อหน้า 2 ขึ้นต้น "เลยลอง" + "ตัวนี้", มีบรรทัด "...เดิม ... แต่ ...", ไม่สั่งให้ดูรูป; ความยาวเนื้อหา 265-315 = เตือนเท่านั้น
+- เวลาโพสต์: 12:00 / 19:30 / 21:00 (วันละ 2 โพสต์รูป; 19:30 ใช้แทน 21:00)

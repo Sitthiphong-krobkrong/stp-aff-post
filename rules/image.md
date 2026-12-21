@@ -68,3 +68,9 @@
 - `render-brief` ทำ prompt 2 ชนิด: gen-from-ref (2-product, 3-in-use) และ edit-from-image (1-problem, 4-result); ค่าตายตัวอยู่ที่ `scripts/brief.py`
 - gen 2 wave: wave 1 (2-product + 3-in-use) ก่อน; wave 2 (1-problem + 4-result) แก้จากรูปฐานของ wave 1 timeout ต่อรูป `EDIT_TIMEOUT_S` (default 900) ; ไม่มีรูปฐาน = ข้าม wave 2
 - in_use ต้องมีมือ/แขน; ห้ามบังคับขนาดเป็น %; รูปอยู่ที่ `images/`
+
+
+## ba-v1 size lock (เพิ่ม 21 ธ.ค.)
+- brief.json ต้องมี `size_lock.product` (ขนาดจริงจาก listing) + `size_lock.anchor` (ของอ้างอิงในฉาก + ขนาดจริง) มีหน่วย cm/mm/m; validate-brief บังคับ
+- render-brief ใส่ SIZE LOCK ใน prompt ทุกใบ (กล้องสูง/ระยะ/เลนส์เดียวกัน); pre_qa เทียบกรอบวงนอกใบ 1 vs 4 (`scene_drift` = regen ใบ 4, `scene_drift_warn` = ตาดูสัดส่วนเป็นพิเศษ)
+- brief.json เติม `action_direction` (ทิศ action ทางเดียว) ถ้าจะทำ Reel
