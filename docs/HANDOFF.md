@@ -54,6 +54,12 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 21 ธ.ค. (code phases 2-7 เสร็จบน feat/ba-brief-v2, ยังไม่ push, 668 tests ผ่าน)
+- size lock: brief ba-v1 ต้องมี size_lock.product/anchor (+ action_direction ถ้าทำ Reel); pre_qa เช็ค scene drift ใบ 1 vs 4 (ค่า calibrate จาก pack จริง)
+- slot 19:30 รับแล้วใน fb_post/doctor/lifecycle (นับเป็น slot เย็นแทน 21:00)
+- callout lint v2: scripts/callout_lint.py + config/callout_words.json (pack เก่าที่ตั้งเวลาแล้วไม่ผ่านเกณฑ์ใหม่ ไม่ได้แตะ)
+- pack ใหม่จาก prepare = ba-v1 เป็นค่าเริ่มต้น (config/settings.toml [pack]); caption lint v9; reel-prompt.md (before-after-v1); drive-sync โครงใหม่
+- ต่อไป: ทดสอบ flow ใหม่ 1 pack (เสนอ มู่ลี่ PVC 25 ธ.ค.) และจด Codex % ก่อน/หลัง + จำนวน retry ต่อรูป; ยังไม่ทำ: crop-sim safe-zone มือถือ, ตัวนับ regen 2 รอบ/ชุด, measurement แยก layout
 ### สถานะ 21 ธ.ค. ~02:15 ICT (24-25 ธ.ค. packs; STP เลือก 1-4 จาก shortlist)
 - ตั้งเวลาแล้ว (STP OK callout ที่ STP เขียนเอง): 24 ธ.ค. 12:00 ตะกร้าผ้า post 1396554406882557_122111001315572380 / 21:00 ก้านไม้หอม 1396554406882557_122111001879572380 (output/scheduled/2026-12-24_*-ba, ป้าย AI ติดแล้ว, offer-verify variant = 'ราคาต่ำสุดของ listing' เพราะ API ไม่ส่งชื่อ model; stock 480/4827 จาก scrape). STP ย้ายรอบ 21:00 เป็น 19:30 เอง + ปักตะกร้าในแอปแล้วรัน fb_post.py manual-done ถ้าต้องการ
 - 25 ธ.ค. 12:00 มู่ลี่ PVC (-V Reel; ขาด 3-in-use ยัง gen ไม่ผ่าน, 1/2/4 ได้แล้ว) / 21:00 เสื่อโยคะ TRAILTOP (รูป 4 ใบครบ): ทำที่ output/research/01-scrapes/prepare-2026-12-25/*, ยังไม่ QA/callout/ย้ายเข้า packs-ba; callouts.json + caption.txt เขียนแล้ว (ผ่าน lint); งบ weekly 18% (เป้า 10%) หยุดไว้ก่อน
