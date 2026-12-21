@@ -29,6 +29,8 @@ from scripts.sub_id import sub_id_problem
 
 TZ = ZoneInfo("Asia/Bangkok")
 POST_TIMES = ("12:00", "21:00")  # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
+ALLOWED_TIMES = ("12:00", "19:30", "21:00")  # 19:30 แทน slot เย็น 21:00 ได้
+EVENING_ALIASES = {"21:00": ("21:00", "19:30")}
 REPOST_DAYS = 14
 COOKIE_WARN_DAYS = 5
 HEARTBEAT_MAX_HOURS = 26
@@ -126,8 +128,8 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
     active = [p for p in queue if p.day >= today]
 
     for p in active:
-        if p.hhmm not in POST_TIMES:
-            out.append(Finding(FAIL, "queue", f"{p.name}: เวลา {p.hhmm} ต้องเป็น {'/'.join(POST_TIMES)}"))
+        if p.hhmm not in ALLOWED_TIMES:
+            out.append(Finding(FAIL, "queue", f"{p.name}: เวลา {p.hhmm} ต้องเป็น {'/'.join(ALLOWED_TIMES)}"))
         if not p.item_id:
             out.append(Finding(FAIL, "queue", f"{p.name}: ไม่มี item_id"))
         elif p.product.get("item_id") and p.post.get("item_id") and str(p.post["item_id"]) != str(p.product["item_id"]):
@@ -309,7 +311,7 @@ def check_horizon(root: Path, days: int, today: date | None = None) -> list[Find
     for offset in range(1, days + 1):
         d = (today + timedelta(days=offset)).isoformat()
         for t in POST_TIMES:
-            if not any(n.startswith(f"{d}_{t.replace(':', '')}-") for n in names):
+            if not any(n.startswith(f"{d}_{a.replace(':', '')}-") for n in names for a in EVENING_ALIASES.get(t, (t,))):
                 out.append(Finding(FAIL if offset <= 2 else WARN, "horizon", f"ไม่มี pack {d} {t}"))
     if not out:
         out.append(Finding(OK, "horizon", f"คิวครบ {days} วันข้างหน้า"))

@@ -152,7 +152,9 @@ class PostingRulesTest(unittest.TestCase):
             errs = fb_post.check_posting_rules(me, dirs, idx)
             self.assertTrue(any("ครบ 2" in e for e in errs))
             bad_time = self._mk(root / "b", "2026-12-20_1800-q", item="5", cap="q")
-            self.assertTrue(any("12:00/21:00" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+            self.assertTrue(any("12:00/19:30/21:00" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+            evening = self._mk(root / "c", "2026-12-20_1930-q", item="6", cap="q2")
+            self.assertEqual(fb_post.check_posting_rules(evening, (root / "c",), idx), [])
 
     def test_repost_within_14_days(self):
         with tempfile.TemporaryDirectory() as d:

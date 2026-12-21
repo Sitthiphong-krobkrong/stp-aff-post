@@ -194,6 +194,7 @@ def _require_link(pkg: Path) -> None:
 
 
 POST_TIMES = ("12:00", "21:00")   # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
+ALLOWED_TIMES = ("12:00", "19:30", "21:00")   # 19:30 = slot เย็นทางเลือกแทน 21:00 (จำนวนต่อวันยังสูงสุด 2)
 REPOST_DAYS = 14                  # ห้ามโพสต์สินค้าเดิม / caption เดิมซ้ำภายใน 14 วัน
 _PKG_DIRS = (Path("output/ready-to-post"), Path("output/scheduled"), Path("output/published"))
 _PUBLISHED_INDEX = Path("output/published_index.json")
@@ -244,8 +245,8 @@ def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
     if not m:
         return [f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}"]
     day, hhmm = m.group(1), f"{m.group(2)}:{m.group(3)}"
-    if hhmm not in POST_TIMES:
-        errors.append(f"image post ต้องเป็น {'/'.join(POST_TIMES)} (ได้ {hhmm})")
+    if hhmm not in ALLOWED_TIMES:
+        errors.append(f"image post ต้องเป็น {'/'.join(ALLOWED_TIMES)} (ได้ {hhmm})")
     me = json.loads((pkg / "post.json").read_text(encoding="utf-8")) if (pkg / "post.json").exists() else {}
     try:
         from scripts.sub_id import sub_id_problem
