@@ -57,7 +57,10 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ### ทดสอบ flow ba-v1 มู่ลี่ PVC 25 ธ.ค. (21 ธ.ค. ค่ำ)
 - hook ที่ STP OK: แดดบ่ายส่องห้องนั่งเล่น โดนทีวี+โซฟา; callout เสนอ: แดดส่องโดน/ทีวีกับโซฟา | มู่ลี่ลายไม้/ติดหน้าต่าง | จับแท่งหมุน/ปรับใบมู่ลี่ | แสงในห้อง/นุ่มลงกว่าเดิม (ผ่าน lint v2; callout_lint อ่านจาก post.json image_callouts แบบ dict ส่วน callouts.json แบบ list ต้องขึ้นบรรทัดใหม่ <=16 ตัว/บรรทัด)
 - Codex: weekly 14% -> 17% (~3% ต่อ pack, ~9 call; 5h window 18%); gen 4 ใบรอบแรกล้ม 2-product x3 (~4 นาที) รอบสองผ่าน ~2 นาที; edit ใบ 3/4 timeout 300 วิรอบแรก รอบสอง 39 วิ
-- ผล: ใบ 1,2 ตรงกัน; ใบ 3 กรอบกล้องขยับ มือโผล่แค่ขอบ; ใบ 4 near_duplicate กับใบ 2 -> รอ STP เลือก A regen 3-4 / B ใช้ชุดนี้
+- (21 ธ.ค. 23:50) Codex weekly ใช้ 17% -> ~29% (STP อ่าน 71% เหลือ) ใน ~1.5 ชม. หลัง regen 3 รอบ: call ที่ค้าง/timeout ก็กิน quota; image_gen ค้างเป็นช่วงๆ (22:50, 23:10, 23:20) ไม่มี 429 ใน log; EDIT_TIMEOUT_S ลดเป็น 150 วิแล้ว
+- บทเรียนสัดส่วน: ตัวเลข cm ใน prompt ไม่ได้ผล ใช้ความสัมพันธ์ในภาพ (มู่ลี่พอดีกรอบหน้าต่าง) + gen ใบ 1 (ฉากไม่ใช้ plate) แล้ว edit ใบ 2-4 จากใบ 1; ฉากสร้างใหม่ผ่านดีกว่า plate+edit; pre_qa near_duplicate ใช้ไม่ได้กับ layout ที่เปลี่ยนแค่ในกรอบหน้าต่าง (ยังไม่เพิ่มเช็ค bbox)
+- รูปชุดล่าสุด: output/previews/pvc-blind-ba-v4.jpg (รอ STP OK สัดส่วน + แก้ callout ใบ 1 เป็น พื้นกับโซฟา)
+- ผล (รอบแรก): ใบ 1,2 ตรงกัน; ใบ 3 กรอบกล้องขยับ มือโผล่แค่ขอบ; ใบ 4 near_duplicate กับใบ 2 -> รอ STP เลือก A regen 3-4 / B ใช้ชุดนี้
 - รูปเก่าอยู่ images/_old; gen ต้อง bypass offer_problems (ยังไม่ offer-verify); ยังไม่ merge feat/ba-brief-v2 เข้า main (รอผลทดสอบ + ถาม STP)
 ### สถานะ 21 ธ.ค. (code phases 2-7 เสร็จบน feat/ba-brief-v2, ยังไม่ push, 668 tests ผ่าน)
 - size lock: brief ba-v1 ต้องมี size_lock.product/anchor (+ action_direction ถ้าทำ Reel); pre_qa เช็ค scene drift ใบ 1 vs 4 (ค่า calibrate จาก pack จริง)
