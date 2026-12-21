@@ -81,6 +81,12 @@ def env(tmp_path, monkeypatch):
     root = tmp_path / "output"
     folder = tmp_path / "video-aff"
     sent = []
+    class _FrozenDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(rw, "datetime", _FrozenDT)   # ตรึงเวลา กัน test ผูกกับวันที่จริง
     monkeypatch.setattr(rw, "probe", lambda p: INFO_OK)
     monkeypatch.setattr(rw, "transcode", lambda s, d: (d.parent.mkdir(parents=True, exist_ok=True), d.write_bytes(b"hq")))
     monkeypatch.setattr(rw, "send", lambda t, m: sent.append((t, m)))
