@@ -120,6 +120,9 @@ BA_BRIEF_TEMPLATE = {
 BA_EDIT1_TEMPLATE = {
     **{k: v for k, v in BA_BRIEF_TEMPLATE.items() if k not in ("edit_base", "changes", "size_lock")},
     "gen_mode": GEN_EDIT_FROM_1,
+    # hook (TH): สถานการณ์จริงที่เลือกคู่กับ used_for ก่อน gen; กำหนดฉากใบ 1 และใช้ซ้ำใน caption บรรทัดแรก/callout ใบ 1/Reel 1.5 วิแรก
+    # (rules/hook-callout-guide.md; ห้ามระบุราคาเป๊ะ)
+    "hook": "",
     "used_for": "",  # EN: สินค้าใช้ทำอะไร เช่น "exercise on the floor at home" (กัน prompt เดาการใช้งาน)
     "changes": {"product": "", "in_use": "", "result": ""},  # เฉพาะสิ่งที่เปลี่ยนจาก 1-problem
     # size lock แบบความสัมพันธ์ในภาพ (ไม่ใช้ cm): relation เช่น "the blind fits exactly inside the window frame";
@@ -214,6 +217,11 @@ def _validate_ba_edit1(brief: dict) -> list[str]:
         errors.append("shots.problem: ว่าง (ฉากใบ 1)")
     if not str(brief.get("used_for", "")).strip():
         errors.append("used_for: ว่าง (สินค้าใช้ทำอะไร)")
+    from scripts.callout_lint import lint_hook
+    if not str(brief.get("hook", "")).strip():
+        errors.append("hook: ว่าง (เลือก hook คู่กับ used_for ก่อน gen; rules/hook-callout-guide.md)")
+    else:
+        errors += [f"hook: {m}" for m in lint_hook(brief["hook"])]
     for key, _f, _r in EDIT1_SHOTS:
         text = str(changes.get(key, "")).strip()
         if not text:
@@ -307,6 +315,7 @@ def build_edit1_prompt(brief: dict, key: str, room: str = "") -> str:
             from scripts.room_plates import scene_lock
             scene.insert(1, f"Home setting: {scene_lock(room)}")
         scene += [f"Show the situation BEFORE the product is used: {brief['shots']['problem'].strip().rstrip('.')}.",
+                  f"The image must make this everyday situation (Thai hook) obvious at a glance, as a real moment and not a staged setup: \"{brief['hook'].strip()}\".",
                   f"The product ({brief['product'].strip().rstrip('.')}) is used for: {brief['used_for'].strip().rstrip('.')}. "
                   "The product itself is NOT visible in this image.",
                   f"Camera: {CAMERA_BLOCK}.", f"Negatives: {NEGATIVE_BLOCK}."]

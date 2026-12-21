@@ -11,6 +11,7 @@ Usage: python3 scripts/callout_lint.py <pack> [<pack> ...]    # exit 1 ถ้า
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -23,6 +24,30 @@ MANUAL_CHECKS = (
     "เรียกสิ่งเดียวกันด้วยคำเดียวทั้ง 4 ใบ",
     "ลูกศรชี้ตรงสิ่งที่พูดถึง ไม่ทับสินค้า/โลโก้",
 )
+
+
+# ห้ามระบุราคาเป๊ะ (STP 21 ธ.ค.): ตัวเลข + บาท/฿ หรือ ราคา + ตัวเลข; ใช้ช่วงคร่าวๆ เช่น "หลักร้อย"
+PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.I)
+HOOK_MIN_CHARS = 12
+
+
+def price_errors(text: str) -> list[str]:
+    return ["ระบุราคาเป๊ะ (ใช้ช่วงคร่าวๆ เช่น 'หลักร้อย')"] if PRICE_RE.search(str(text)) else []
+
+
+def lint_hook(hook: str, cfg: dict | None = None) -> list[str]:
+    """hook (caption บรรทัดแรก / ฉากรูป 1 / Reel 1.5 วิ): สถานการณ์จริง ไม่ใช่โฆษณา ไม่ overclaim ไม่ระบุราคาเป๊ะ"""
+    from scripts.caption_lint import GENERIC_HOOK_PREFIXES
+    cfg = cfg or load_config()
+    h = str(hook or "").strip()
+    errors: list[str] = []
+    if len(h) < HOOK_MIN_CHARS:
+        errors.append(f"hook สั้นเกินไป (<{HOOK_MIN_CHARS} ตัวอักษร)")
+    if h.startswith(GENERIC_HOOK_PREFIXES):
+        errors.append("hook ขึ้นต้นแบบโฆษณา ไม่ใช่สถานการณ์")
+    errors += price_errors(h)
+    errors += [f"overclaim: '{w}'" for w in cfg["overclaim"] if w in h]
+    return errors
 
 
 def load_config() -> dict:
@@ -49,6 +74,7 @@ def lint_text(text: str, cfg: dict | None = None) -> list[str]:
         for w in cfg[group]:
             if w in visible:
                 errors.append(f"{label}: '{w}'")
+    errors += price_errors(text)
     for w in cfg["leading_connector"]:
         if visible.startswith(w):
             errors.append(f"ขึ้นต้นด้วยตัวเชื่อม '{w}' (v2 = บรรยายตรงๆ)")

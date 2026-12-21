@@ -93,6 +93,7 @@ EDIT1 = {
     "scene": "mounted in the living room window",
     "grounding": "the window frame",
     "used_for": "blocking afternoon sun in the living room",
+    "hook": "แดดบ่ายส่องโดนทีวีกับโซฟาทุกวัน",
     "shots": {"problem": "bare window, hard sun patch on the sofa", "product": "", "in_use": "", "result": ""},
     "changes": {"product": "add the blind lowered, slats closed", "in_use": "a hand twists the tilt wand",
                 "result": "blind slats tilted open, soft light"},
@@ -106,6 +107,15 @@ class Edit1Brief(unittest.TestCase):
         self.assertEqual(b.validate_brief(EDIT1, "", "ba-v1"), [])
         bad = {**EDIT1, "size_lock": {**EDIT1["size_lock"], "relation": "blind is 100 cm wide"}}
         self.assertIn("size_lock.relation", " | ".join(b.validate_brief(bad, "", "ba-v1")))
+
+    def test_requires_hook_without_exact_price(self):
+        errs = " ".join(b.validate_brief({**EDIT1, "hook": ""}, "", b.BA_V1))
+        self.assertIn("hook", errs)
+        errs = " ".join(b.validate_brief({**EDIT1, "hook": "ไม่ถึง 300 บาท ได้ม่านกันแดดครบ"}, "", b.BA_V1))
+        self.assertIn("ราคา", errs)
+
+    def test_image1_prompt_uses_hook(self):
+        self.assertIn(EDIT1["hook"], b.build_edit1_prompt(EDIT1, "problem"))
 
     def test_requires_used_for_and_hand(self):
         bad = {**EDIT1, "used_for": "", "changes": {**EDIT1["changes"], "in_use": "the blind alone"}}
