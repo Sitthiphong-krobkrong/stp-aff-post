@@ -158,3 +158,6 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 - Codex: ทั้งหมด ~9 call; call แรกค้าง 170 วิเพราะไม่ปิด stdin -> ต้องใส่ </dev/null ใน gen_images.py (ยังไม่ได้แก้); ใบ 4 ล้มครั้งเดียว (codex ไปค้นไฟล์ แทนที่จะ gen) บอก "use the image_gen tool directly"
 - เวลา: gen 4 ใบ ~3 นาที + regen ใบ 3 x2 ~1.2 นาที + ใบ 4 คน ~40 วิ; ส่วนที่กินเวลาจริงคือวนแก้ตามคำติ STP และวาง callout ให้ไม่ทับสินค้า (overlay ลอง 3 รอบ)
 - ที่เหลือ: STP OK รูป -> offer-verify + ลิงก์ -V + ตั้งเวลา; ไฟล์ preview output/previews/yoga-ba-annotated.jpg
+- STP 21 ธ.ค. ดึก: โพสต์แค่รูปก่อน (ยังไม่ทำ Reel); STP OK ชุด annotated เสื่อโยคะแล้ว
+- งานที่เหลือเสื่อโยคะ (25 ธ.ค. 19:30): (1) STP วาง snippet offer ใน Shopee Affiliate แล้วรัน offer_apply (ครอบคลุมเสื่อโยคะ) (2) offer-verify ชื่อ variant + stock + คอมสด (3) ย้ายเข้า packs-ba ตั้งชื่อ pack dir (4) ตั้งเวลาพร้อมป้าย AI (ห้าม push เอง ถาม STP) (5) ลิงก์ -V/Reel ยังไม่ต้องทำ
+- งานโค้ดที่ควรทำต่อ: script รอบเดียว gen ใบ 1 แล้ว edit 2-4 ขนาน + retry เมื่อ FAIL; prompt ใบ 4 แบบมีคนทำกิจกรรมสำหรับสินค้ากลุ่ม lifestyle; callout วางตำแหน่งอัตโนมัติไม่ให้ทับสินค้า/มือ (ใช้เวลาแก้หลายรอบ); เช็คขนาดมือเทียบสินค้าก่อนส่ง STP
