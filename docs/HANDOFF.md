@@ -54,6 +54,11 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~00:50 (hook/callout guide ลง pipeline แล้ว, push feat/ba-brief-v2 ตาม STP)
+- rules/hook-callout-guide.md โหลดใน stage brief + qa; brief edit-from-1 ต้องมี `hook` (ผ่าน lint, ใบ 1 ใช้ฉากของ hook); callout-options.json ต่อชุดต้องมี hook/rule0/score 0-4 + `recommended`; hook ชุดแนะนำ = brief hook = caption บรรทัดแรก; apply เขียน post.json hook ให้ Reel
+- STP: hook/callout ห้ามระบุราคาเป๊ะ ใช้ "หลักร้อย" (callout_lint ตรวจ)
+- tests: `.venv/bin/python -m pytest -q` = 687 passed, 2 skipped (unittest discover นับน้อยกว่า อย่าใช้)
+- ยังไม่ทำ: ขั้น Reel (เปิดด้วยผลลัพธ์), merge เข้า main (รอ STP OK), brief เก่า edit-from-1 ที่ไม่มี hook จะ fail validate
 ### OPEN ITEMS (22 ธ.ค. ~00:30, ต่อจากทดสอบ ba-v1 มู่ลี่ PVC; STP: โพสต์แค่รูปก่อน ข้าม Reel/Drive คืนนี้)
 - ตั้งเวลาแล้ว 22 ธ.ค. 00:40: 25 ธ.ค. 12:00 มู่ลี่ post 1396554406882557_122111256273572380 / 19:30 เสื่อโยคะ post 1396554406882557_122111257095572380 (ป้าย AI ติดแล้ว; offer-verify variant 'ราคาต่ำสุดของ listing' ราคา 268/109 คอม 10 สต็อกจาก scrape; packs ที่ output/scheduled/2026-12-25_*-ba). caption มู่ลี่ผมเขียนใหม่ให้ตรงรูป (STP ยังไม่เห็น) ลิงก์ใหม่หลัง offer_apply. STP ต้องปักตะกร้าในแอป/Business Suite แล้วรัน fb_post.py manual-done
 - Reel kit มู่ลี่พร้อมในเครื่อง: reel-kit/ (1-start มู่ลี่ม้วนบน, 2-end, prompt.txt 10 วิ มีประโยคพูดทดสอบ, shopee-caption, reel-caption ยังมี {LINK_V}); ยังไม่มีลิงก์ -V; ยังไม่ขึ้น Drive
