@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STAGES: dict[str, tuple[str, ...]] = {
     "select": ("rules/select.md",),
     "caption": ("rules/caption.md", "rules/caption-hooks.md", ".claude/skills/stp-affiliate-caption/SKILL.md"),
-    "brief": ("rules/image.md", ".claude/skills/stp-image-brief/SKILL.md"),
-    "qa": ("rules/qa-package.md", ".claude/skills/stp-qa-review/SKILL.md"),
+    "brief": ("rules/image.md", "rules/hook-callout-guide.md", ".claude/skills/stp-image-brief/SKILL.md"),
+    "qa": ("rules/qa-package.md", "rules/hook-callout-guide.md", ".claude/skills/stp-qa-review/SKILL.md"),
     "schedule": ("rules/lifecycle.md",),
     "video": ("rules/video.md",),
     "files": ("rules/files.md",),

@@ -75,3 +75,4 @@
 - brief.json ต้องมี `size_lock.product` (ขนาดจริงจาก listing) + `size_lock.anchor` (ของอ้างอิงในฉาก + ขนาดจริง) มีหน่วย cm/mm/m; validate-brief บังคับ
 - render-brief ใส่ SIZE LOCK ใน prompt ทุกใบ (กล้องสูง/ระยะ/เลนส์เดียวกัน); pre_qa เทียบกรอบวงนอกใบ 1 vs 4 (`scene_drift` = regen ใบ 4, `scene_drift_warn` = ตาดูสัดส่วนเป็นพิเศษ)
 - brief.json เติม `action_direction` (ทิศ action ทางเดียว) ถ้าจะทำ Reel
+- hook (pack ใหม่ edit-from-1, `brief.json hook` ภาษาไทย): เลือกคู่กับ `used_for` ก่อน gen ตาม `rules/hook-callout-guide.md` (pattern A สถานการณ์จริง เป็นค่าเริ่มต้น / B อยากได้ X แต่ Y); ใบ 1 ใช้ฉากของ hook; hook เดียวกันต้องใช้เป็น caption บรรทัดแรก, callout ใบ 1, Reel 1.5 วิแรก; ห้ามระบุราคาเป๊ะ (ใช้ "หลักร้อย"); validate_brief บังคับ

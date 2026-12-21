@@ -48,7 +48,7 @@ CAPTION_BRIEF_PROMPT = """เขียน caption + brief.json ให้ pack �
 4. เติม <dir>/brief.json แล้ว `python3 scripts/pipeline.py render-brief --package <dir>` จนผ่าน
    pack ที่ product.json layout = ba-v1: brief ใช้ shots problem/product/in_use/result + edit_base + changes + size_lock
    (size_lock.product = ขนาดจริงจาก listing, size_lock.anchor = ของอ้างอิงในฉากพร้อมขนาดจริง ต้องมี cm/mm/m); กล้อง/ระยะเดียวกันทุกใบ
-   brief ใหม่ (gen_mode edit-from-1, ดู BA_EDIT1_TEMPLATE): shots.problem (ฉากใบ 1) + used_for (สินค้าใช้ทำอะไร) +
+   brief ใหม่ (gen_mode edit-from-1, ดู BA_EDIT1_TEMPLATE): shots.problem (ฉากใบ 1) + used_for (สินค้าใช้ทำอะไร) + hook (TH, rules/hook-callout-guide.md) +
    changes.product/in_use/result (เฉพาะสิ่งที่เปลี่ยนจากใบ 1) + size_lock.relation/hand_scale (ความสัมพันธ์ในภาพ เช่น พอดีกรอบหน้าต่าง; ห้ามใช้ cm)
 ห้าม gen รูป ห้าม commit/push ห้ามตั้งเวลาโพสต์ ห้ามแก้ไฟล์นอก pack ด้านบน จบด้วยสรุป 1 บรรทัดต่อ pack (OK/FAIL)"""
 
