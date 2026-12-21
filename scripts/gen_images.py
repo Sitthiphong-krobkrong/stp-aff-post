@@ -130,7 +130,8 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
 
 def _run_killable(argv: list[str], timeout: int, **_kw) -> subprocess.CompletedProcess:
     """รัน argv ใน process group ของตัวเอง; timeout = kill ทั้งกลุ่มที่เราเริ่มเท่านั้น (ไม่แตะ process อื่น)"""
-    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)  # stdin ปิด: codex exec ไม่รอ stdin (เคยค้าง 21 ธ.ค.)
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
