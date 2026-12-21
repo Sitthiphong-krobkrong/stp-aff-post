@@ -144,3 +144,10 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 - self_clicks.json ยังไม่ได้ทำ (click ตัวเองทำให้ข้อมูลเพี้ยน)
 - callout auto-place ยังไม่ต่อ qa_assemble (ใช้พิกัดมือ)
 <!-- MANUAL:END -->
+
+### ทดสอบ flow ba-v1 รอบ 2: เสื่อโยคะ 25 ธ.ค. 19:30 (21-22 ธ.ค. ดึก)
+- ภาพ: ใบ 1 gen สด (ไม่มี plate/ref) แล้ว edit 2-4 ใบ 3 มือเพี้ยน 2 รอบ -> edit จากใบ 4 ให้เหลือมือขวาข้างเดียวตัดแขนที่ขอบภาพ; ใบ 4 edit ให้มีคนนั่งยืดเส้นหันหลัง (STP: เรื่องต้องเป็นออกกำลังกาย)
+- callout ที่ STP เลือก (แบบ 1): อยากยืดเส้น/แต่พื้นแข็ง | เสื่อโยคะหนา/พื้นกันลื่น | คลี่ออก/ปูได้เลย | มุมเดิม/ออกกำลังกายได้ (ใบ 3 ย่อจาก "ปูหน้าโซฟาได้เลย" ให้ไม่ทับ roll) overlay แล้ว; caption v9 เล่าเรื่องออกกำลังกายที่บ้าน ผ่าน lint
+- Codex: ทั้งหมด ~9 call; call แรกค้าง 170 วิเพราะไม่ปิด stdin -> ต้องใส่ </dev/null ใน gen_images.py (ยังไม่ได้แก้); ใบ 4 ล้มครั้งเดียว (codex ไปค้นไฟล์ แทนที่จะ gen) บอก "use the image_gen tool directly"
+- เวลา: gen 4 ใบ ~3 นาที + regen ใบ 3 x2 ~1.2 นาที + ใบ 4 คน ~40 วิ; ส่วนที่กินเวลาจริงคือวนแก้ตามคำติ STP และวาง callout ให้ไม่ทับสินค้า (overlay ลอง 3 รอบ)
+- ที่เหลือ: STP OK รูป -> offer-verify + ลิงก์ -V + ตั้งเวลา; ไฟล์ preview output/previews/yoga-ba-annotated.jpg
