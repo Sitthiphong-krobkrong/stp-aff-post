@@ -127,6 +127,34 @@ def _hook_errors(lines: list[str]) -> list[tuple[str, str]]:
     return errors
 
 
+BA_LEN_MIN, BA_LEN_MAX = 265, 315   # ความยาวเป้าหมาย v9 (เตือนเท่านั้น ไม่ block)
+BA_IMAGE_REFS = ("รูปแรก", "รูปสุดท้าย", "รูปที่ 1", "รูปที่ 4", "ดูรูป")
+
+
+def lint_ba(caption: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """กฎ caption v9 ของ layout ba-v1: hook ปัญหา > "เลยลอง...ตัวนี้" > "...เดิม ... แต่ ..." > CTA > hashtag > พิกัด
+    คืน (errors, warnings)"""
+    errors: list[tuple[str, str]] = []
+    warnings: list[str] = []
+    if EMOJI_RE.findall(caption):
+        errors.append(("BA_EMOJI", "layout ba-v1 ห้ามมี emoji"))
+    if any(ch in caption for ch in ("•", "✨", "✅", "▪")) or any(l.lstrip().startswith(("- ", "* ")) for l in caption.splitlines()):
+        errors.append(("BA_BULLET", "layout ba-v1 ห้ามมี bullet / จุดเด่น"))
+    paras = [p for p in caption.split("\n\n") if p.strip()]
+    body = paras[1] if len(paras) > 1 else ""
+    if not (body.lstrip().startswith("เลยลอง") and "ตัวนี้" in body):
+        errors.append(("BA_BODY_SHAPE", "ย่อหน้า 2 ต้องขึ้นต้น 'เลยลอง' และมี 'ตัวนี้'"))
+    if not any("เดิม" in p and "แต่" in p for p in paras[2:]):
+        errors.append(("BA_SAME_PLACE_LINE", "ต้องมีบรรทัด '...เดิม ... แต่ ...' (ของเดิม ห้องเดิม)"))
+    refs = [r for r in BA_IMAGE_REFS if r in caption]
+    if refs:
+        errors.append(("BA_IMAGE_REF", "ห้ามสั่งให้ดูรูป: " + ", ".join(refs)))
+    n = len("".join(paras[:-2])) if len(paras) > 2 else 0   # เนื้อหาก่อน hashtag + พิกัด
+    if not BA_LEN_MIN <= n <= BA_LEN_MAX:
+        warnings.append(f"ความยาวเนื้อหา {n} ตัว (เป้า {BA_LEN_MIN}-{BA_LEN_MAX})")
+    return errors, warnings
+
+
 def lint_package(pkg: Path, sync: bool = False) -> dict:
     """lint caption.txt ของ package; sync=True เขียน caption เข้า post.json ให้ตรงกัน (เฉพาะเมื่อ lint ผ่าน)"""
     caption_path = pkg / "caption.txt"
@@ -142,6 +170,11 @@ def lint_package(pkg: Path, sync: bool = False) -> dict:
         caption = "\n".join(lines)
         caption_path.write_text(caption + "\n", encoding="utf-8")
     errors = lint_caption(caption, link)
+    warnings: list[str] = []
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pkg) == BA_V1:
+        ba_errors, warnings = lint_ba(caption)
+        errors.extend(ba_errors)
 
     post_path = pkg / "post.json"
     synced = False
@@ -154,5 +187,5 @@ def lint_package(pkg: Path, sync: bool = False) -> dict:
                 synced = True
             elif not sync:
                 errors.append(("CAPTION_MISMATCH", "caption.txt != post.json:caption (ใช้ --sync)"))
-    return {"ok": not errors, "errors": [list(e) for e in errors], "synced": synced,
+    return {"ok": not errors, "errors": [list(e) for e in errors], "warnings": warnings, "synced": synced,
             "hook_type": classify_hook(caption_hook(caption))}
