@@ -66,7 +66,7 @@
 
 - brief.json: `shots.problem/product/in_use/result`, `edit_base` (`in_use` หรือ `product`), `changes.problem` / `changes.result` (เฉพาะสิ่งที่เปลี่ยนจากรูปฐาน)
 - `render-brief` ทำ prompt 2 ชนิด: gen-from-ref (2-product, 3-in-use) และ edit-from-image (1-problem, 4-result); ค่าตายตัวอยู่ที่ `scripts/brief.py`
-- gen 2 wave: wave 1 (2-product + 3-in-use) ก่อน; wave 2 (1-problem + 4-result) แก้จากรูปฐานของ wave 1 timeout ต่อรูป `EDIT_TIMEOUT_S` (default 900) ; ไม่มีรูปฐาน = ข้าม wave 2
+- gen 2 wave: wave 1 (2-product + 3-in-use) ก่อน; wave 2 (1-problem + 4-result) แก้จากรูปฐานของ wave 1 timeout ต่อรูป `EDIT_TIMEOUT_S` (default 150) ; ไม่มีรูปฐาน = ข้าม wave 2
 - in_use ต้องมีมือ/แขน; ห้ามบังคับขนาดเป็น %; รูปอยู่ที่ `images/`
 
 

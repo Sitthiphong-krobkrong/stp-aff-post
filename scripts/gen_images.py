@@ -29,7 +29,7 @@ ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
 # canonical image names (must match qa_assemble.IMAGE_NAMES)
 CANONICAL_NAMES = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
 CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "120"))  # ต่อรูป; ปกติ <= 90 วิ, ค้าง = kill + retry; codex เคยค้างเกิน 10 นาที
-EDIT_TIMEOUT_S = int(os.environ.get("EDIT_TIMEOUT_S", "900"))  # wave 2 (edit จากรูป wave 1) ใช้เวลานานกว่า gen มาก
+EDIT_TIMEOUT_S = int(os.environ.get("EDIT_TIMEOUT_S", "150"))  # wave 2 (edit จากรูป) ปกติ 40-120 วิ; ค้าง = kill + retry (STP 21 ธ.ค. ลดจาก 900)
 GEN_RETRIES = int(os.environ.get("GEN_RETRIES", "2"))
 GEN_PARALLEL = int(os.environ.get("GEN_PARALLEL", "4"))
 
