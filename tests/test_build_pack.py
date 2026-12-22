@@ -94,3 +94,19 @@ def test_report_is_capped(env):
     lines = bp.report({"packs": packs, "sheet": None}, Path("a.log"))
     assert len(lines) <= bp.MAX_LINES
     assert all(len(line) < 250 for line in lines)
+
+
+def test_pre_qa_fail_stops_without_regen_and_shows_images(env, monkeypatch):
+    pack, calls, tmp = env
+    _fill(pack)
+
+    def flagged(ps, regen=None):
+        assert regen is None
+        (pack / "pre-qa.json").write_text(json.dumps({"flags": [{"image": "3-in-use.png", "code": "room"}]}))
+        return [], ps
+
+    monkeypatch.setattr(bp.auto_gen, "stage_pre_qa", flagged)
+    res = bp.build([pack], sheet=tmp / "s.jpg")
+    assert res["packs"][pack] == "pre-qa: 3-in-use.png=room"
+    assert res["check_sheet"] == tmp / "s-preqa.jpg" and res["sheet"] is None and calls == []
+    assert any("s-preqa.jpg" in line for line in bp.report(res, Path("a.log")))

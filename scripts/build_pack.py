@@ -6,7 +6,8 @@ build_pack — คำสั่งเดียวหลังได้ brief: gen
 - ไม่มีทางยิง/ตั้งเวลา FB: ใช้เฉพาะฟังก์ชันตรวจกับสร้าง plan ของ fb_post (ไม่ใช้ network)
 - stdout ไม่เกิน MAX_LINES บรรทัด; รายละเอียดทั้งหมดลง output/logs/build_pack-<เวลา>.log
 - callout: ใช้ post.json image_callouts / callouts.json ที่มี; ไม่มี = apply ชุด recommended จาก callout-options.json
-- --no-gen: ห้ามเรียก Codex (รูปไม่ครบ = FAIL); --accept-pre-qa: ดูรูปแล้ว ยอมรับ flag ทำต่อโดยไม่ gen ใหม่
+- --no-gen: ห้ามเรียก Codex (รูปไม่ครบ = FAIL)
+- pre-QA ไม่ผ่าน = หยุดและทำแผ่นรูปให้ดู ไม่ gen ใหม่เอง; ดูแล้วรับได้ = --accept-pre-qa
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from scripts.pack_layout import gen_dir, image_names
 TZ = ZoneInfo("Asia/Bangkok")
 MAX_LINES = 15
 ABORTED = ("aborted_refusal", "aborted_hangs")
+PRE_QA_FAIL = "pre-qa: "
 
 
 def _short(text: str, limit: int = 160) -> str:
@@ -64,20 +66,14 @@ def _gen(packs: list[Path], runner=None) -> dict[Path, str]:
     return failed
 
 
-def _pre_qa(pack: Path, *, can_regen: bool, accept: bool, runner=None) -> str:
-    """คืน '' = ผ่าน; ไม่ผ่าน = เหตุผล (can_regen = gen ใบที่ flag ใหม่ 1 รอบ แบบเดียวกับ auto_gen)"""
-    regen = None
-    if can_regen and not accept:
-        def regen(ps):
-            _gen(ps, runner)
-    _, bad = auto_gen.stage_pre_qa([pack], regen)
+def _pre_qa(pack: Path, *, accept: bool) -> str:
+    """คืน '' = ผ่าน; ไม่ผ่าน = เหตุผล; ไม่ gen ใหม่เอง ให้คนดูรูปก่อน (ไม่เสีย Codex call กับ false positive)"""
+    _, bad = auto_gen.stage_pre_qa([pack])
     if not bad or accept:
         return ""
-    if _missing(pack):
-        return f"pre-qa: gen ใหม่ไม่ได้รูป {', '.join(_missing(pack))}"
     res = json.loads((pack / "pre-qa.json").read_text(encoding="utf-8")) if (pack / "pre-qa.json").exists() else {}
     codes = [f"{f.get('image') or '-'}={f.get('code')}" for f in res.get("flags", [])]
-    return "pre-qa: " + (", ".join(codes) or "ไม่ผ่าน") + " (ดูรูปแล้วรับได้ = --accept-pre-qa)"
+    return PRE_QA_FAIL + (", ".join(codes) or "ไม่ผ่าน")
 
 
 def _callouts(pack: Path) -> str:
@@ -141,14 +137,12 @@ def build(packs: list[Path], *, use_gen: bool = True, accept_pre_qa: bool = Fals
         step(p, "caption", caption)
 
     ready = [p for p in packs if not status[p]]
-    aborted = False
     if use_gen and any(_missing(p) for p in ready):
         for p, reason in _gen(ready, runner).items():
             status[p] = reason
-            aborted = aborted or any(a in reason for a in ABORTED)
     for p in packs:
         step(p, "images", lambda x: f"รูปไม่ครบ {', '.join(_missing(x))}" if _missing(x) else "")
-        step(p, "pre-qa", lambda x: _pre_qa(x, can_regen=use_gen and not aborted, accept=accept_pre_qa, runner=runner))
+        step(p, "pre-qa", lambda x: _pre_qa(x, accept=accept_pre_qa))
         step(p, "callout", _callouts)
         step(p, "dry-run", _dry_run)
 
@@ -157,7 +151,12 @@ def build(packs: list[Path], *, use_gen: bool = True, accept_pre_qa: bool = Fals
     out = None
     if shown:
         out = review_sheet.build_sheet(shown, sheet, annotated=True, tile=512)
-    return {"packs": status, "sheet": out}
+    # pre-QA ไม่ผ่าน: ทำแผ่นรูปเปล่าของ pack นั้นให้ดูประกอบเหตุผล
+    flagged = [p for p in packs if status[p].startswith(PRE_QA_FAIL)]
+    check = None
+    if flagged:
+        check = review_sheet.build_sheet(flagged, sheet.with_name(f"{sheet.stem}-preqa{sheet.suffix}"), tile=512)
+    return {"packs": status, "sheet": out, "check_sheet": check}
 
 
 def report(result: dict, log: Path) -> list[str]:
@@ -165,6 +164,9 @@ def report(result: dict, log: Path) -> list[str]:
     passed = sum(1 for v in status.values() if not v)
     head = [f"build-pack: ผ่าน {passed}/{len(status)}"]
     tail = [f"preview: {result['sheet'] or '-'}", f"log: {log}"]
+    if result.get("check_sheet"):
+        tail[:0] = [f"pre-qa ดูรูป: {result['check_sheet']}",
+                    "  รับได้ = --accept-pre-qa; ไม่รับ = ย้ายใบนั้นเข้า images/archive/ แล้วรันใหม่"]
     rows = [f"  {'OK  ' if not why else 'FAIL'} {p.name}" + (f" - {_short(why)}" if why else "")
             for p, why in sorted(status.items(), key=lambda kv: not kv[1])]   # FAIL ขึ้นก่อน
     room = MAX_LINES - len(head) - len(tail)
