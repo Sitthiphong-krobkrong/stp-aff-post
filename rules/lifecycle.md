@@ -2,8 +2,9 @@
 
 ## Schedule + publish
 
-- รอบโพสต์ 12:00, 19:30 (Reel 20:30): หลัง STP OK Agent รัน `python3 scripts/fb_post.py photos --package <dir> --live`
-  (default = dry-run) ตั้งเวลาผ่าน Graph API แล้ว `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
+- รอบโพสต์ 12:00, 19:30 (Reel 20:30): หลัง STP OK Agent รัน `.venv/bin/python scripts/pipeline.py schedule-batch <pack...> --live`
+  (default = dry-run) ตั้งเวลา + ป้าย AI + verify ทุก pack ในคำสั่งเดียว; FAIL = แก้ตามเหตุผลแล้วรันคำสั่งเดิมซ้ำ (โพสต์ที่มี id แล้วไม่สร้างใหม่)
+  โพสต์ที่มาแทนโพสต์เดิม (`--replaces`) ยังใช้ `fb_post.py photos` ทีละ pack; แล้ว `python3 scripts/pipeline.py mark-scheduled --date YYYY-MM-DD` (ready-to-post → scheduled)
 - STP ตรวจโพสต์ใน Facebook; แก้/ยกเลิกก่อนเวลาเผยแพร่หากพบปัญหา
   ถ้ายกเลิกโพสต์ ให้ย้าย package ออกจาก scheduled/ ก่อนถึงเวลานั้น
 - หลังเวลาโพสต์ launchd รัน `mark-published` ย้าย scheduled/ → published/ + อัปเดต `published_index.json` ให้เอง

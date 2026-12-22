@@ -133,6 +133,34 @@ pipeline.py build-pack <pack...>   (ชื่อชั่วคราว)
 - context session desktop ใหม่ยังไม่ได้วัด; ตัวเลขประมาณ 80k ก่อนหน้านี้น่าจะสูงเกินจริง คาดว่าลดได้แค่ไม่กี่พัน วัดจาก session ถัดไป
 - เปิดกลับ: ลบ 2 key นั้นออกจาก `.claude/settings.json` (หรือ override ใน `.claude/settings.local.json`) แล้วเปิด session ใหม่
 
+## ผลวัดรอบ 2 (23 ธ.ค., ตัวเลขจาก usage จริง ยกเว้นที่เขียนว่าประมาณ)
+
+| แบบที่รัน | token ตอนเริ่ม |
+|---|---|
+| desktop แบบ thread ของ Project (หลังปิด figma/postman/computer-use) | 97.4k (ก่อนปิด 97.0k = ไม่ลด) |
+| desktop ปกติ ไม่ใช่ thread (2 session) | 78.5k-81.5k |
+| headless `claude -p` ค่าเริ่มต้น | 46.2k |
+| headless `--disable-slash-commands` | 36.5k |
+| headless `--tools "Bash,Read,Edit,Write,Glob,Grep,Skill"` | 43.1k |
+| headless `--tools "Bash,Read,Edit,Write"` | 11.9k |
+
+ส่วนต่าง thread - headless = 51k: ตัว 97k ที่วัดมาตลอดคือ thread ของ Project ทั้งหมด
+
+| ส่วน | ประมาณ (ตัวอักษร / 3.7) | ตัดได้ไหม |
+|---|---|---|
+| tool schema ที่โหลดทันที (browser, thread, artifacts, ccd) | 26k (ค่าที่เหลือจากการลบ) | ได้ด้วยการรันนอกแอป |
+| ข้อความ system ของแอป + บทบาท thread | 14k (บทบาท thread ~8k) | รันนอก thread |
+| คำอธิบาย MCP | 7k (computer-use 1.7k ยังโหลดแม้ deny, artifacts 1.1k, Drive 0.5k, Docs 0.5k) | บางส่วน ปิดได้ราว 3-4k |
+| รายชื่อ deferred tool | 4k | ตาม connector |
+
+- ปิด connector เพิ่มได้ไม่กี่พัน ไม่คุ้มเท่าเปลี่ยนที่รัน
+- ขั้นที่ไม่ต้องคุย (brief, caption, QA + callout) รัน headless ได้จริง: `auto_gen.py` ทำอยู่แล้ว (ยังไม่เคยลองกับ pack ใหม่ใน flow นี้)
+- ข้อเสนอรอ STP: เพิ่ม `--tools "Bash,Read,Edit,Write"` ใน `auto_gen.run_claude` (ตรงกับ `AI_TOOLS` เดิม) เริ่มที่ ~12k แทน ~46k; ต้องลองกับ pack จริง 1 รอบว่าคุณภาพไม่ตก
+
+## คำสั่งตั้งเวลา (ทำแล้ว 23 ธ.ค.)
+
+`pipeline.py schedule-batch <pack...> [--live]` ตั้งเวลา + ป้าย AI + verify; test ด้วย Page ปลอมและ dry-run เท่านั้น ยังไม่เคยยิง `--live` จริง
+
 ## คิวงานอื่นที่ค้าง (กันลืม)
 
 - [x] ตะกร้า Shopee: 23 ธ.ค. 12:00 และ 26 ธ.ค. ทั้ง 2 โพสต์ STP เช็คแล้ว OK (22 ธ.ค.)

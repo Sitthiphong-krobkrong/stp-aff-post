@@ -20,7 +20,7 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 7. CAPTION   AI              3 ไฟล์ใช้ hook เดียวกัน: caption.txt (ลิงก์ A), reel-caption.txt (ลิงก์ -V), shopee-caption.txt
                              → pipeline.py lint-caption --package <dir> --sync; reel_caption.py lint <pack>
                                                                      → rules/caption.md
-8. SCHEDULE  script + STP    หลัง STP OK: fb_post.py photos --package <dir> --live (ตั้งเวลา + ป้าย AI อัตโนมัติ)
+8. SCHEDULE  script + STP    หลัง STP OK: pipeline.py schedule-batch <pack...> --live (ตั้งเวลา + ป้าย AI + verify)
                              → ตะกร้า Shopee ขึ้นเองจาก affiliate link ใน caption; STP สุ่มเช็คในแอป FB 1-2 โพสต์/รอบ
                              → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)

@@ -54,7 +54,7 @@ c75d11f feat: add build-pack command from brief to preview sheet
 
 ### งานค้าง (ตามลำดับ)
 1. 2 pack ของ 27 ธ.ค. (รอ STP เลือกสินค้า: output/.handoff/shortlist-2026-12-27.png) ใช้ flow ใหม่ แล้ววัดเทียบตารางเป้า (15 นาที)
-2. วัด context ของ session desktop ใหม่ (ปิด figma/postman/computer-use แล้ว 23 ธ.ค. วิธีเปิดกลับอยู่ในไฟล์แผน)
+2. context วัดแล้ว (ไฟล์แผน "ผลวัดรอบ 2"); รอ STP: ใส่ `--tools` ใน auto_gen (~46k > ~12k); `schedule-batch --live` ยังไม่เคยยิงจริง รอบแรกให้ดูผลใน Business Suite
 3. pre_qa flag รูป 26 ธ.ค. ที่ STP ผ่านแล้ว (room ใบ 3 ทั้ง 2 pack, near_duplicate มะละกอใบ 4): build-pack หยุดให้ดูรูป ไม่ gen เอง (coordinator เลือก 23 ธ.ค.); เกณฑ์ pre_qa ยังไม่ปรับ
 4. เช็คตะกร้า 25 ธ.ค. 2 โพสต์ (มู่ลี่, เสื่อโยคะ) ยังไม่มีบันทึกว่าเช็ค; 23 ธ.ค. 12:00 และ 26 ธ.ค. STP เช็คแล้ว OK
 5. pvc-blind 25 ธ.ค. validate-queue FAIL (reel-caption {LINK_V} ว่าง); rclone gdrive token หมดอายุ (`rclone config reconnect gdrive:`); folder Reels ยังไม่วาง
