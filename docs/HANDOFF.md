@@ -54,6 +54,13 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~01:30 (สลับโพสต์มู่ลี่ 25 ธ.ค. 12:00 เป็นชุด dilemma; ค้างรอ OK ยิง FB)
+- pack ใหม่พร้อม: output/ready-to-post/2026-12-25_1200-pvc-blind-ba2 (callout A "เปิดก็แดด ปิดก็มืด" apply แล้ว, caption FB ผ่าน lint, reel-kit มี reel-caption {LINK_V} ยังไม่มีลิงก์ -V + shopee-caption รูปแบบ CAPTION/SEARCH/LINK); backup pack เก่าที่ output/.backup/pvc-blind-old
+- FB ตอนนี้ (อ่านแล้ว 22 ธ.ค. ~01:20): 25 ธ.ค. 12:00 = โพสต์เก่า 1396554406882557_122111256273572380 (ยังไม่เผยแพร่) อันเดียว; ยังไม่ได้ตั้งโพสต์ใหม่ ยังไม่ลบเก่า
+- ขั้นต่อ (ต้อง STP OK): `fb_post.py photos --package <ba2> --replaces <old id> --live` ติดป้าย AI -> เช็คใน FB -> ค่อยลบโพสต์เก่า (ไม่มีสคริปต์ลบ) -> STP ปักตะกร้า + manual-done
+- guide: rules/hook-callout-guide.md มี dilemma pattern E, ตัวอย่างมู่ลี่, rejected set 21 ธ.ค., กฎแคปชั่น 3 ช่องทาง, กฎ target/avoid
+- callout_sets: ถ้ารูป 2-4 ไม่ align กับใบ 1 ต้องใส่ target เอง; tests 688 passed
+- งานเล็กค้าง: caption lint ยังบังคับ "เลยลอง...ตัวนี้", ยังไม่มี lint caption Reel/Shopee Video, เตือนเมื่อลิงก์ -V ว่าง
 ### สถานะ 22 ธ.ค. ~00:50 (hook/callout guide ลง pipeline แล้ว, push feat/ba-brief-v2 ตาม STP)
 - rules/hook-callout-guide.md โหลดใน stage brief + qa; brief edit-from-1 ต้องมี `hook` (ผ่าน lint, ใบ 1 ใช้ฉากของ hook); callout-options.json ต่อชุดต้องมี hook/rule0/score 0-4 + `recommended`; hook ชุดแนะนำ = brief hook = caption บรรทัดแรก; apply เขียน post.json hook ให้ Reel
 - STP: hook/callout ห้ามระบุราคาเป๊ะ ใช้ "หลักร้อย" (callout_lint ตรวจ)
