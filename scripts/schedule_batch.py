@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import fb_post
+from scripts import fb_post, release_gate
 from scripts.pack_layout import image_names
 
 MAX_LINES = 15
@@ -37,14 +37,14 @@ def _find(pack: Path) -> Path:
     return moved if not pack.is_dir() and moved.is_dir() else pack
 
 
-def preflight(pack: Path) -> str:
+def preflight(pack: Path, accept_stale: bool = False) -> str:
     """ตรวจแบบ offline; คืน '' = พร้อมตั้งเวลา"""
     if not pack.is_dir():
         return "ไม่พบ pack"
     lost = [n for n in image_names(pack) if not (pack / "annotated" / n).is_file()]
     if lost:
         return f"ไม่มี annotated {', '.join(lost)}"
-    errors = fb_post.check_posting_rules(pack)
+    errors = fb_post.check_posting_rules(pack) + release_gate.live_blockers(pack, "photos", accept_stale=accept_stale)
     if errors:
         return "; ".join(errors)
     fb_post.photo_plan(pack, "<FB_PAGE_ID>", "v27.0")
@@ -70,14 +70,15 @@ def _fb(argv: list[str], log: io.TextIOBase) -> str:
     return str(data.get("error") or "")
 
 
-def _schedule(pack: Path, log: io.TextIOBase) -> tuple[str | None, str]:
+def _schedule(pack: Path, log: io.TextIOBase, accept_stale: bool = False) -> tuple[str | None, str]:
     """คืน (fb id, ปัญหา); มี id + ปัญหาว่าง = โพสต์และป้าย AI เรียบร้อย"""
     error = ""
     if not fb_post.already_scheduled(pack, "photos"):
-        why = preflight(pack)
+        why = preflight(pack, accept_stale)
         if why:
             return None, why
-        error = _fb(["photos", "--package", str(pack), "--live"], log)
+        extra = ["--accept-stale-stock"] if accept_stale else []
+        error = _fb(["photos", "--package", str(pack), "--live", *extra], log)
     post_id = fb_post.already_scheduled(pack, "photos")
     if not post_id:
         return None, error or "fb_post ไม่คืน post id"
@@ -124,14 +125,14 @@ def compare(pack: Path, post: dict | None) -> tuple[list[str], str]:
     return bad, note
 
 
-def run(packs: list[Path], *, live: bool, log: io.TextIOBase) -> list[tuple[Path, bool, str]]:
+def run(packs: list[Path], *, live: bool, log: io.TextIOBase, accept_stale: bool = False) -> list[tuple[Path, bool, str]]:
     """คืน [(pack, ผ่าน, ข้อความ)]"""
     rows: list[tuple[Path, bool, str]] = []
     created: list[tuple[Path, str, str]] = []
     for pack in dict.fromkeys(_find(p) for p in packs):
         try:
             if live:
-                post_id, why = _schedule(pack, log)
+                post_id, why = _schedule(pack, log, accept_stale)
                 if post_id:
                     created.append((pack, post_id, why))
                 else:
@@ -142,7 +143,7 @@ def run(packs: list[Path], *, live: bool, log: io.TextIOBase) -> list[tuple[Path
                 pending = " ป้าย AI ค้าง" if fb_post._label_pending(pack) else ""
                 rows.append((pack, True, f"ตั้งแล้ว id {prev}{pending} (ไม่สร้างซ้ำ)"))
                 continue
-            why = preflight(pack)
+            why = preflight(pack, accept_stale)
             rows.append((pack, not why, why or f"พร้อม ตั้ง {fb_post.package_time(pack):%d/%m %H:%M}"
                                                f" รูป {len(fb_post._image_order(pack))} ใบ"))
         except Exception as exc:  # noqa: BLE001
@@ -196,6 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("packs", nargs="+", type=Path)
     ap.add_argument("--live", action="store_true", help="ตั้งเวลาจริงบน Facebook (ต้องได้ OK จาก STP)")
+    ap.add_argument("--accept-stale-stock", action="store_true",
+                    help="ยอมรับข้อมูลสต็อกเก่า/ไม่มี (หลัง STP เช็คหน้าร้านเอง; ของหมดข้ามไม่ได้)")
     args = ap.parse_args(argv)
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -207,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             print("schedule-batch: มีอีกรอบกำลังรันอยู่ รอให้จบก่อน")
             return 1
         with log.open("a", encoding="utf-8") as f:
-            rows = run(args.packs, live=args.live, log=f)
+            rows = run(args.packs, live=args.live, log=f, accept_stale=args.accept_stale_stock)
             f.write("".join(f"{p}: {'OK' if ok else 'FAIL'} {text}\n" for p, ok, text in rows))
     print("\n".join(report(rows, args.live, log)))
     return 0 if all(ok for _, ok, _ in rows) else 1

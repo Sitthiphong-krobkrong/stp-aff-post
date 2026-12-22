@@ -458,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
     rl.add_argument("--date", default=None, help="YYYY-MM-DD เลื่อนวัน Reels (default = วันของ package)")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
+        p.add_argument("--accept-stale-stock", action="store_true",
+                       help="ยอมรับข้อมูลสต็อกเก่า/ไม่มี (ใช้หลัง STP เช็คหน้าร้านเอง; ของหมดข้ามไม่ได้)")
     al = sub.add_parser("ai-label", help="ติดป้าย AI ซ้ำเฉพาะโพสต์ที่สร้างแล้ว (ใช้ id เดิมใน post.json ไม่สร้างโพสต์ใหม่)")
     al.add_argument("--package", required=True)
     al.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
@@ -498,8 +500,14 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
         return 1
 
+    from scripts.release_gate import live_blockers
+    blockers = live_blockers(pkg, args.kind, accept_stale=args.accept_stale_stock)
+    if args.live and blockers:
+        print(json.dumps({"ok": False, "error": "; ".join(blockers)}, ensure_ascii=False))
+        return 1
     if not args.live:
-        print(json.dumps({"ok": True, "dry_run": True, "token_set": bool(env.get("FB_PAGE_TOKEN")), "plan": plan},
+        print(json.dumps({"ok": True, "dry_run": True, "live_blockers": blockers,
+                          "token_set": bool(env.get("FB_PAGE_TOKEN")), "plan": plan},
                          ensure_ascii=False, indent=2))
         return 0
 

@@ -2,8 +2,16 @@
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from pathlib import Path
+
+from scripts import release_gate
 
 TZ = ZoneInfo("Asia/Bangkok")
+
+
+def ok_words(pack) -> None:
+    """บันทึก STP OK คำ (เงื่อนไขก่อน gen รูป)"""
+    release_gate.approve_words(Path(pack), ["หนึ่ง สอง", "สาม สี่", "ห้า หก", "เจ็ด แปด"])
 
 
 def valid_product(item_id="111222333", mode="first_sale", price=129.0, rate=5.0, variant="สีดำ", **over) -> dict:

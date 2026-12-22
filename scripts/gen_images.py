@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.brief import (BA_SHOTS, BA_WAVE2, EDIT1_BASE_FILE, EDIT1_FIRST, REF_PATH, is_edit_from_1,
                            parse_final_prompts, parse_room_plate)
 from scripts.offer_evidence import offer_problems
+from scripts.release_gate import words_problem
 from scripts.pack_layout import BA_V1, gen_dir, image_names, layout_of
 from scripts.run_log import add_tokens, parse_codex_tokens
 
@@ -70,6 +71,12 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
         room_plate = parse_room_plate(brief_text)  # plate ที่ approve ตอน render-brief (relative repo root)
         if len(prompts) < ALBUM_SIZE:
             all_prompts.append({"item_id": item_id, "output_dir": str(output_dir), "error": "brief_missing"})
+            continue
+        nothing_to_gen = resume and all((gen_dir(output_dir) / n).exists() for n in image_names(output_dir))
+        why = "" if nothing_to_gen else words_problem(output_dir)
+        if why:  # STP ยังไม่ OK คำ = ห้ามเสีย gen
+            all_prompts.append({"item_id": item_id, "output_dir": str(output_dir),
+                                "error": "words_not_ok", "problems": [why]})
             continue
         ba = layout_of(output_dir) == BA_V1
         for idx, name in enumerate(image_names(output_dir), 1):
@@ -408,8 +415,8 @@ def main():
     prompts = build_all_prompts(handoff, resume=args.resume)
     missing = [p for p in prompts if "error" in p]
     if missing:
-        print(f"WARNING: brief_missing (รัน pipeline.py render-brief ก่อน): {[m['output_dir'] for m in missing]}",
-              file=sys.stderr)
+        for m in missing:
+            print(f"WARNING: ข้าม {m['output_dir']}: {m['error']} {' '.join(m.get('problems', []))}", file=sys.stderr)
 
     if args.run:
         results = run_codex(prompts)

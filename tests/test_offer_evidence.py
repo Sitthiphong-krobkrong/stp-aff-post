@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from offer_fixture import valid_product, yesterday_iso
+from offer_fixture import ok_words, valid_product, yesterday_iso
 from scripts import gen_images, prepare_assets, qa_assemble
 from scripts.offer_evidence import offer_problems
 
@@ -13,6 +13,7 @@ def _gen_blocked(product: dict | None) -> list[str]:
     """รัน gen_images.build_all_prompts กับ pack ชั่วคราว; คืน error code (ว่าง = ไม่ถูกบล็อก)"""
     with tempfile.TemporaryDirectory() as d:
         pkg = Path(d)
+        ok_words(pkg)
         body = "".join(f"### {n}\n\n```text\np {n}\n```\n\n" for n in gen_images.CANONICAL_NAMES)
         (pkg / "image-generation.md").write_text("# B\n\n## Final prompts\n\n" + body, encoding="utf-8")
         if product is not None:

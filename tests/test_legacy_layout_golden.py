@@ -159,13 +159,14 @@ class LegacyOverlayTest(unittest.TestCase):
 
 class LegacyGenImagesPathsTest(unittest.TestCase):
     def test_output_paths_under_generated(self):
-        from offer_fixture import valid_product
+        from offer_fixture import ok_words, valid_product
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "pack"
             out.mkdir()
             body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in LEGACY)
             (out / "image-generation.md").write_text("# Brief\n\n## Final prompts\n\n" + body, encoding="utf-8")
             (out / "product.json").write_text(json.dumps(valid_product("111")), encoding="utf-8")
+            ok_words(out)
             handoff = {"products": [{"item_id": "111", "name": "n", "category": "c", "shop_name": "s",
                                      "affiliate_link": "l", "reference_images": [], "output_dir": str(out)}]}
             prompts = gen_images.build_all_prompts(handoff)

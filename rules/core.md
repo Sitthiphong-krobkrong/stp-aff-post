@@ -14,13 +14,16 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 3. QUEUE     script          pipeline.py queue --date D  (บอกว่า pack ไหนรอใคร)
 4. BRIEF     AI              เลือก hook + used_for → เติม brief.json → pipeline.py render-brief --package <dir>
                                                                      → rules/image.md + rules/hook-callout-guide.md
+                             หลัง STP OK คำ 4 บรรทัด: pipeline.py approve-words --package <dir> --line "..." x4 (ไม่มี = gen ไม่ได้)
 5. IMAGE     Codex           gen รูป 1 ก่อน แล้ว 2-4 แก้จากรูป 1 ตาม image-generation.md (Codex gen รูปอย่างเดียว)
 6. QA        script + AI     pipeline.py qa --check-only → AI visual QA → callout 3 ชุด → STP เลือก → overlay
                                                                      → rules/qa-package.md
 7. CAPTION   AI              3 ไฟล์ใช้ hook เดียวกัน: caption.txt (ลิงก์ A), reel-caption.txt (ลิงก์ -V), shopee-caption.txt
                              → pipeline.py lint-caption --package <dir> --sync; reel_caption.py lint <pack>
                                                                      → rules/caption.md
-8. SCHEDULE  script + STP    หลัง STP OK: pipeline.py schedule-batch <pack...> --live (ตั้งเวลา + ป้าย AI + verify)
+8. SCHEDULE  script + STP    หลัง STP OK รูป: pipeline.py approve-images <pack...> → schedule-batch <pack...> --live (ตั้งเวลา + ป้าย AI + verify)
+                             --live บล็อกถ้ารูปเปลี่ยนหลัง OK หรือเช็คสต็อกเก่ากว่า 24 ชม. (--accept-stale-stock หลัง STP เช็คหน้าร้านเอง)
+                             ห้ามรัน approve-words / approve-images ถ้า STP ยังไม่ได้ OK จริง
                              → ตะกร้า Shopee ขึ้นเองจาก affiliate link ใน caption; STP สุ่มเช็คในแอป FB 1-2 โพสต์/รอบ
                              → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)

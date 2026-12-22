@@ -139,6 +139,9 @@ def stage_gen(handoff: Path, runner=None) -> list[str]:
     from scripts import gen_images
     handoff_data = gen_images.load_handoff(handoff)
     prompts = gen_images.build_all_prompts(handoff_data, resume=True)
+    for it in prompts:
+        if "error" in it:
+            log_event("gen_skipped", pack=Path(it["output_dir"]).name, reason=it["error"])
     results = gen_images.run_codex(prompts, **({"runner": runner} if runner else {}))
     failed = gen_images.alert_failures(results)
     log_event("gen", images=len(results), failed=failed)

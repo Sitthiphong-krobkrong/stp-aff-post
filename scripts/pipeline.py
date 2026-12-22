@@ -1306,6 +1306,19 @@ def run_ai_helpers(args) -> int:
         from scripts.archive_pack import main as archive_main
         return archive_main((["--duplicates"] if args.duplicates else []) + list(args.packs)
                             + (["--reason", args.reason] if args.reason else []) + (["--apply"] if args.apply else []))
+    if args.command in ("approve-words", "approve-images"):
+        from scripts import release_gate
+        try:
+            if args.command == "approve-words":
+                release_gate.approve_words(Path(args.package), args.line)
+                print(f"บันทึก STP OK คำ: {args.package}")
+            else:
+                for p in args.packs:
+                    print(f"บันทึก STP OK รูป {release_gate.approve_images(Path(p))} ใบ: {p}")
+        except (ValueError, OSError) as exc:
+            print(f"ไม่สำเร็จ: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args.command == "queue":
         states = [queue_state(p) for p in _queue_packages(args.date)]
         print(json.dumps(states, ensure_ascii=False, indent=2))
@@ -1367,6 +1380,12 @@ def main():
 
     sub.add_parser("schedule-batch", add_help=False,
                    help="หลัง STP OK รูป: ตั้งเวลา FB + ป้าย AI + verify ทุก pack (dry-run default; ดู schedule-batch --help)")
+
+    aw = sub.add_parser("approve-words", help="บันทึกว่า STP OK คำ 4 บรรทัดของ pack (ก่อน gen รูป)")
+    aw.add_argument("--package", required=True)
+    aw.add_argument("--line", action="append", required=True, help="ใส่ 4 ครั้ง ตามลำดับรูป")
+    ai_ = sub.add_parser("approve-images", help="บันทึกว่า STP OK รูปที่จะโพสต์ (ก่อน schedule-batch --live)")
+    ai_.add_argument("packs", nargs="+")
 
     # check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
     chk = sub.add_parser("check-candidate", help="ตรวจ item_id + product_type ว่าซ้ำหรือไม่")

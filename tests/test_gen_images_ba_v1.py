@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from offer_fixture import valid_product
+from offer_fixture import ok_words, valid_product
 from scripts import gen_images
 
 NAMES = ("1-problem.png", "2-product.png", "3-in-use.png", "4-result.png")
@@ -20,6 +20,7 @@ def _pack(d: str, edit_base: str = "in_use") -> dict:
     Path(d, "brief.json").write_text(json.dumps({"layout": "ba-v1", "edit_base": edit_base}), encoding="utf-8")
     body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in NAMES)
     Path(d, "image-generation.md").write_text("# Brief\n\n" + body, encoding="utf-8")
+    ok_words(d)
     return {"products": [{"item_id": "111222333", "name": "x", "output_dir": d}]}
 
 

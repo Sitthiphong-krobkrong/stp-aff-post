@@ -11,7 +11,7 @@ from unittest import mock
 
 import requests
 
-from scripts import fb_post, schedule_batch
+from scripts import fb_post, release_gate, schedule_batch
 from scripts.pack_layout import image_names
 
 TOKEN = "SECRETTOKEN"
@@ -84,9 +84,13 @@ class ScheduleBatchTest(unittest.TestCase):
         (p / "annotated").mkdir(parents=True)
         link = f"https://s.shopee.co.th/{word}"
         (p / "post.json").write_text(json.dumps({"caption": f"{word} {link}", "affiliate_link": link, "item_id": item}))
-        (p / "product.json").write_text(json.dumps({"item_id": item, "sub_id": f"STPPicks-Fan-{item}-FB20261214-A"}))
+        (p / "product.json").write_text(json.dumps({
+            "item_id": item, "sub_id": f"STPPicks-Fan-{item}-FB20261214-A",
+            "offer_live_check": {"item_id": item, "in_stock": True,
+                                 "checked_at": datetime.now(fb_post.TZ).isoformat()}}))
         for n in image_names(p):
             (p / "annotated" / n).write_bytes(b"x")
+        release_gate.approve_images(p)
         return p
 
     def _run(self, *flags):
