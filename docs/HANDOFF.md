@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-23T01:01+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-23T01:10+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -15,15 +15,12 @@
  M docs/HANDOFF.md
 ?? docs/poc/2026-12-27-flow-log.md
 ```
-- unpushed:
-```
-3374351 feat: add one-paste themed product search snippet
-```
+- unpushed: (none/unknown)
 - recent commits:
 ```
-3374351 feat: add one-paste themed product search snippet
-b09e2e5 docs: note limited auto_gen tools and handoff
-af14645 feat: limit auto_gen headless tools to reduce starting context
+acc290c feat: block live posts without QA and fresh stock, and image gen without approved words
+f953587 fix: show missing click data as not available and report FB link clicks
+a5f1961 docs: update session handoff
 ```
 
 ### Pipeline status
@@ -44,6 +41,11 @@ af14645 feat: limit auto_gen headless tools to reduce starting context
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### 23 ธ.ค. ~01:10 สถิติคลิก + ด่านก่อน gen/โพสต์ (push แล้วถึง acc290c บน feat/ba-brief-v2)
+- คลิกที่ไม่มีข้อมูลแสดง "ไม่มีข้อมูล" ไม่ใช่ 0; ต้อง export Click report ใหม่ (ใน click-reports/ มีถึง 9 ธ.ค.); รายงานดึงคลิกลิงก์ FB ได้
+- ก่อน gen: `pipeline.py approve-words --package <pack> --line ... x4`; ก่อน --live: `pipeline.py approve-images <pack...>` + สต็อกไม่เกิน 24 ชม. (ของเก่าด้านล่างเรื่อง "ข้อเสนอรอ STP" 2 ข้อแรกกับ bug คลิกเป็น 0 ทำแล้ว)
+- ยังไม่เคยใช้กับโพสต์จริง; dashboard_sync ยังอาจนับคลิกที่ไม่มีข้อมูลเป็น 0
+
 ### 23 ธ.ค. ~01:00 รอบหาสินค้าใหม่ (ธีม A ของรับปีใหม่)
 - STP ไม่เอา 10 ตัวใน shortlist-27-pick/pick2 ("สินค้าไม่น่าซื้อ") งานค้างข้อ 1 ด้านล่างถูกแทนด้วยรอบนี้
 - พร้อมแล้ว: `output/.handoff/theme-2026-12-23.js` (สร้างใหม่: `.venv/bin/python scripts/theme_snippet.py`); ทดสอบกับ fetch จำลองแล้ว ยังไม่เคยรันบนหน้าจริง; commit ในเครื่องแล้ว ยังไม่ push
