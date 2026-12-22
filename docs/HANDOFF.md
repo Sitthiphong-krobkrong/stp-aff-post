@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-18T19:32+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-22T09:20+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -9,44 +9,54 @@
 - branch: `feat/ba-brief-v2`
 - uncommitted:
 ```
+ M config/product_types.json
+ M config/room_plates.json
  M data/ab_state.json
+ M data/fb_insights.json
+ M data/tune_pending.json
 ```
-- unpushed: (none/unknown)
+- unpushed:
+```
+1708ae2 chore: pause all phone/macOS alerts behind NOTIFY_ENABLED, log to output/notify_log.jsonl
+c8d3113 docs: handoff/report/budget rules and end-to-end workflow overview draft
+0131883 docs: handoff dish rack swap done with new images 2-4
+6245313 docs: handoff dish rack images 2-4 re-rendered, FB swap pending
+```
 - recent commits:
 ```
-efcf61f feat: gen_images two-wave generation for ba-v1 (edit from wave 1 base, per-kind timeout)
-e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/result, edit prompts)
-2bf479a test: make test_render_empty independent of real shortlist
+1708ae2 chore: pause all phone/macOS alerts behind NOTIFY_ENABLED, log to output/notify_log.jsonl
+c8d3113 docs: handoff/report/budget rules and end-to-end workflow overview draft
+0131883 docs: handoff dish rack swap done with new images 2-4
 ```
 
 ### Pipeline status
 ```
 === Pack Plan (ใครต้องลงมือ + คำสั่ง) ===
-  batch: sub_id_link=1, ref_512=9, offer_live=4 (รวม 14 pack)
+  batch: qa_overlay=4, caption=1, ref_512=7, offer_live=1, sub_id_link=6 (รวม 19 pack)
   [STP] shortlist 2026-12-15 รอเลือกเลข -> python3 scripts/candidate_grid.py output/.handoff/shortlist-2026-12-15.json
+  [STP] shortlist 2026-12-19 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-19.png
   [STP] shortlist 2026-12-21 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-21.png
-  [STP] shortlist 2026-12-22 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-22.png
-  [STP] shortlist 2026-12-23 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-23.png
-  [STP] shortlist 2026-12-24 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-24.png
-  [STP] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: ต้องมี link A/B + offer สด
-      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
+  [STP] shortlist 2026-12-25-pick รอเลือกเลข -> open output/.handoff/shortlist-2026-12-25-pick.png
+  [STP] shortlist 2026-12-27 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-27.png
+  [STP] shortlist 2026-12-28 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-28.png
+  [AI] 2026-12-26_1200-vacuum-bag-ba: visual QA + callout + overlay แล้ว dry-run
+      $ python3 scripts/pipeline.py qa --help  # pack: output/ready-to-post/2026-12-26_1200-vacuum-bag-ba
+  [AI] 2026-12-26_1930-papaya-slicer-ba: visual QA + callout + overlay แล้ว dry-run
+      $ python3 scripts/pipeline.py qa --help  # pack: output/ready-to-post/2026-12-26_1930-papaya-slicer-ba
+  [AI] 23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม-: เขียน caption
+      $ python3 scripts/pipeline.py lint-caption --package output/research/01-scrapes/prepare-2026-12-19/23518919682-โฟมแท่งปักดอกไม้-โฟมทำช่อดอกไม้-แท่งโฟม- --sync
   [STP] 40022904218-โปรคู่ผิวสวย--กลูต้าซากุระพีช1ห่อ+-คอลลา: รูป listing โหลดไม่ได้
-      $ python3 scripts/pipeline.py prepare --help
-  [STP] 25685506465-(สินค้ามาใหม่)-ผ้าม่านblack-out-กันแสงกั: รูป listing โหลดไม่ได้
       $ python3 scripts/pipeline.py prepare --help
   [STP] 28809654390-เสื้อรัดอก-พร้อมสายจูง-สายจูง-สายจูงสัตว: รูป listing โหลดไม่ได้
       $ python3 scripts/pipeline.py prepare --help
-  [STP] 4983910270-3m-สเปรย์ขจัดคราบกาว-ลอกคราบกาว-52.5g-|-: offer evidence ยังไม่ผ่าน
-      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
   [STP] 55200095037-cleamix-ผงขจัดคราบ-ขจัดคราบเสื้อผ้าฝังแน: offer evidence ยังไม่ผ่าน
       $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
-  [STP] 22703136360-🍭ถุงอัดสูญญากาศ🍭16x24-17x25-18x25-20x25-: offer evidence ยังไม่ผ่าน
-      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
-  [STP] 26966199836-grepower-ผงล้างเครื่องซักผ้า-125g*3ถุง-ล: offer evidence ยังไม่ผ่าน
-      $ python3 scripts/offer_snippet.py --packs   # ถ้า offer_apply บอก manual ให้รัน offer-verify ตามที่พิมพ์
+  [STP] 22703136360-🍭ถุงอัดสูญญากาศ🍭16x24-17x25-18x25-20x25-: ต้องมี link A/B + offer สด
+      $ python3 scripts/offer_snippet.py --packs   # แล้ว pbcopy < ไฟล์ที่พิมพ์ → paste ใน Console → python3 scripts/offer_apply.py
   [STP] 40360332677-ไฟตาข่ายแสงอาทิตย์ขนาด-3mx2m,-ไฟแสงอาทิต: รูป listing โหลดไม่ได้
       $ python3 scripts/pipeline.py prepare --help
-... (+75 lines, run the command for full output)
+  [STP] 52257096140-ไม้ค้ำต้นไม้ยาว-60-180ซม-วัสดุทำจากเหล็ก: รูป listing โหลดไม่ได้
+... (+95 lines, run the command for full output)
 ```
 
 > queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)
@@ -54,6 +64,20 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~09:20 (flow ใหม่ "OK คำก่อนทำรูป" รันจริงครั้งแรก: 2 pack วันที่ 26 ธ.ค. พร้อมโพสต์ รอ STP ดูรูป)
+- pack: 26 ธ.ค. 12:00 ถุงสุญญากาศ+ปั๊มไร้สาย item 57803506279 (output/ready-to-post/2026-12-26_1200-vacuum-bag-ba, ลิงก์ A + -V พร้อม, เป็นตัวทำ Reel) / 19:30 มีดขูดมะละกอ Kiwi 8286772594 (output/ready-to-post/2026-12-26_1930-papaya-slicer-ba; ในรูปใช้ตัวสีฟ้า Pro Slice ไม่มีโลโก้; caption บอกให้เลือกสีฟ้า) caption 3 ไฟล์ lint ผ่าน, validate-queue ผ่านของ 2 pack นี้, `fb_post.py photos` dry-run ผ่าน (ยังไม่ --live)
+- ตัดสินแล้ว: คำ 4 บรรทัดของทั้ง 2 pack STP OK (ผ้าห่ม ไม่ใช่ผ้านวม; มะละกอ ไม่ใช่แครอท); บรรทัด 2 ถุง = "ใช้คู่กับปั๊ม" (ไม่อ้างว่าทุกตัวเลือกมีปั๊ม ระบบดึงชื่อตัวเลือกไม่ได้); ราคา/คอม/สต็อก: ถุง 272-1095 คอม 9% สต็อก 6,326 / Kiwi 179-269 คอม 6% สต็อก 196,124 (offer-verify variant 'lowest' ไม่รู้ชื่อ)
+- ตัวแรกที่ทิ้ง: ถุงอัดสูญญากาศ 22703136360 = ถุงซีลอาหาร (ไม่ใช่ถุงเก็บผ้า); มีดขูดเส้นผัก 7043101654 สต็อกเหลือ 2 (ทั้งคู่อยู่ output/archive/dropped/); เพิ่ม family `vacuum_storage_bag` ใน config/product_types.json (เดิมชนกับ 'bag' ของกระเป๋าเครื่องสำอาง) + map ห้อง bedroom ใน config/room_plates.json
+- ข้อสังเกตภาพ (ยังไม่แก้ หลังใช้ fix รอบเดียวแล้ว): ใบ 3 ของทั้ง 2 pack กล้องกว้างกว่าใบอื่น (pre_qa flag room, ฉากเดียวกัน); ถุง ใบ 1 ผ้าห่มดูเรียบร้อยมากกว่าจะ "เต็มตู้"; Kiwi ใบ 3 รอบแรก gen ออกมาเป็นก๊อปกล่องสินค้า+โลโก้ จึงใช้ v1 (images/archive) แทน; Kiwi ใบ 2/4 ไม้ปอกใหญ่เทียบเขียง
+- เวลา+token (ดู output/poc/flow-2026-12-26/poc-log.md): เริ่ม 08:45 pack พร้อม ~09:19 = ~34 นาที (เป้า 15 นาที/2 pack พลาด); STP รอ/ทำเอง ~10 นาที (paste snippet 2 รอบ + ตอบคำ); Claude (tool log) out ~48k token, cache read ~19M; Codex ยิง 31 call สำหรับ 10 รูปที่ต้องการ (ควรเป็น 8-10) Codex weekly % อ่านไม่ได้บนเครื่องนี้ (rollout ล่าสุดที่อ่านได้ 17 ธ.ค. 19%)
+- **OPEN ITEMS (เรียงตามลำดับ):**
+  1. [บังคับ ต้องทำก่อนงานอื่น] แก้ Codex ปฏิเสธ "image-generation.md not found" (หลักฐาน output/poc/flow-2026-12-26/gen-evidence/): สาเหตุที่น่าจะใช่ AGENTS.md บรรทัด ~21 สั่งให้ Codex อ่าน image-generation.md และหยุดถ้าไม่เจอ แต่ gen_images.py ส่ง prompt โดยไม่บอก path ของ pack (codex รันที่ -C root); ได้ผลด้วยมือ 1 call: ใส่บรรทัด "pack file อยู่ที่ <path> prompt ข้างบนเป็นฉบับสุดท้ายจากไฟล์นั้นแล้ว" ท้าย prompt (ยังไม่แก้โค้ด); เป้าหลังแก้ = 4 call ต่อ 4 รูป; ปัญหาทำเวลาจริงจาก 10-15 นาทีต่อ pack
+  2. STP ดูรูป 2 pack (output/poc/flow-2026-12-26/preview-2026-12-26.jpg) แล้ว OK/ขอแก้ -> `fb_post.py photos --package output/ready-to-post/<pack> --live` -> ปักตะกร้า + manual-done; เวลา 12:00 / 19:30 วันที่ 26 ธ.ค.
+  3. ข้อเสนอของ coordinator ที่ STP ยังไม่ตอบ: ให้ fb_post --live เช็ค QA+สต็อกซ้ำ, บล็อก gen ถ้ายังไม่มี OK คำเป็นลายลักษณ์อักษร, ตัดรอบ 21:00 ออก
+  4. เช็คตะกร้า dish rack (23 ธ.ค. 12:00) ยังค้าง: ปักตะกร้าในแอป FB แล้ว `fb_post.py manual-done --package output/scheduled/2026-12-23_1200-dish-rack-ba`
+  5. ถัดไปหลังข้างบน: วางโครง folder ของ Reels (ตอนนี้: Reel kit อยู่ใน <pack>/reel-kit/ ในเครื่อง + Drive ผ่าน drive-sync; rclone gdrive token หมดอายุ ต้อง `rclone config reconnect gdrive:`); ใช้ถุงสุญญากาศ (มี -V แล้ว) เป็นตัวอย่าง
+  6. pvc-blind 25 ธ.ค. ยัง FAIL validate-queue (reel-caption {LINK_V} ว่าง แต่ไม่ได้ทำ Reel: ลบ reel-caption ใน pack นั้นหรือสร้างลิงก์ -V)
+- สภาพแวดล้อม: `python3` (brew 3.15) ไม่มี numpy/pytest ใช้ `.venv/bin/python` กับ callout_sets/overlay/pytest (713 passed, 2 skipped); callout_sets auto-place ล้มกับ Kiwi ใบ 2/4 (ที่ว่างรอบสินค้าน้อย) ต้องวาง x,y เองใน post.json แล้ว overlay.overlay_package
 ### แจ้งเตือนมือถือ (ntfy) ปิดอยู่ตั้งแต่ 22 ธ.ค. (STP สั่งพัก) + แบบที่จะทำต่อ
 - สวิตช์: scripts/notify.py ปิดเป็นค่าเริ่มต้น (ไม่ส่ง ntfy ไม่ส่ง macOS) ข้อความลง output/notify_log.jsonl; เปิดกลับ = ใส่ `NOTIFY_ENABLED=1` ใน .env; launchd job ยังรันปกติ (ทุก sender ผ่าน notify.notify)
 - แบบที่คุยกับ STP (ยังไม่สร้าง ยังไม่อนุมัติสุดท้าย): ข้อความเดียว 08:00 ต่อวัน = งานที่ STP ต้องทำ + โพสต์วันนี้ + คิวไปถึงวันไหน (ไม่มีงานให้ 1 บรรทัด); แตะแล้วเปิดโปรเจกต์ Claude นี้ (ntfy click link; ส่งทดสอบ 1 ข้อความก่อนว่า iPhone เปิดแอป Claude หรือ Safari)
@@ -171,13 +195,3 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 - self_clicks.json ยังไม่ได้ทำ (click ตัวเองทำให้ข้อมูลเพี้ยน)
 - callout auto-place ยังไม่ต่อ qa_assemble (ใช้พิกัดมือ)
 <!-- MANUAL:END -->
-
-### ทดสอบ flow ba-v1 รอบ 2: เสื่อโยคะ 25 ธ.ค. 19:30 (21-22 ธ.ค. ดึก)
-- ภาพ: ใบ 1 gen สด (ไม่มี plate/ref) แล้ว edit 2-4 ใบ 3 มือเพี้ยน 2 รอบ -> edit จากใบ 4 ให้เหลือมือขวาข้างเดียวตัดแขนที่ขอบภาพ; ใบ 4 edit ให้มีคนนั่งยืดเส้นหันหลัง (STP: เรื่องต้องเป็นออกกำลังกาย)
-- callout ที่ STP เลือก (แบบ 1): อยากยืดเส้น/แต่พื้นแข็ง | เสื่อโยคะหนา/พื้นกันลื่น | คลี่ออก/ปูได้เลย | มุมเดิม/ออกกำลังกายได้ (ใบ 3 ย่อจาก "ปูหน้าโซฟาได้เลย" ให้ไม่ทับ roll) overlay แล้ว; caption v9 เล่าเรื่องออกกำลังกายที่บ้าน ผ่าน lint
-- Codex: ทั้งหมด ~9 call; call แรกค้าง 170 วิเพราะไม่ปิด stdin -> ต้องใส่ </dev/null ใน gen_images.py (ยังไม่ได้แก้); ใบ 4 ล้มครั้งเดียว (codex ไปค้นไฟล์ แทนที่จะ gen) บอก "use the image_gen tool directly"
-- เวลา: gen 4 ใบ ~3 นาที + regen ใบ 3 x2 ~1.2 นาที + ใบ 4 คน ~40 วิ; ส่วนที่กินเวลาจริงคือวนแก้ตามคำติ STP และวาง callout ให้ไม่ทับสินค้า (overlay ลอง 3 รอบ)
-- ที่เหลือ: STP OK รูป -> offer-verify + ลิงก์ -V + ตั้งเวลา; ไฟล์ preview output/previews/yoga-ba-annotated.jpg
-- STP 21 ธ.ค. ดึก: โพสต์แค่รูปก่อน (ยังไม่ทำ Reel); STP OK ชุด annotated เสื่อโยคะแล้ว
-- งานที่เหลือเสื่อโยคะ (25 ธ.ค. 19:30): (1) STP วาง snippet offer ใน Shopee Affiliate แล้วรัน offer_apply (ครอบคลุมเสื่อโยคะ) (2) offer-verify ชื่อ variant + stock + คอมสด (3) ย้ายเข้า packs-ba ตั้งชื่อ pack dir (4) ตั้งเวลาพร้อมป้าย AI (ห้าม push เอง ถาม STP) (5) ลิงก์ -V/Reel ยังไม่ต้องทำ
-- งานโค้ดที่ควรทำต่อ: script รอบเดียว gen ใบ 1 แล้ว edit 2-4 ขนาน + retry เมื่อ FAIL; prompt ใบ 4 แบบมีคนทำกิจกรรมสำหรับสินค้ากลุ่ม lifestyle; callout วางตำแหน่งอัตโนมัติไม่ให้ทับสินค้า/มือ (ใช้เวลาแก้หลายรอบ); เช็คขนาดมือเทียบสินค้าก่อนส่ง STP
