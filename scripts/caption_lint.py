@@ -24,7 +24,10 @@ BANNED_PHRASES = (
     "ห้ามพลาด", "ดีที่สุด", "อันดับ 1", "อันดับหนึ่ง",
     "ขายดีที่สุด", "ถูกที่สุด", "คุ้มที่สุด", "ดีกว่าทุกตัว",
     "เบอร์หนึ่ง", "ที่สุดในตลาด", "การันตี",
+    "ร้านระบุ", "ร้านบอก", "ร้านว่า",   # อ้างร้านแทนที่จะบอกสิ่งที่เห็น (STP 21 ธ.ค.)
 )
+# ห้ามระบุราคาเป๊ะ (ตัวเลข+บาท/฿) ใช้ช่วงคร่าวๆ เช่น "หลักร้อย" — regex เดียวกับ callout_lint
+PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.I)
 
 HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 STYLE_LABEL_RE = re.compile(r"\[Style\s+[^\]]+\]", re.IGNORECASE)
@@ -58,6 +61,8 @@ def lint_caption(caption: str, affiliate_link: str | None) -> list[tuple[str, st
     banned = [p for p in BANNED_PHRASES if p in caption]
     if banned:
         errors.append(("BANNED_PHRASE", ", ".join(banned)))
+    if PRICE_RE.search(caption):
+        errors.append(("PRICE_EXACT", "ห้ามระบุราคาเป๊ะ (ใช้ช่วงคร่าวๆ เช่น 'หลักร้อย')"))
 
     emojis = EMOJI_RE.findall(caption)
     if len(emojis) > EMOJI_MAX:
@@ -132,8 +137,8 @@ BA_IMAGE_REFS = ("รูปแรก", "รูปสุดท้าย", "รู
 
 
 def lint_ba(caption: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """กฎ caption v9 ของ layout ba-v1: hook ปัญหา > "เลยลอง...ตัวนี้" > "...เดิม ... แต่ ..." > CTA > hashtag > พิกัด
-    คืน (errors, warnings)"""
+    """กฎ caption ของ layout ba-v1: hook (บรรทัดแรก) > เนื้อหา > hashtag > พิกัด; ไม่บังคับสูตรเก่า
+    ("เลยลอง...ตัวนี้" / "...เดิม ... แต่ ...") — ใช้ได้ แต่ไม่ error ถ้าไม่ใช้; คืน (errors, warnings)"""
     errors: list[tuple[str, str]] = []
     warnings: list[str] = []
     if EMOJI_RE.findall(caption):
@@ -141,11 +146,6 @@ def lint_ba(caption: str) -> tuple[list[tuple[str, str]], list[str]]:
     if any(ch in caption for ch in ("•", "✨", "✅", "▪")) or any(l.lstrip().startswith(("- ", "* ")) for l in caption.splitlines()):
         errors.append(("BA_BULLET", "layout ba-v1 ห้ามมี bullet / จุดเด่น"))
     paras = [p for p in caption.split("\n\n") if p.strip()]
-    body = paras[1] if len(paras) > 1 else ""
-    if not (body.lstrip().startswith("เลยลอง") and "ตัวนี้" in body):
-        errors.append(("BA_BODY_SHAPE", "ย่อหน้า 2 ต้องขึ้นต้น 'เลยลอง' และมี 'ตัวนี้'"))
-    if not any("เดิม" in p and "แต่" in p for p in paras[2:]):
-        errors.append(("BA_SAME_PLACE_LINE", "ต้องมีบรรทัด '...เดิม ... แต่ ...' (ของเดิม ห้องเดิม)"))
     refs = [r for r in BA_IMAGE_REFS if r in caption]
     if refs:
         errors.append(("BA_IMAGE_REF", "ห้ามสั่งให้ดูรูป: " + ", ".join(refs)))
@@ -153,6 +153,23 @@ def lint_ba(caption: str) -> tuple[list[tuple[str, str]], list[str]]:
     if not BA_LEN_MIN <= n <= BA_LEN_MAX:
         warnings.append(f"ความยาวเนื้อหา {n} ตัว (เป้า {BA_LEN_MIN}-{BA_LEN_MAX})")
     return errors, warnings
+
+
+def _norm_hook(text: str) -> str:
+    return "".join(ch for ch in str(text) if ch.isalnum())
+
+
+def same_hook(a: str, b: str) -> bool:
+    """hook เดียวกัน (เทียบเฉพาะตัวอักษร/ตัวเลข; ยอมให้ฝั่งหนึ่งเป็นส่วนหนึ่งของอีกฝั่ง) — ตรงกับ callout_sets.same_hook"""
+    x, y = _norm_hook(a), _norm_hook(b)
+    return bool(x) and bool(y) and (x in y or y in x)
+
+
+def hook_mismatch_error(caption: str, hook: str) -> tuple[str, str] | None:
+    """caption บรรทัดแรกต้องเป็น hook ที่ล็อกไว้ใน brief.json (ว่าง = ยังไม่ล็อก ข้าม)"""
+    if hook and not same_hook(caption_hook(caption), hook):
+        return ("HOOK_LINE1_MISMATCH", f"caption บรรทัดแรก {caption_hook(caption)!r} ไม่ตรง hook ใน brief.json {hook!r}")
+    return None
 
 
 def lint_package(pkg: Path, sync: bool = False) -> dict:
@@ -175,6 +192,13 @@ def lint_package(pkg: Path, sync: bool = False) -> dict:
     if layout_of(pkg) == BA_V1:
         ba_errors, warnings = lint_ba(caption)
         errors.extend(ba_errors)
+        try:
+            brief_hook = str(json.loads((pkg / "brief.json").read_text(encoding="utf-8")).get("hook") or "").strip()
+        except (OSError, ValueError, AttributeError):
+            brief_hook = ""
+        mismatch = hook_mismatch_error(caption, brief_hook)
+        if mismatch:
+            errors.append(mismatch)
 
     post_path = pkg / "post.json"
     synced = False
