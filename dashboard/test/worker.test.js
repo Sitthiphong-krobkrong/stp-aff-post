@@ -76,3 +76,22 @@ test("insights: normalized, stored in meta, url-like rejected", async () => {
   const ok = await worker.fetch(req("/api/sync", { method: "POST", token: "sync-secret-1", body: JSON.stringify(snap({ insights: ins })) }), e);
   assert.equal(ok.status, 200);
 });
+
+test("no click data stays null through sync and read, real zero stays 0", async () => {
+  const gap = { ...post, folder: "gap", clicks_real: null, clicks_total: null };
+  const n = normalize(snap({ posts: [{ ...post, clicks_real: 0 }, gap], click_kinds: null,
+    insights: { ab: [{ arm: "B", clicks: null, clicks_all: null }], recent: [{ clicks: null }] } }));
+  assert.deepEqual(n.unknown, ["gap"]);
+  assert.equal(n.kinds, null);
+  assert.equal(n.insights.ab[0].clicks, null);
+  assert.equal(n.insights.recent[0].clicks, null);
+  const db = fakeDb();
+  db.batch = async () => [
+    { results: [{ folder: "gap", clicks_real: 0, clicks_total: 0 }, { folder: "zero", clicks_real: 0, clicks_total: 0 }] },
+    { results: [] }, { results: [] }, { results: [{ key: "click_unknown", value: '["gap"]' }, { key: "click_kinds", value: "null" }] },
+  ];
+  const d = await (await worker.fetch(req("/api/data", { token: "view-secret-1" }), env(db))).json();
+  assert.equal(d.posts[0].clicks_real, null);
+  assert.equal(d.posts[1].clicks_real, 0);
+  assert.equal(d.click_kinds, null);
+});
