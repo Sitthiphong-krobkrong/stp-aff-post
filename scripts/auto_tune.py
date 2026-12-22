@@ -72,6 +72,9 @@ def collect(root: Path = ROOT, now: datetime | None = None, days: int = 60) -> l
     clicks = wr.load_clicks(root / "click-reports", now - timedelta(days=days))
     self_ranges = _read(root / "data" / "self_clicks.json").get("ranges", [])
     when = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
+    coverage = wr.click_coverage(root / "click-reports")
+    # โพสต์ที่ไม่มี click report ครอบคลุม = ไม่รู้ยอดคลิก ห้ามนับเป็น 0
+    posts = [p for p in posts if wr.is_covered(p["when"], coverage)]
     for c in clicks:
         c["kind"] = wr.classify_click(c, when.get(c["item_id"]), self_ranges)
     ins = _read(root / "data" / "fb_insights.json")

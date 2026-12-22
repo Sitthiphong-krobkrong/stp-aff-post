@@ -4,6 +4,7 @@
      + A/B (Sub ID suffix -A/-B, slot 12:00 vs 21:00) + orders (หัก non-organic ตาม data/report_exclusions.json)
 - sample เล็ก: รายงานแสดงจำนวนโพสต์/คลิกเสมอ และไม่สรุป significance
 - FB fetch เป็น GET เท่านั้น, fail-soft ต่อโพสต์; token อ่านจาก .env ไม่เขียนลง cache/report
+- คลิก: Shopee นับได้เฉพาะช่วงที่ export มา (นอกช่วง = "ไม่มีข้อมูล" ไม่ใช่ 0); FB ใช้ post_clicks_by_type
 - views metric ชื่อเปลี่ยนบ่อยตาม Graph version -> ลองตามลำดับ VIEW_METRICS; ไม่ได้ = แสดง "-" ไม่เดา
 """
 
@@ -28,12 +29,14 @@ PERF = ROOT / "data" / "performance.json"
 SELF_CLICKS = ROOT / "data" / "self_clicks.json"
 REPORT_DIR = ROOT / "output" / "reports"
 VIEW_METRICS = ("post_media_view", "post_impressions_unique")
+CLICK_METRIC = "post_clicks_by_type"
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
 _SUB_COL = ("sub_id", "sub id", "subid")
 VIDEO_CREDITS = 50  # Google Flow credit ต่อคลิป (STP 11 ธ.ค.) — override ได้ด้วย product.json "video_credits"
 VIDEO_SLOT = (20, 30)  # Reel 20:30 วันเดียวกับ pack (ตั้งแต่ 22 ธ.ค. 2026)
 VIDEO_SLOT_OLD = (22, 0)  # pack ก่อน 22 ธ.ค. 2026 โพสต์ Reel 22:00 — report ย้อนหลังต้องเทียบเวลาเดิม
 VIDEO_SLOT_CHANGE = date(2026, 12, 22)
+NA = "ไม่มีข้อมูล (not available)"
 _MIN_PER_ARM = 30  # click ต่อ variant ที่ถือว่าเริ่มพอดูทิศทาง (ไม่ใช่ significance)
 
 
@@ -75,6 +78,31 @@ def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) ->
     return sorted(out, key=lambda p: p["when"])
 
 
+def click_coverage(csv_dir: Path) -> list[tuple[datetime, datetime]]:
+    """ช่วงวันที่ที่ click report แต่ละไฟล์มีข้อมูลจริง (วันแรก-วันสุดท้ายที่มีคลิก) — นอกช่วงนี้ = ไม่รู้ ไม่ใช่ 0"""
+    out = []
+    for p in sorted(csv_dir.glob("*.csv")) if csv_dir.exists() else []:
+        ts = []
+        with p.open(encoding="utf-8-sig", newline="") as f:
+            rd = csv.DictReader(f)
+            hdr = rd.fieldnames or []
+            if not any(h.strip().lower() in _SUB_COL for h in hdr) or len(hdr) < 2:
+                continue
+            for row in rd:
+                try:
+                    ts.append(datetime.strptime((row.get(hdr[1]) or "").strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ))
+                except ValueError:
+                    continue
+        if ts:
+            out.append((min(ts).replace(hour=0, minute=0, second=0), max(ts).replace(hour=23, minute=59, second=59)))
+    return out
+
+
+def is_covered(when: datetime, coverage: list | None) -> bool:
+    """coverage=None = ผู้เรียกไม่ได้ส่งช่วงมา (ถือว่าครบ)"""
+    return coverage is None or any(a <= when <= b for a, b in coverage)
+
+
 def load_clicks(csv_dir: Path, since: datetime) -> list[dict]:
     seen: set[str] = set()
     out = []
@@ -103,6 +131,14 @@ def load_clicks(csv_dir: Path, since: datetime) -> list[dict]:
     return out
 
 
+def lifetime_value(resp: dict, metric: str):
+    """ค่า lifetime ของ metric; บาง metric คืน period=day มาด้วยชื่อเดียวกัน ห้ามใช้ทับ"""
+    for d in resp.get("data") or []:
+        if d.get("name", metric) == metric and d.get("period", "lifetime") == "lifetime":
+            return (d.get("values") or [{}])[0].get("value")
+    return None
+
+
 def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None, env: dict | None = None) -> dict:
     """GET insights ต่อโพสต์ -> cache; โพสต์ที่ fail ข้าม (ไม่เดา). คืน cache ทั้งก้อน"""
     from scripts.fb_post import GRAPH, load_env, resolve_page_token
@@ -125,6 +161,12 @@ def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None
             rec["reactions"] = (r.get("reactions") or {}).get("summary", {}).get("total_count")
             rec["comments"] = (r.get("comments") or {}).get("summary", {}).get("total_count")
             rec["shares"] = (r.get("shares") or {}).get("count", 0)
+        # คลิกลิงก์ฝั่ง FB (ต้องมี read_insights); ไม่ได้ = ไม่ใส่ key ไม่เดาเป็น 0
+        cr = s.get(f"{GRAPH}/{ver}/{gid}/insights", timeout=30,
+                   params={"metric": CLICK_METRIC, "access_token": tok}).json()
+        cvals = lifetime_value(cr, CLICK_METRIC) if "error" not in cr else None
+        if isinstance(cvals, dict):
+            rec["fb_link_clicks"] = cvals.get("link clicks", 0)
         for metric in VIEW_METRICS:
             ir = s.get(f"{GRAPH}/{ver}/{gid}/insights", timeout=30,
                        params={"metric": metric, "access_token": tok}).json()
@@ -182,8 +224,10 @@ def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, n
          "| ช่องทาง | โพสต์ | คลิก คนอื่น | order |", "|---|---|---|---|"]
     for v in ("A", "B"):
         g = [p for p in posts if p["variant"] == v]
-        L.append(f"| รูป {v} | {len(g)} | {sum(p['clicks'] for p in g)} | {ord_by[v]} |")
-    L.append(f"| FB Reels (-V) | {len(reels)} | {vclicks} (ทั้งหมด {vall}) | {ord_by['V']} |")
+        k = [p["clicks"] for p in g if p["clicks"] is not None]
+        L.append(f"| รูป {v} | {len(g)} | {sum(k) if k or not g else '-'} | {ord_by[v]} |")
+    vunknown = bool(reels) and not vall and all(p.get("video_clicks") is None for p in reels)
+    L.append(f"| FB Reels (-V) | {len(reels)} | {'-' if vunknown else f'{vclicks} (ทั้งหมด {vall})'} | {ord_by['V']} |")
     credits = sum(p["video_credits"] for p in reels)
     if reels:
         per_click = f"{credits / vclicks:,.0f}" if vclicks else "-"
@@ -203,7 +247,7 @@ def _n(v) -> str:
 
 def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
           days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None,
-          orders: dict | None = None) -> str:
+          orders: dict | None = None, coverage: list | None = None) -> str:
     when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
     video_when = {p["item_id"]: p["video_when"] for p in posts if p["item_id"] and p.get("reel")}
     for c in clicks:
@@ -220,31 +264,47 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
         p["clicks"] = sum(1 for c in cs if c["kind"] == "real")  # นับเฉพาะคลิกที่น่าจะเป็นคนอื่น
         p["video_clicks"] = sum(1 for c in by_item.get(p["item_id"], []) if c.get("variant") == "V" and c["kind"] == "real") if (p["item_id"] and p.get("reel")) else 0
         p["clicks_fb"] = len(cs)  # ทั้งหมดรวมทุกประเภท (แสดงในวงเล็บ)
+        # ไม่มี click report ครอบคลุมเวลาโพสต์ -> ไม่รู้ (None) ไม่ใช่ 0
+        if not cs and not is_covered(p["when"], coverage):
+            p["clicks"] = p["clicks_fb"] = None
+        if p.get("reel") and not p["video_clicks"] and not is_covered(p["video_when"], coverage):
+            p["video_clicks"] = None
         ins = insights.get(p["fb_id"] or "", {})
         p["views"], p["reactions"], p["comments"] = ins.get("views"), ins.get("reactions"), ins.get("comments")
+        p["fb_link_clicks"] = ins.get("fb_link_clicks")
+    missing = sum(1 for p in posts if p["clicks"] is None)
+    total = NA if posts and missing == len(posts) and not clicks else f"**{len(clicks)} คลิก**"
     start = (now - timedelta(days=days)).strftime("%d %b")
     L = [f"# STP Picks — {title} ({start} - {now.strftime('%d %b %Y')})", "",
-         f"> sample: **{len(posts)} โพสต์**, **{len(clicks)} คลิก** — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)",
+         f"> sample: **{len(posts)} โพสต์**, {total} — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)",
          f"> คลิกแยกประเภท: คนอื่น(FB หลังโพสต์) **{kinds['real']}** | ก่อนโพสต์ {kinds['pre']} | referrer อื่น/ไม่มี pack {kinds['other']} | ช่วงที่ STP ระบุเอง {kinds['self']}"
          " — ตารางด้านล่างนับเฉพาะ \"คนอื่น\"; ไม่มี IP/device จึงเป็น heuristic ไม่ใช่ข้อเท็จจริง", ""]
-    L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิก คนอื่น (ทั้งหมด) | hook |", "|---|---|---|---|---|---|---|"]
+    if total == NA:
+        del L[-2]  # ไม่มีข้อมูลเลย ไม่แสดงตารางสรุปประเภทที่เป็น 0
+    if missing:
+        until = f"ข้อมูลล่าสุดถึง {max(b for _, b in coverage):%d/%m/%Y}" if coverage else "ไม่มีไฟล์ใน click-reports/"
+        L.insert(-1, f"> **คลิก Shopee {NA} สำหรับ {missing}/{len(posts)} โพสต์** ({until}) — export Click report ใหม่จาก Shopee Affiliate "
+                     "มาไว้ใน `click-reports/`; ช่อง `-` = ไม่รู้ ไม่ใช่ 0 และยอดรวมด้านล่างนับเฉพาะโพสต์ที่มีข้อมูล")
+    L += ["## 1. ต่อโพสต์", "", "| วัน/เวลา | v | สินค้า | views | reactions | คลิกลิงก์ (FB) | คลิก Shopee คนอื่น (ทั้งหมด) | hook |", "|---|---|---|---|---|---|---|---|"]
     for p in posts:
-        L.append(f"| {p['when']:%d/%m} {p['slot']} | {p['variant']} | {p['name']} | {_n(p['views'])} | {_n(p['reactions'])} | "
-                 f"{p['clicks']} ({p['clicks_fb']}) | {p['hook']} |")
+        L.append(f"| {p['when']:%d/%m} {p['slot']} | {p['variant']} | {p['name']} | {_n(p['views'])} | {_n(p['reactions'])} | {_n(p['fb_link_clicks'])} | "
+                 f"{'-' if p['clicks'] is None else f'{p["clicks"]} ({p["clicks_fb"]})'} | {p['hook']} |")
     if not posts:
-        L.append("| (ไม่มีโพสต์ในช่วงนี้) | | | | | | |")
+        L.append("| (ไม่มีโพสต์ในช่วงนี้) | | | | | | | |")
     no_ins = sum(1 for p in posts if p["views"] is None)
     if no_ins:
         L += ["", f"หมายเหตุ: {no_ins}/{len(posts)} โพสต์ไม่มี insights (ยังไม่ได้ `--fetch` / token ไม่มีสิทธิ์ / metric ไม่รองรับ) แสดง `-` ไม่เดา"]
+
+    L += ["", "คลิกลิงก์ (FB) มาจาก Page Insights (นับเฉพาะคลิกบนโพสต์ฝั่ง FB) ใช้เทียบกับยอด Shopee ตรงๆ ไม่ได้"]
 
     L += ["", "## 2. A/B (hook A vs B)", "", "| variant | โพสต์ | views รวม | reactions รวม | คลิกรวม | คลิก/โพสต์ |", "|---|---|---|---|---|---|"]
     for v in ("A", "B"):
         g = [p for p in posts if p["variant"] == v]
         views = [p["views"] for p in g if p["views"] is not None]
         reacts = [p["reactions"] for p in g if p["reactions"] is not None]
-        ck = sum(p["clicks"] for p in g)
-        L.append(f"| {v} | {len(g)} | {_n(sum(views)) if views else '-'} | {_n(sum(reacts)) if reacts else '-'} | {ck} | "
-                 f"{ck / len(g):.1f} |" if g else f"| {v} | 0 | - | - | 0 | - |")
+        k = [p["clicks"] for p in g if p["clicks"] is not None]
+        L.append(f"| {v} | {len(g)} | {_n(sum(views)) if views else '-'} | {_n(sum(reacts)) if reacts else '-'} | {sum(k) if k else '-'} | "
+                 f"{f'{sum(k) / len(k):.1f}' if k else '-'} |" if g else f"| {v} | 0 | - | - | - | - |")
     other = sum(1 for p in posts if p["variant"] == "-")
     if other:
         L.append(f"\n({other} โพสต์ไม่มี variant ใน Sub ID — ก่อนเริ่ม A/B ไม่นับในตาราง)")
@@ -252,10 +312,10 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     for slot in sorted({p["slot"] for p in posts}):
         cells = []
         for v in ("A", "B"):
-            g = [p for p in posts if p["slot"] == slot and p["variant"] == v]
+            g = [p for p in posts if p["slot"] == slot and p["variant"] == v and p["clicks"] is not None]
             cells.append(f"{sum(p['clicks'] for p in g) / len(g):.1f} (n={len(g)})" if g else "- (n=0)")
         L.append(f"| {slot} | {cells[0]} | {cells[1]} |")
-    arm = {v: sum(p["clicks"] for p in posts if p["variant"] == v) for v in ("A", "B")}
+    arm = {v: sum(p["clicks"] or 0 for p in posts if p["variant"] == v) for v in ("A", "B")}
     if min(arm.values()) < _MIN_PER_ARM:
         L += ["", f"คลิกต่อ variant: A={arm['A']}, B={arm['B']} — ต่ำกว่า {_MIN_PER_ARM} ต่อฝั่ง ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้ (ความต่างอาจเป็น noise / ผลของสินค้า+เวลา)"]
 
@@ -267,7 +327,7 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     for sub, cs in sorted(by_sub.items(), key=lambda kv: -len(kv[1]))[:15]:
         L.append(f"| {sub or '(ว่าง)'} | {len(cs)} | {sum(1 for c in cs if c['kind'] == 'real')} |")
     if not by_sub:
-        L.append("| (ไม่มีคลิก) | 0 | 0 |")
+        L.append(f"| ({NA}) | - | - |" if missing else "| (ไม่มีคลิก) | 0 | 0 |")
 
     L += ["", "## 4. ออเดอร์", ""]
     if orders:  # ระดับ order จาก Conversion report (map ผ่าน Sub ID) — แม่นกว่านับต่อ item
@@ -306,6 +366,7 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
                _read(root / "data" / "report_exclusions.json"), days, now,
                self_ranges=_read(root / "data" / "self_clicks.json").get("ranges", []),
                orders=_read(root / "data" / "orders.json").get("orders") or None,
+               coverage=click_coverage(root / "click-reports"),
                title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
     if usage:
         try:
@@ -336,7 +397,14 @@ def notify_text(posts: list[dict]) -> str:
     if not posts:
         return "ไม่มีโพสต์ในช่วงนี้"
     views = [p["views"] for p in posts if p.get("views") is not None]
-    ab = {v: sum(p["clicks"] for p in posts if p["variant"] == v) for v in ("A", "B")}
-    vid = sum(p.get("video_clicks", 0) for p in posts)
-    return (f"{len(posts)} โพสต์ | views {sum(views):,}" if views else f"{len(posts)} โพสต์ | views -") + \
-        f" | คลิกคนอื่น {sum(p['clicks'] for p in posts)} (A {ab['A']} / B {ab['B']}" + (f" / Reels {vid})" if any(p.get("reel") for p in posts) else ")")
+    head = f"{len(posts)} โพสต์ | views {sum(views):,}" if views else f"{len(posts)} โพสต์ | views -"
+    known = [p for p in posts if p["clicks"] is not None]
+    fb = [p["fb_link_clicks"] for p in posts if p.get("fb_link_clicks") is not None]
+    if fb:
+        head += f" | คลิกลิงก์ FB {sum(fb)}"
+    if not known:
+        return head + f" | คลิก Shopee {NA}"
+    ab = {v: sum(p["clicks"] for p in known if p["variant"] == v) for v in ("A", "B")}
+    vid = sum(p.get("video_clicks") or 0 for p in posts)
+    part = f" (ข้อมูล {len(known)}/{len(posts)} โพสต์)" if len(known) < len(posts) else ""
+    return head + f" | คลิกคนอื่น {sum(p['clicks'] for p in known)}{part} (A {ab['A']} / B {ab['B']}" + (f" / Reels {vid})" if any(p.get("reel") for p in posts) else ")")
