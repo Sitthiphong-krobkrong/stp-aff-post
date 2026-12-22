@@ -1365,6 +1365,9 @@ def main():
     sub.add_parser("build-pack", add_help=False,
                    help="หลังได้ brief: gen > pre-QA > callout > lint > dry-run > preview (ไม่ยิง FB; ดู build-pack --help)")
 
+    sub.add_parser("schedule-batch", add_help=False,
+                   help="หลัง STP OK รูป: ตั้งเวลา FB + ป้าย AI + verify ทุก pack (dry-run default; ดู schedule-batch --help)")
+
     # check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
     chk = sub.add_parser("check-candidate", help="ตรวจ item_id + product_type ว่าซ้ำหรือไม่")
     chk.add_argument("--item-id", required=True, help="Shopee item ID")
@@ -1525,6 +1528,9 @@ def main():
     if sys.argv[1:2] == ["build-pack"]:  # option ของ build-pack อยู่ใน scripts/build_pack.py
         from scripts.build_pack import main as build_pack_main
         raise SystemExit(build_pack_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["schedule-batch"]:  # option อยู่ใน scripts/schedule_batch.py
+        from scripts.schedule_batch import main as schedule_batch_main
+        raise SystemExit(schedule_batch_main(sys.argv[2:]))
     args = parser.parse_args()
 
     if args.command == "tune":
