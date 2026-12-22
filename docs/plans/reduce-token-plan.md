@@ -122,7 +122,16 @@ pipeline.py build-pack <pack...>   (ชื่อชั่วคราว)
 | CLAUDE.md (global + project) + memory | 3.5k | น้อย |
 | HANDOFF (อ่านเพิ่มหลังเริ่ม) | 44 KB -> ไม่เกิน 8 KB | ตัดแล้ว |
 
-สรุป: เป้าเริ่มต่ำกว่า 60k ทำไม่ได้จาก repo อย่างเดียว ปิด connector/plugin ที่ไม่ใช้น่าจะได้ราว 80k (ยังไม่ได้วัด รอ STP OK ก่อนปิด)
+สรุป: เป้าเริ่มต่ำกว่า 60k ทำไม่ได้จาก repo อย่างเดียว
+
+### ปิดแล้ว 23 ธ.ค. (STP OK) เฉพาะ project นี้
+
+`.claude/settings.json`: `enabledPlugins` figma + postman = false, `permissions.deny` = `mcp__computer-use`
+
+- ตรวจแล้ว: session headless ใหม่ skill 107 > 70, MCP ของ figma/postman ไม่โหลด; tool computer-use หายจาก session desktop ที่เปิดอยู่
+- context headless (`claude -p`) 45.7k > 46.2k = ไม่ลด (รายชื่อ skill น่าจะมีเพดานอยู่แล้ว)
+- context session desktop ใหม่ยังไม่ได้วัด; ตัวเลขประมาณ 80k ก่อนหน้านี้น่าจะสูงเกินจริง คาดว่าลดได้แค่ไม่กี่พัน วัดจาก session ถัดไป
+- เปิดกลับ: ลบ 2 key นั้นออกจาก `.claude/settings.json` (หรือ override ใน `.claude/settings.local.json`) แล้วเปิด session ใหม่
 
 ## คิวงานอื่นที่ค้าง (กันลืม)
 
