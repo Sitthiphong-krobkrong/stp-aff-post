@@ -109,7 +109,9 @@ def _wave_info(output_dir: Path, name: str) -> dict:
 
 GEN_PREAMBLE = ("This is a self-contained image call. Do NOT read AGENTS.md rules, rules/, image-generation.md or "
                 "any brief file, and do NOT run pipeline.py status/queue. The PROMPT below is the final prompt already "
-                "rendered from the pack's image-generation.md: generate immediately. ")
+                "rendered from the pack's image-generation.md: generate immediately. "
+                "To save, COPY the file image_gen produced to OUTPUT (cp / file copy); never pass image data or base64 "
+                "on a command line or inline in a script (argument list too long loses the image). ")
 
 
 def _pack_note(output_dir: Path) -> str:

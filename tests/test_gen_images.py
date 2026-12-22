@@ -265,6 +265,8 @@ class FailureReasonTest(unittest.TestCase):
             text = argv[-1]
             self.assertIn("generate immediately", text)
             self.assertIn("Do NOT read AGENTS.md", text)
+            self.assertIn("COPY the file image_gen produced to OUTPUT", text)
+            self.assertIn("never pass image data or base64", text)
             self.assertIn(f"Pack folder: {d}", text)
             self.assertIn(f"OUTPUT: {item['output_path']}", text)
             self.assertIn("PROMPT:\nprompt for 01-hero.png", text)
