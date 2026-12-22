@@ -142,11 +142,17 @@ _BEND_RATIO = 0.2          # ความโค้ง = สัดส่วนข
 _SOFT_PROBLEMS = {"text_moved_to_fit_margin"}   # draw ดันกล่องเข้ากรอบให้เอง ไม่ใช่ error
 
 
+def _ref_line_h(font: ImageFont.FreeTypeFont) -> int:
+    """ความสูงบรรทัดอ้างอิงคงที่ต่อฟอนต์ (สระ/วรรณยุกต์ซ้อนสูง + หางล่าง) ให้ระยะบรรทัดเท่ากันทุกข้อความ ไม่ขึ้นกับตัวอักษรในบรรทัด"""
+    b = font.getbbox("ใช้ปู่ฎ้ๆ")
+    return b[3] - b[1]
+
+
 def _text_layout(text: str, font: ImageFont.FreeTypeFont, w: int, h: int, x: float, y: float) -> dict:
     """ขนาดกล่องข้อความ + ตำแหน่งกลางหลังดันเข้ากรอบปลอดภัย (pad = 5.5% ของด้านสั้น) ใช้ร่วมกันทั้ง draw/lint/place"""
     lines = text.split("\n")
     metrics = [font.getbbox(t) for t in lines]
-    line_h = max(m[3] - m[1] for m in metrics)
+    line_h = max(max(m[3] - m[1] for m in metrics), _ref_line_h(font))
     gap = int(line_h * 0.25)
     total_h = line_h * len(lines) + gap * (len(lines) - 1)
     box_w = max(m[2] - m[0] for m in metrics)
@@ -252,10 +258,11 @@ def draw_arrow_callout(
     lay = _text_layout(text, font, w, h, x, y)
     x, y, line_h, gap, total_h = lay["x"], lay["y"], lay["line_h"], lay["gap"], lay["total_h"]
     top = y - total_h // 2
+    rtop = min(min(m[1] for m in lay["metrics"]), font.getbbox("ใช้ปู่ฎ้ๆ")[1])
     for i, (t, m) in enumerate(zip(lay["lines"], lay["metrics"])):
         tw = m[2] - m[0]
         tx0 = x - tw // 2
-        ty0 = top + i * (line_h + gap) - m[1]
+        ty0 = top + i * (line_h + gap) - rtop   # ฐานบรรทัดเดียวกันทุกบรรทัด (ไม่จัดตามหัวอักษรสูงสุดของแต่ละบรรทัด)
         sd.text((tx0 + 1, ty0 + 2), t, fill=(0, 0, 0, 255), font=font, stroke_width=max(1, int(min(w, h) * 0.003)))
         # ขอบดำบางรอบตัวขาว ให้อ่านออกแม้พื้นหลังสว่าง/ขาว (กันกลืน)
         fg.text((tx0, ty0), t, fill=(255, 255, 255, 255), font=font)
@@ -284,7 +291,7 @@ def _text_box_size(text: str, font: ImageFont.FreeTypeFont) -> tuple[int, int]:
     """ขนาดกล่องข้อความหลายบรรทัด (px) ตามกติกาเดียวกับ draw_arrow_callout"""
     lines = text.split("\n")
     metrics = [font.getbbox(t) for t in lines]
-    line_h = max(m[3] - m[1] for m in metrics)
+    line_h = max(max(m[3] - m[1] for m in metrics), _ref_line_h(font))
     gap = int(line_h * 0.25)
     return (max(m[2] - m[0] for m in metrics),
             line_h * len(lines) + gap * (len(lines) - 1))
