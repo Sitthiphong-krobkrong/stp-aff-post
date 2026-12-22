@@ -12,10 +12,11 @@
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>PYTHONIOENCODING</key><string>utf-8</string>
   </dict>
-  <!-- 12:15 และ 19:45 (เวลาเครื่อง = Asia/Bangkok) หลังรอบโพสต์ 12:00 / 19:30; pack เก่า _2100 ถูก mark ตอน 12:15 วันถัดไป -->
+  <!-- 12:15 / 19:45 หลังรอบใหม่ 12:00 / 19:30; คง 21:15 ชั่วคราวสำหรับ pack เดิมที่ตั้ง 21:00 -->
   <key>StartCalendarInterval</key><array>
     <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>15</integer></dict>
     <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>45</integer></dict>
+    <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>15</integer></dict>
   </array>
   <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.mark-published.log</string>
   <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.mark-published.log</string>
