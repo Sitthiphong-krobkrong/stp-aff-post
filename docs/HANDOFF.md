@@ -54,10 +54,9 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
-### สถานะ 22 ธ.ค. ~01:30 (สลับโพสต์มู่ลี่ 25 ธ.ค. 12:00 เป็นชุด dilemma; ค้างรอ OK ยิง FB)
-- pack ใหม่พร้อม: output/ready-to-post/2026-12-25_1200-pvc-blind-ba2 (callout A "เปิดก็แดด ปิดก็มืด" apply แล้ว, caption FB ผ่าน lint, reel-kit มี reel-caption {LINK_V} ยังไม่มีลิงก์ -V + shopee-caption รูปแบบ CAPTION/SEARCH/LINK); backup pack เก่าที่ output/.backup/pvc-blind-old
-- FB ตอนนี้ (อ่านแล้ว 22 ธ.ค. ~01:20): 25 ธ.ค. 12:00 = โพสต์เก่า 1396554406882557_122111256273572380 (ยังไม่เผยแพร่) อันเดียว; ยังไม่ได้ตั้งโพสต์ใหม่ ยังไม่ลบเก่า
-- ขั้นต่อ (ต้อง STP OK): `fb_post.py photos --package <ba2> --replaces <old id> --live` ติดป้าย AI -> เช็คใน FB -> ค่อยลบโพสต์เก่า (ไม่มีสคริปต์ลบ) -> STP ปักตะกร้า + manual-done
+### สถานะ 22 ธ.ค. ~01:25 (สลับโพสต์มู่ลี่ 25 ธ.ค. 12:00 เสร็จ)
+- โพสต์ใหม่ 1396554406882557_122111367453572380 (25 ธ.ค. 12:00, ป้าย AI ติดแล้ว, callout A "เปิดก็แดด ปิดก็มืด"); โพสต์เก่า ...122111256273572380 ลบแล้ว (STP OK 22 ธ.ค. 01:20); pack ใหม่อยู่ output/scheduled/2026-12-25_1200-pvc-blind-ba; pack เก่าสำรองที่ output/.backup/ (pvc-blind-old, pvc-blind-old-scheduled)
+- ค้าง: STP เช็คตะกร้า Shopee ในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-25_1200-pvc-blind-ba; reel-caption ยังเป็น {LINK_V} (ไม่มีลิงก์ -V)
 - guide: rules/hook-callout-guide.md มี dilemma pattern E, ตัวอย่างมู่ลี่, rejected set 21 ธ.ค., กฎแคปชั่น 3 ช่องทาง, กฎ target/avoid
 - callout_sets: ถ้ารูป 2-4 ไม่ align กับใบ 1 ต้องใส่ target เอง; tests 688 passed
 - งานเล็กค้าง: caption lint ยังบังคับ "เลยลอง...ตัวนี้", ยังไม่มี lint caption Reel/Shopee Video, เตือนเมื่อลิงก์ -V ว่าง
