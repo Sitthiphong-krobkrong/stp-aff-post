@@ -6,7 +6,12 @@
 
 ## Codex-specific
 
-### เริ่ม session
+### call gen รูปจาก gen_images.py (headless) — ข้อนี้ชนะทุกข้ออื่น
+ถ้า prompt ที่ได้รับมี `OUTPUT:` (path ไฟล์) และ `PROMPT:` (ข้อความ) = **gen ทันที**: ส่ง PROMPT เข้า image_gen ตามตัวอักษร แล้วบันทึกที่ OUTPUT
+ห้ามอ่าน AGENTS.md/rules/`image-generation.md`/brief, ห้ามรัน `pipeline.py status|queue`, ห้ามหยุดเพราะหา `image-generation.md` ไม่เจอ (prompt render จากไฟล์นั้นมาแล้ว)
+ถ้าทำไม่ได้ ตอบ `FAIL: <เหตุผลจริงสั้นๆ>` (ไม่ใส่ token/link)
+
+### เริ่ม session (งานแบบ interactive เท่านั้น ไม่ใช่ call gen ด้านบน)
 รัน `python3 scripts/pipeline.py status` และ `python3 scripts/pipeline.py queue` ก่อนใช้ browser เสมอ
 
 ### Session management
@@ -18,7 +23,7 @@
 อยู่ใน `rules/select.md`, `rules/qa-package.md`, `rules/files.md` (อ่านเฉพาะ stage ที่ทำ) — ไม่ซ้ำที่นี่
 
 ### Image gen
-- **อ่าน `image-generation.md` ก่อน gen ทุกครั้ง (บังคับ)** — render จาก brief.json แล้ว มี final prompt 4 shot
+- **gen แบบ manual: อ่าน `image-generation.md` ก่อน gen (บังคับ)** (call ที่มี OUTPUT+PROMPT จาก gen_images.py ข้ามข้อนี้ ดูด้านบน) — render จาก brief.json แล้ว มี final prompt 4 shot
   ส่ง prompt ตามตัวอักษร ห้ามแต่งเพิ่ม; ถ้าไม่มีไฟล์ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เองหรือใช้ default แทน
 - Codex gen รูปอย่างเดียว: caption/brief/callout เป็นงานของ Claude (Codex ไม่มี Skill system: อ่าน SKILL.md ด้วย Read tool ถ้าต้องใช้)
 - เตรียม batch หลายวันรวด: อ่าน `.claude/skills/batch-prep/SKILL.md` (flow + guardrails)

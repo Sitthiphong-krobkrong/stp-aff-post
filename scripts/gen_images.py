@@ -10,6 +10,7 @@ Usage:
 
 import json
 import os
+import re
 import signal
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +35,7 @@ CODEX_TIMEOUT_S = int(os.environ.get("CODEX_TIMEOUT_S", "150"))  # ต่อร�
 EDIT_TIMEOUT_S = int(os.environ.get("EDIT_TIMEOUT_S", "150"))  # wave 2 (edit จากรูป) ปกติ 40-120 วิ; ค้าง = kill + retry (STP 21 ธ.ค. ลดจาก 900)
 GEN_RETRIES = int(os.environ.get("GEN_RETRIES", "2"))
 GEN_PARALLEL = int(os.environ.get("GEN_PARALLEL", "4"))
+MAX_REFUSALS = int(os.environ.get("MAX_REFUSALS", "2"))  # codex ปฏิเสธด้วยเหตุผลเดียวกันครบจำนวนนี้ = หยุด ไม่ retry
 MAX_HANGS = int(os.environ.get("MAX_HANGS", "2"))  # ค้าง (timeout) ครบจำนวนนี้ใน 1 run = หยุด gen ที่เหลือ กัน quota รั่ว
 
 
@@ -105,10 +107,49 @@ def _wave_info(output_dir: Path, name: str) -> dict:
     return {"wave": 2, "base_image": str(gen_dir(output_dir) / base_file)}
 
 
+GEN_PREAMBLE = ("This is a self-contained image call. Do NOT read AGENTS.md rules, rules/, image-generation.md or "
+                "any brief file, and do NOT run pipeline.py status/queue. The PROMPT below is the final prompt already "
+                "rendered from the pack's image-generation.md: generate immediately. ")
+
+
+def _pack_note(output_dir: Path) -> str:
+    """บอก path ของ pack ให้ codex (รันที่ -C repo root) กันไปหา image-generation.md เองแล้วหาไม่เจอ"""
+    return f" Pack folder: {output_dir}."
+
+
+_URL_RE = re.compile(r"https?://\S+")
+_TOKEN_RE = re.compile(r"\b(?:sk|pk|ghp|gho|xox[a-z])[-_][A-Za-z0-9_\-]{8,}|\b[A-Za-z0-9_\-]{32,}\b|(?i:bearer\s+\S+)")
+
+
+def redact(text: str) -> str:
+    """ตัด link/token ออกจากข้อความที่จะลง log (กัน secret รั่ว)"""
+    return _TOKEN_RE.sub("<redacted>", _URL_RE.sub("<link>", text or ""))
+
+
+def _read_last(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _tail(text: str, n: int = 400) -> str:
+    text = (text or "").strip()
+    return text[-n:]
+
+
+def refusal_key(message: str) -> str:
+    """สรุปเหตุผลที่ codex ปฏิเสธให้เทียบกันได้ (ตัด path/ตัวเลข/เว้นวรรค) เพื่อนับว่า 'เหตุผลเดียวกัน' ซ้ำกี่ครั้ง"""
+    m = re.sub(r"[`'\"*]", "", message or "")
+    m = re.sub(r"\S*/\S*", "<path>", m)
+    m = re.sub(r"\d+", "#", m)
+    return re.sub(r"\s+", " ", m).strip().lower()[:160]
+
+
 def _edit_command(output_dir: Path, item: dict) -> list[str]:
     """argv ของ `codex exec` สำหรับรูป wave 2: แนบรูปฐานเป็น -i (ไม่แนบ ref-512), -o แยกต่อรูป กันชนกันตอนรันขนาน"""
-    text = (f"Use image_gen to EDIT the attached image. Send the prompt verbatim, unedited. "
-            f"Save to the exact output path. Touch no other files. Reply: OK or FAIL.\n\nOUTPUT: {item['output_path']}\n"
+    text = (f"{GEN_PREAMBLE}Use image_gen to EDIT the attached image. Send the prompt verbatim, unedited. "
+            f"Save to the exact output path. Touch no other files. Reply: OK, or FAIL with the exact reason.{_pack_note(output_dir)}\n\nOUTPUT: {item['output_path']}\n"
             f"PROMPT:\n{item['prompt']}")
     last = gen_dir(output_dir) / f"codex-last-{Path(item['output_path']).stem}.txt"
     images = ["-i", item["base_image"]] + (["-i", item["reference_image"]] if item.get("attach_ref") and item.get("reference_image") else [])
@@ -118,8 +159,8 @@ def _edit_command(output_dir: Path, item: dict) -> list[str]:
 
 def _first_command(output_dir: Path, item: dict) -> list[str]:
     """argv ของ `codex exec` สำหรับ 1-problem (edit-from-1): gen ฉากใหม่จากข้อความ ไม่แนบ ref/plate"""
-    text = (f"Use image_gen to create the image. Send the prompt verbatim, unedited. "
-            f"Save to the exact output path. Touch no other files. Reply: OK or FAIL.\n\nOUTPUT: {item['output_path']}\n"
+    text = (f"{GEN_PREAMBLE}Use image_gen to create the image. Send the prompt verbatim, unedited. "
+            f"Save to the exact output path. Touch no other files. Reply: OK, or FAIL with the exact reason.{_pack_note(output_dir)}\n\nOUTPUT: {item['output_path']}\n"
             f"PROMPT:\n{item['prompt']}")
     last = gen_dir(output_dir) / f"codex-last-{Path(item['output_path']).stem}.txt"
     return ["codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
@@ -136,16 +177,19 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     plate = next((it.get("room_plate") for it in items if it.get("room_plate")), "")
     plate_note = (f" Also attach the room plate ({plate}) to EVERY call as the environment reference." if plate else "")
     lines = [
-        f"Use image_gen with the attached reference ({REF_PATH}).{plate_note} Send each prompt verbatim, unedited. "
-        "Save to the exact output path. Touch no other files. Reply per path: OK or FAIL.",
+        f"{GEN_PREAMBLE}Use image_gen with the attached reference ({REF_PATH}).{plate_note} Send each prompt verbatim, unedited. "
+        f"Save to the exact output path. Touch no other files. Reply per path: OK, or FAIL with the exact reason.{_pack_note(output_dir)}",
     ]
     for it in items:
         lines += ["", f"OUTPUT: {it['output_path']}", "PROMPT:", it["prompt"]]
     images = ["-i", str(ref)] + (["-i", str(Path.cwd() / plate)] if plate else [])
+    # 1 รูปต่อ call (รันขนาน) ต้องมีไฟล์ -o ของตัวเอง: ไฟล์ร่วมชนกัน (codex เปิดไฟล์ไม่ได้) และอ่านเหตุผลล้มไม่ได้
+    last_file = (gen_dir(output_dir) / f"codex-last-{Path(items[0]['output_path']).stem}.txt"
+                 if len(items) == 1 else gen_dir(output_dir) / "codex-last-message.txt")
     return [
         "codex", "exec", "-C", str(Path.cwd()), "-s", "workspace-write", "--ephemeral",
         "-c", "model_reasoning_effort=low",
-        *images, "-o", str(gen_dir(output_dir) / "codex-last-message.txt"),
+        *images, "-o", str(last_file),
         "\n".join(lines),
     ]
 
@@ -161,8 +205,9 @@ def _run_killable(argv: list[str], timeout: int, **_kw) -> subprocess.CompletedP
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        proc.communicate()
-        raise
+        out, err = proc.communicate()  # เก็บ output ที่ได้ก่อนถูก kill ไว้ใน exception เพื่อ log สาเหตุ
+        exc = subprocess.TimeoutExpired(argv, timeout, output=out, stderr=err)
+        raise exc from None
     return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 
@@ -181,39 +226,89 @@ class _HangCounter:
         return self.limit > 0 and self.count >= self.limit
 
 
-def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int, hangs: "_HangCounter | None" = None) -> dict:
+class _RefusalCounter:
+    """นับ codex ปฏิเสธด้วยเหตุผลเดียวกัน (ทั้ง run); ครบ limit = หยุดเรียกเพิ่ม ไม่ retry ซ้ำ (thread-safe)"""
+
+    def __init__(self, limit: int):
+        self.limit, self.reasons, self._lock = limit, {}, threading.Lock()
+
+    def add(self, key: str) -> int:
+        if not key:
+            return 0
+        with self._lock:
+            self.reasons[key] = self.reasons.get(key, 0) + 1
+            return self.reasons[key]
+
+    def tripped(self, key: str = "") -> bool:
+        with self._lock:
+            if key:
+                return self.limit > 0 and self.reasons.get(key, 0) >= self.limit
+            return self.limit > 0 and any(c >= self.limit for c in self.reasons.values())
+
+
+def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int, hangs: "_HangCounter | None" = None,
+             refusals: "_RefusalCounter | None" = None) -> dict:
     """gen 1 รูป: timeout ต่อครั้ง, retry อัตโนมัติถ้าไม่ได้ไฟล์, log ทุก timeout/retry; ค้างครบ MAX_HANGS = หยุด"""
     target = Path(item["output_path"])
     if item.get("base_image") and not Path(item["base_image"]).exists():
         print(f"[gen] SKIP {target.name}: base image {Path(item['base_image']).name} missing (wave 1 ไม่ผ่าน)", file=sys.stderr)
         return {"output_path": item["output_path"], "exists": target.exists(), "codex_exit": "skipped_no_base",
                 "pack_tokens": None, "attempts": 0}
-    code, tokens = None, None
+    code, tokens, reason = None, None, ""
     attempt = 0
+    last_file = gen_dir(out) / f"codex-last-{target.stem}.txt"
     for attempt in range(1, retries + 2):
         if hangs is not None and hangs.tripped:
             print(f"[gen] STOP {target.name}: codex ค้างครบ {hangs.limit} ครั้ง หยุด gen ที่เหลือ", file=sys.stderr)
             code = "aborted_hangs"
             attempt -= 1
             break
+        if refusals is not None and refusals.tripped():
+            print(f"[gen] STOP {target.name}: codex ปฏิเสธด้วยเหตุผลเดียวกันครบ {refusals.limit} ครั้ง หยุด gen ที่เหลือ",
+                  file=sys.stderr)
+            code = "aborted_refusal"
+            attempt -= 1
+            break
+        last_file.unlink(missing_ok=True)  # กันอ่านข้อความเก่าของรอบก่อนเป็นเหตุผลรอบนี้
+        err_text = ""
         try:
             proc = runner(codex_command(out, [item]), capture_output=True, text=True, timeout=timeout)
             code = proc.returncode
             tokens = parse_codex_tokens(f"{proc.stdout or ''}\n{proc.stderr or ''}")
-        except subprocess.TimeoutExpired:
+            err_text = _as_text(proc.stderr)
+        except subprocess.TimeoutExpired as exc:
             code = "TimeoutExpired"
+            err_text = _as_text(getattr(exc, "stderr", None)) or _as_text(getattr(exc, "output", None))
             if hangs is not None:
                 hangs.add()
             print(f"[gen] TIMEOUT {target.name} attempt {attempt}/{retries + 1} after {timeout}s (killed)", file=sys.stderr)
         except OSError as exc:
             code = type(exc).__name__
+            err_text = str(exc)
             print(f"[gen] ERROR {target.name} attempt {attempt}/{retries + 1}: {code}", file=sys.stderr)
         if target.exists():
+            reason = ""
             break
+        last_msg = _read_last(last_file)
+        reason = redact(last_msg)[:600]
+        print(f"[gen] FAIL {target.name} attempt {attempt}/{retries + 1} exit={code}\n"
+              f"      codex last message: {reason or '(none)'}\n"
+              f"      stderr tail: {redact(_tail(err_text)) or '(none)'}", file=sys.stderr)
+        if code != "TimeoutExpired" and last_msg and refusals is not None:
+            if refusals.add(refusal_key(last_msg)) >= refusals.limit > 0:
+                print(f"[gen] STOP {target.name}: เหตุผลเดียวกันครบ {refusals.limit} ครั้ง ไม่ retry", file=sys.stderr)
+                code = "aborted_refusal"
+                break
         if attempt <= retries:
             print(f"[gen] RETRY {target.name} (attempt {attempt + 1}/{retries + 1})", file=sys.stderr)
     return {"output_path": item["output_path"], "exists": target.exists(), "codex_exit": code,
-            "pack_tokens": tokens, "attempts": attempt}
+            "pack_tokens": tokens, "attempts": attempt, "reason": reason}
+
+
+def _as_text(v) -> str:
+    if isinstance(v, bytes):
+        return v.decode("utf-8", errors="replace")
+    return v if isinstance(v, str) else ""
 
 
 def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = None,
@@ -233,12 +328,13 @@ def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = N
         jobs.append((out, it))
     results: list[dict | None] = [None] * len(jobs)
     hangs = _HangCounter(MAX_HANGS)
+    refusals = _RefusalCounter(MAX_REFUSALS)
     with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
         # wave 1 (หรือ legacy ทั้งหมด) ก่อน แล้วค่อย wave 2: edit ต้องรอรูปฐานเกิดจริง
         for wave in sorted({j[1].get("wave", 1) for j in jobs}):
             idx = [i for i, j in enumerate(jobs) if j[1].get("wave", 1) == wave]
             tmo = edit_timeout if wave > 1 else timeout
-            done = pool.map(lambda i: _gen_one(jobs[i][0], jobs[i][1], runner, tmo, retries, hangs), idx)
+            done = pool.map(lambda i: _gen_one(jobs[i][0], jobs[i][1], runner, tmo, retries, hangs, refusals), idx)
             for i, r in zip(idx, done):
                 results[i] = r
     for r in results:
@@ -250,7 +346,7 @@ def alert_failures(results: list[dict], retries: int | None = None, notify_fn=No
     """รูปที่ล้มจนใช้ attempt ครบ (default 3 ครั้ง) -> ntfy 1 ข้อความรวม; คืนชื่อไฟล์ที่ล้ม
     (ไม่ใส่ link/token ในข้อความ)"""
     need = (GEN_RETRIES if retries is None else retries) + 1
-    failed = [r for r in results if not r["exists"] and (r.get("attempts", need) >= need or r.get("codex_exit") == "aborted_hangs")]
+    failed = [r for r in results if not r["exists"] and (r.get("attempts", need) >= need or r.get("codex_exit") in ("aborted_hangs", "aborted_refusal"))]
     names = [f"{Path(r['output_path']).parent.parent.name[:28]}/{Path(r['output_path']).name}" for r in failed]
     if names:
         if notify_fn is None:

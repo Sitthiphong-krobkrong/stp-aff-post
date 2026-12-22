@@ -40,7 +40,9 @@ locked attributes/never list ของห้องอยู่ที่ `config/
 
 ## Generation (Codex)
 
-- ถ้าไม่มี `image-generation.md` ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เอง
+- gen แบบ manual: ถ้าไม่มี `image-generation.md` ให้หยุดและแจ้ง STP; Codex ห้ามเขียน brief เอง
+- call ที่ gen_images.py ส่งมา (มี `OUTPUT:` + `PROMPT:` อยู่แล้ว) = gen ทันที ไม่ต้องอ่านไฟล์ brief/rules และไม่รัน pipeline status/queue (prompt render มาจาก image-generation.md แล้ว; ตรวจ brief ที่ฝั่ง gen_images ก่อนเรียก)
+- gen_images --run: codex ปฏิเสธเหตุผลเดียวกันครบ 2 ครั้ง (`MAX_REFUSALS`) = หยุดทั้ง run ไม่ retry; ทุกครั้งที่ล้ม log ข้อความสุดท้ายของ codex + stderr tail (ตัด link/token) ลง stderr และ `reason` ใน gen-log
 - Headless: `python3 scripts/gen_images.py --handoff <handoff.json> --run [--resume]` (`codex exec` ทีละ pack)
 - ส่ง final prompt ใน `image-generation.md` เข้า image_gen **ตามตัวอักษร** แนบ `ref-512.webp` ทุก call
 - ลำดับ: 01-hero ก่อน 1 call → 02/03/04 parallel ใน 1 ชุด; ไม่ส่ง hero เป็น reference
