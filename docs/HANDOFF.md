@@ -54,6 +54,10 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~01:50 (สลับโพสต์ที่คว่ำจาน 23 ธ.ค. 12:00 เสร็จ)
+- โพสต์ใหม่ 1396554406882557_122111368611572380 (23 ธ.ค. 12:00, ป้าย AI ติดแล้ว, callout A "ล้างจานเสร็จ ยังต้องเช็ดน้ำต่อ"); โพสต์เก่า ...122110910385572380 ลบแล้ว (STP แก้เลย 22 ธ.ค. 01:21; ตรวจ id/เวลา/unpublished ก่อนลบ); pack ใหม่ output/scheduled/2026-12-23_1200-dish-rack-ba; pack เก่าสำรอง output/.backup/dish-rack-old{,-scheduled}
+- ค้าง: STP ปักตะกร้าในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-23_1200-dish-rack-ba
+- ใบ 1 callout บรรทัด 2 "ยังต้องเช็ดน้ำต่อ" 17 ตัว เกิน lint 16: เรนเดอร์ด้วย overlay ตรงๆ ตามคำ STP; ถ้า validate/callout_lint ตีกลับให้ผ่อน lint หรือเปลี่ยนคำ; output/packs-ba/2026-12-23_1200-dish-rack ยังเป็นชุดเก่า
 ### สถานะ 22 ธ.ค. ~01:25 (สลับโพสต์มู่ลี่ 25 ธ.ค. 12:00 เสร็จ)
 - โพสต์ใหม่ 1396554406882557_122111367453572380 (25 ธ.ค. 12:00, ป้าย AI ติดแล้ว, callout A "เปิดก็แดด ปิดก็มืด"); โพสต์เก่า ...122111256273572380 ลบแล้ว (STP OK 22 ธ.ค. 01:20); pack ใหม่อยู่ output/scheduled/2026-12-25_1200-pvc-blind-ba; pack เก่าสำรองที่ output/.backup/ (pvc-blind-old, pvc-blind-old-scheduled)
 - ค้าง: STP เช็คตะกร้า Shopee ในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-25_1200-pvc-blind-ba; reel-caption ยังเป็น {LINK_V} (ไม่มีลิงก์ -V)
