@@ -3,22 +3,10 @@
 **สไตล์: Authentic Commercial UGC** — ภาพมือถือธรรมชาติ สินค้าเด่น ฉากบ้านสะอาด
 ไม่จงใจทำภาพสั่น เบลอ รก หรือสกปรก ไม่ใช้ studio/โฆษณาที่จัดเกินจริง
 
-## Room library (STP 2026-12-11 option B)
+## ฉาก
 
-ทุก pack ถ่ายใน **บ้านเดียวกัน 5 ห้อง** (living_room, kitchen, bedroom+desk, bathroom, patio) — page ดูเป็นบ้านเดียว
-- locked attributes (สีเฟอร์นิเจอร์ หน้าต่าง/ประตู ของประกอบ แสง orientation กล้อง never list) + mapping
-  `product_type -> room` อยู่ที่ `config/room_plates.json` ที่เดียว; ห้ามบรรยายห้องซ้ำใน brief.json
-- plate (รูปห้องเปล่า) อยู่ `assets/rooms/<room>.png`; ใช้ได้เมื่อ STP approve แล้วเท่านั้น (hash ใน `approved.json`)
-  - gen: `python3 scripts/pipeline.py room-plates` → ดู `assets/rooms/review.jpg` → STP OK: `room-plates --approve all`
-  - แก้ห้องเดียว: แก้ config แล้ว `room-plates --force <room>` (ของเดิมเข้า `archive/`) แล้ว approve ใหม่
-  - **สถานะ (STP 2026-12-12): plate v3 approve ครบ 5 ห้องแล้ว** (hash ใน `assets/rooms/approved.json`; commit `6246d25`)
-  - **สไตล์ plate ต้องไม่ดู AI:** ห้องบ้านจริงถ่ายด้วยมือถือ แสงธรรมดาไม่เรือง สีหม่น ผนังมีรอย ผ้ายับ มีสายชาร์จ/ของใช้เล็กน้อย ไม่สมมาตร
-    (กำหนดใน `home_style` + `global_never` ของ `config/room_plates.json`; ผล: ห้องนอนเตียง queen, ครัวมีตู้เย็น/ไมโครเวฟ, นั่งเล่นมี TV ปิดจอ, ห้องน้ำมีกระจก, patio มีเก้าอี้/ก๊อกน้ำ)
-  - **gen ทีละห้อง ไม่รันขนาน:** รัน 4 ห้องพร้อมกันกับ codex ล้มทุกห้อง; ถ้าค้างเกิน ~5 นาทีให้หยุดแล้วลองใหม่ (image_gen ค้างเป็นบางรอบ); ห้องอื่นแนบ `living_room` plate เป็น anchor
-  - ส่งรูปให้ STP ดูทีละห้อง (`open` บน Mac) ก่อน approve; archive รูปที่ถูกทิ้ง `assets/rooms/archive/` และ `review.jpg` ไม่เข้า git
-- render-brief ใส่ locked scene + never list เข้า prompt ทุก shot; ถ้า plate approve แล้วจะใส่ `**room_plate:**` ใน header
-  และ gen_images แนบ plate เป็น `-i` ทุก call คู่กับ ref-512
-- validate: room ต้องรู้จัก; `scene`/`shots` ห้ามมีคำใน never list ของห้อง (ยกเว้นคำที่เป็นตัวสินค้า เช่น LED mirror)
+ฉากต้องเป็นที่เดียวกันทั้ง 4 รูป: gen รูป 1 ก่อน แล้วรูป 2-4 แก้จากรูป 1 (edit-from-1, ดู Layout ba-v1 ด้านล่าง) ไม่ใช้ room plate;
+locked attributes/never list ของห้องอยู่ที่ `config/room_plates.json` (mapping `product_type -> room` ที่เดียว) ห้ามบรรยายห้องซ้ำใน brief.json
 
 ## Brief (Claude)
 
@@ -43,9 +31,7 @@
 - **สินค้าทำความสะอาด:** ห้องน้ำได้รับการดูแล กระเบื้อง/ยาแนวสะอาด พื้นแห้ง ห้ามมีคราบรา คราบหนัก ขยะ;
   ให้ตัวสินค้าเด่น ไม่สื่อประสิทธิภาพเกินหลักฐาน
 - **ฉากต้องเป็นที่เดียวกันทั้ง 4 รูป (STP 2026-12-11):** องค์ประกอบห้องมาจาก room library แล้ว — `scene` เขียนแค่ตำแหน่งสินค้า (zone); ห้ามเขียน shot ใดให้เพิ่มของที่ shot อื่นไม่มี (เช่น กระจก ประตู หน้าต่างต่างแบบ); ก่อนส่งรูปให้ STP เทียบทั้ง 4 ใบว่าฉากเหมือนกันทุกใบ
-- **Checklist ก่อนส่งรูปให้ STP (บังคับ):** รัน `python3 scripts/pipeline.py room-check --package <dir>` ก่อน
-  (เทียบ colour histogram/อุณหภูมิแสง กับ plate + กันเอง; flag = gen ใหม่หรือดูด้วยตาให้แน่ใจ; จับฉากหลุดหนักได้ ~60% เท่านั้น
-  สีโซฟาเพี้ยนเล็กน้อยไม่ถูกจับ จึงต้องเทียบด้วยตาต่อ) แล้วเปิดรูปทั้ง 4 ใบพร้อมกัน (combined-preview) แล้วเทียบทีละข้อ:
+- **Checklist ก่อนส่งรูปให้ STP (บังคับ):** รัน `python3 scripts/pre_qa.py --package <dir>` ก่อน (flag = gen ใหม่หรือดูด้วยตา; จับฉากหลุดหนักได้ ~60% สีเพี้ยนเล็กน้อยไม่ถูกจับ) แล้วเปิดรูปทั้ง 4 ใบพร้อมกัน (combined-preview) แล้วเทียบทีละข้อ:
   1) สี/ชนิดของเฟอร์นิเจอร์ (โซฟา โต๊ะ ฯลฯ) 2) หน้าต่าง/ประตู/ผ้าม่าน 3) ของประกอบฉาก (ต้นไม้ กระจก) 4) สัดส่วนสินค้าเทียบกัน (ด้าม ผ้า ถัง)
   5) การวางของสำรอง (กอง/กระจาย) — ใบไหนไม่ตรงให้ gen ใหม่ก่อนส่ง และบอก STP ผลเทียบเป็นข้อๆ
   เมื่อ STP ชี้ปัญหาในรูปหนึ่ง ให้ตรวจ **ทุกใบ** ในแอตทริบิวต์เดียวกัน แล้วแก้ทุกใบที่ผิดในรอบเดียว (ไม่แก้เฉพาะใบที่ถูกชี้)

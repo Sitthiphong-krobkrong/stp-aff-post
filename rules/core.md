@@ -12,26 +12,21 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
                              shortlist → gates → dedup → verify link → download ref
                              → ref-512.webp → Sub ID link + verify → skeleton product/post/brief.json
 3. QUEUE     script          pipeline.py queue --date D  (บอกว่า pack ไหนรอใคร)
-4. CAPTION   AI              เขียน caption.txt → pipeline.py lint-caption --package <dir> --sync
-                                                                     → rules/caption.md
-5. BRIEF     AI              เติม brief.json → pipeline.py render-brief --package <dir>
-                                                                     → rules/image.md
-6. IMAGE     Codex           image_gen ตาม prompt ใน image-generation.md
-7. QA        script + AI     pipeline.py room-check + qa --check-only → AI visual QA + callout → overlay.py
+4. BRIEF     AI              เลือก hook + used_for → เติม brief.json → pipeline.py render-brief --package <dir>
+                                                                     → rules/image.md + rules/hook-callout-guide.md
+5. IMAGE     Codex           gen รูป 1 ก่อน แล้ว 2-4 แก้จากรูป 1 ตาม image-generation.md (Codex gen รูปอย่างเดียว)
+6. QA        script + AI     pipeline.py qa --check-only → AI visual QA → callout 3 ชุด → STP เลือก → overlay
                                                                      → rules/qa-package.md
-8. SCHEDULE  script + STP    fb_post.py photos --package <dir> --live (ตั้งเวลา + ป้าย AI อัตโนมัติ)
-                             → ตะกร้า Shopee ขึ้นเองจาก affiliate link ใน caption (ยืนยัน 11 ธ.ค. 2026:
-                               XF36, HOMEBERG, ม่าน) ไม่ต้องปักมือ; STP สุ่มเช็คในแอป FB บนมือถือ 1-2 โพสต์/รอบ
+7. CAPTION   AI              3 ไฟล์ใช้ hook เดียวกัน: caption.txt (ลิงก์ A), reel-caption.txt (ลิงก์ -V), shopee-caption.txt
+                             → pipeline.py lint-caption --package <dir> --sync; reel_caption.py lint <pack>
+                                                                     → rules/caption.md
+8. SCHEDULE  script + STP    หลัง STP OK: fb_post.py photos --package <dir> --live (ตั้งเวลา + ป้าย AI อัตโนมัติ)
+                             → ตะกร้า Shopee ขึ้นเองจาก affiliate link ใน caption; STP สุ่มเช็คในแอป FB 1-2 โพสต์/รอบ
                              → pipeline.py mark-scheduled --date D
 8b. VIDEO    script + STP    pipeline.py video-pick --date D (VSS → video-candidate.md 1 ตัว/วัน)
-                             → STP ทำ Reels ใน Google Flow เอง, โพสต์ 22:00   → rules/video.md
-9. PUBLISH   launchd         mark-published 12:15/21:15, import-reports, check-ready 08:00
-                             (check-ready เตือนวันที่ยังไม่มี video candidate) → rules/lifecycle.md
+                             → STP ทำ Reel ใน Google Flow เอง   → rules/video.md
+9. PUBLISH   launchd         mark-published, import-reports, check-ready 08:00   → rules/lifecycle.md
 ```
-
-เขียน caption+brief ล่วงหน้า (cloud): หลัง auto-prepare รัน `pipeline.py prewrite export` -> bundle (request.json + ref.jpg ต่อ pack)
-ให้ cloud session เขียน `result.json` (caption A/B + brief) -> Mac รัน `pipeline.py prewrite apply` (lint + validate เดิมทั้งหมด, ไม่ทับของที่มีแล้วยกเว้น --force)
-เหลือแค่ gen รูป + QA ฝั่ง Mac; schema อยู่ใน request.json (`result_template`); caption ใช้ `{LINK}` ที่บรรทัดพิกัด; รายละเอียด: `docs/plans/prewrite.md`
 
 เลือกสินค้าล่วงหน้า: `pipeline.py daily-shortlist --days-ahead 3 --notify` บันทึก `output/.handoff/shortlist-<date>.json`
 ให้ STP veto ก่อน prepare (launchd 07:30 ทุกวัน)
@@ -39,11 +34,11 @@ Agent ทำงานตั้งแต่เลือกสินค้า ต�
 เวลา + token ทุกรอบ: `pipeline.py run-log --days N` (log ที่ `output/logs/run_log.jsonl`; script = 0 token,
 codex นับจาก "tokens used", null = ไม่รู้; token ของ Claude Code session ดูจาก /usage)
 
-ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (caption ทุก pack → brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack)
+ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack → caption ทุก pack)
 
 ## Daily posting cadence
 
-- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 21:00 (Asia/Bangkok) + Reels 22:00 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`
+- เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 19:30 (Asia/Bangkok) + Reel 20:30 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`
 - กำหนดหนึ่งสินค้าต่อหนึ่งรอบ และเขียนรอบเป้าหมายไว้ใน package
 - ตรวจ listing, affiliate link และ commission จากแหล่งข้อมูลจริงก่อนเลือก
 
@@ -51,7 +46,7 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 
 - ตั้งเวลาโพสต์ล่วงหน้าหลัง package ผ่าน QA เท่านั้น (fb_post.py --live ต้องได้ OK จาก STP); ห้ามเผยแพร่ทันที
 - caption ต้องมี affiliate link เสมอ (fb_post.py ไม่ยิงถ้าไม่มี)
-- image post สูงสุด 2/วัน (12:00, 21:00 เท่านั้น; Reels 22:00 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
+- image post สูงสุด 2/วัน (12:00, 19:30 เท่านั้น; Reel 20:30 แยก) และห้ามสินค้า/caption ซ้ำภายใน 14 วัน
   — fb_post.py บังคับทั้งจาก package ในเครื่องและคิว scheduled บน Page; check-ready แสดง over_limit
 - ลำดับตั้งเวลา/ตะกร้า Shopee/ป้าย AI: ดู `rules/lifecycle.md` (อ่านก่อนแตะ fb_post.py)
 - ต้องเหลือเวลาพอให้ STP ตรวจ แก้ หรือยกเลิก scheduled post ก่อนถึงเวลา

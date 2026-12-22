@@ -16,13 +16,13 @@
 
 | Step | Skill file |
 |---|---|
-| เขียน caption | `.claude/skills/stp-affiliate-caption/SKILL.md` |
+| เขียน caption (3 ไฟล์) | `.claude/skills/stp-affiliate-caption/SKILL.md` |
 | เขียน image brief | `.claude/skills/stp-image-brief/SKILL.md` |
 | Visual QA + callout | `.claude/skills/stp-qa-review/SKILL.md` |
 | เตรียม batch N วัน (scrape → pack → ตั้งเวลา) | `.claude/skills/batch-prep/SKILL.md` |
 
 ### Batch per stage (ลด handoff)
-เขียน caption **ทุก pack** (`lint-caption --sync`) → เติม brief.json **ทุก pack** (`render-brief`) → handoff Codex gen ทั้งหมด → QA + overlay **ทุก pack**
+เติม brief.json **ทุก pack** (`render-brief`) → handoff Codex gen ทั้งหมด → QA + callout + overlay **ทุก pack** → caption 3 ไฟล์ **ทุก pack** (`lint-caption --sync`)
 อย่าทำ pack A จบแล้วค่อยทำ pack B — handoff เสียเวลา
 
 ### Session + model (ลด token)
