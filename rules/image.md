@@ -48,6 +48,9 @@ locked attributes/never list ของห้องอยู่ที่ `config/
 - **REGEN:** ย้ายไฟล์เดิมเข้า `generated/archive/` เพิ่ม suffix `_v1`, `_v2` ก่อน overwrite
 - บันทึก provenance log ท้าย `image-generation.md`
 
+## เว้นที่ให้ callout (ทุก layout)
+ทุกรูปต้องมีพื้นที่ว่างข้างสินค้าพอสำหรับข้อความ 2 บรรทัด + ลูกศร สินค้าห้ามเต็มเฟรม (ที่คว่ำจานรูป 2 ข้อความทับสินค้าเพราะเหตุนี้) เขียนใน shots ให้สินค้าเล็กลงและเว้นฝั่งหนึ่งโล่ง ป้องกันตอน gen ถูกกว่าแก้ทีหลัง
+
 ## Layout ba-v1 (brief v2, ใช้เมื่อ product.json/post.json มี `layout: ba-v1`; ไม่มี = legacy กฎด้านบน)
 
 - (pack ใหม่, `gen_mode: "edit-from-1"`, template BA_EDIT1_TEMPLATE) gen 1-problem ครั้งเดียว (ไม่แนบ ref/plate, เลิกใช้ room plate) แล้ว edit 2-product / 3-in-use / 4-result จากใบ 1 ขนานกัน (แนบใบ 1 + ref-512); brief: `shots.problem`, `used_for` (สินค้าใช้ทำอะไร), `changes.product/in_use/result` (เฉพาะสิ่งที่เปลี่ยนจากใบ 1), `size_lock.relation` + `size_lock.hand_scale` เป็นความสัมพันธ์ในภาพ (เช่น "พอดีกรอบหน้าต่าง", "มือกว้างเท่า 3 ใบมู่ลี่") ห้ามใช้ cm; codex exec ปิด stdin, timeout 150 วิ, ค้างครบ 2 ครั้งหยุด gen

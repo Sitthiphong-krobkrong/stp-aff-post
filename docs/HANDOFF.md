@@ -63,6 +63,7 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
   - room plate: scripts/room_plates.py, room_check.py, config/room_plates.json, assets/rooms; brief.py, pre_qa, prepare_assets, gen_images, stage_rules ยังเรียก (layout legacy); ลบได้เมื่อ STP ยืนยันเลิก layout legacy
   - A/B: ab_variant.py, assign_variant ใน pipeline (Sub ID ช่อง 5 ของ pack ใหม่), offer_snippet, report ย้อนหลังที่อ่าน variant ต้องเก็บ parse_variant; ลบ assign/ab-report ได้ถ้าตัดสินใจช่อง 5 ของ Sub ID
   - pack 25 ธ.ค. 12:00 มู่ลี่: reel-caption มี {LINK_V} และบรรทัดแรกไม่ตรง hook FB; doctor จะ FAIL จนกว่าจะมีลิงก์ -V
+- ลูกศร (commit 5d201ec): callout ใน post.json รับ `font_scale`; pack เก่าที่ตั้ง x,y มือไว้อาจ fail callout lint ใหม่ (เช็คก่อน re-render); ที่คว่ำจานฉบับแก้เรนเดอร์แล้วแต่อยู่ใน scratchpad ของ thread ลูกศรเท่านั้น ต้องใส่ callout ลง post.json ของ pack ก่อน re-render
 - ค้างฝั่ง STP: เช็คตะกร้า Shopee ของมู่ลี่ 25 ธ.ค. 12:00 และที่คว่ำจาน 23 ธ.ค. 12:00 ในแอป FB แล้ว `fb_post.py manual-done --package <pack>`
 - ที่คว่ำจาน 23 ธ.ค. รูป 2: ข้อความทับสินค้า; thread "Fix wonky callout arrows" เรนเดอร์ฉบับแก้ แต่ก่อนแทนโพสต์จริงต้องรอ STP และทำก่อน 23 ธ.ค. 12:00
 - Reel มู่ลี่: ต้องมีลิงก์ -V (offer_snippet.py --videos) และ rclone gdrive ต้อง reconnect (`rclone config reconnect gdrive:`)
