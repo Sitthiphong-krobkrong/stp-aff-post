@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-23T00:13+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-23T00:32+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -12,22 +12,19 @@
  M data/ab_state.json
  M data/fb_insights.json
  M data/tune_pending.json
- M docs/HANDOFF.md
- M rules/qa-package.md
- M scripts/build_pack.py
- M tests/test_build_pack.py
 ```
 - unpushed:
 ```
-5680836 docs: trim handoff, add token plan rules and context measurement
-6e4b9ed chore: keep handoff short and warn above 8 KB
-c75d11f feat: add build-pack command from brief to preview sheet
+af14645 feat: limit auto_gen headless tools to reduce starting context
+60df523 docs: record context measurements and schedule-batch usage
+573d8f9 feat: add schedule-batch command to schedule, label and verify posts
+c8327d4 fix: recover lost posts before the daily limit check and mask tokens in errors
 ```
 - recent commits:
 ```
-5680836 docs: trim handoff, add token plan rules and context measurement
-6e4b9ed chore: keep handoff short and warn above 8 KB
-c75d11f feat: add build-pack command from brief to preview sheet
+af14645 feat: limit auto_gen headless tools to reduce starting context
+60df523 docs: record context measurements and schedule-batch usage
+573d8f9 feat: add schedule-batch command to schedule, label and verify posts
 ```
 
 ### Pipeline status
@@ -54,7 +51,9 @@ c75d11f feat: add build-pack command from brief to preview sheet
 
 ### งานค้าง (ตามลำดับ)
 1. 2 pack ของ 27 ธ.ค. (รอ STP เลือกสินค้า: output/.handoff/shortlist-2026-12-27.png) ใช้ flow ใหม่ แล้ววัดเทียบตารางเป้า (15 นาที)
-2. context วัดแล้ว (ไฟล์แผน "ผลวัดรอบ 2"); รอ STP: ใส่ `--tools` ใน auto_gen (~46k > ~12k); `schedule-batch --live` ยังไม่เคยยิงจริง รอบแรกให้ดูผลใน Business Suite
+2. context วัดแล้ว (ไฟล์แผน "ผลวัดรอบ 2"); auto_gen จำกัด tool เหลือ Bash,Read,Edit,Write แล้ว (coordinator เลือก 23 ธ.ค.) คุณภาพยังไม่พิสูจน์จนกว่าจะรัน pack 27 ธ.ค.; กลับแบบเดิม `AUTO_GEN_FULL_TOOLS=1` ใน .env
+   - เช็คตอนลอง: `pipeline.py rules <stage>` ยาวเกิน Bash output (38 KB โดนตัด) ต้องดูว่า headless อ่านครบ (เป็นมาก่อนแล้ว)
+   - `schedule-batch --live` ยังไม่เคยยิงจริง รอบแรกเช็คใน Business Suite; push รอ STP
 3. pre_qa flag รูป 26 ธ.ค. ที่ STP ผ่านแล้ว (room ใบ 3 ทั้ง 2 pack, near_duplicate มะละกอใบ 4): build-pack หยุดให้ดูรูป ไม่ gen เอง (coordinator เลือก 23 ธ.ค.); เกณฑ์ pre_qa ยังไม่ปรับ
 4. เช็คตะกร้า 25 ธ.ค. 2 โพสต์ (มู่ลี่, เสื่อโยคะ) ยังไม่มีบันทึกว่าเช็ค; 23 ธ.ค. 12:00 และ 26 ธ.ค. STP เช็คแล้ว OK
 5. pvc-blind 25 ธ.ค. validate-queue FAIL (reel-caption {LINK_V} ว่าง); rclone gdrive token หมดอายุ (`rclone config reconnect gdrive:`); folder Reels ยังไม่วาง

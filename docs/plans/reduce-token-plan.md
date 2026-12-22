@@ -155,7 +155,7 @@ pipeline.py build-pack <pack...>   (ชื่อชั่วคราว)
 
 - ปิด connector เพิ่มได้ไม่กี่พัน ไม่คุ้มเท่าเปลี่ยนที่รัน
 - ขั้นที่ไม่ต้องคุย (brief, caption, QA + callout) รัน headless ได้จริง: `auto_gen.py` ทำอยู่แล้ว (ยังไม่เคยลองกับ pack ใหม่ใน flow นี้)
-- ข้อเสนอรอ STP: เพิ่ม `--tools "Bash,Read,Edit,Write"` ใน `auto_gen.run_claude` (ตรงกับ `AI_TOOLS` เดิม) เริ่มที่ ~12k แทน ~46k; ต้องลองกับ pack จริง 1 รอบว่าคุณภาพไม่ตก
+- ทำแล้ว (coordinator เลือก 23 ธ.ค.): `auto_gen.run_claude` ใส่ `--tools "Bash,Read,Edit,Write"`; กลับแบบเดิม `AUTO_GEN_FULL_TOOLS=1`; คุณภาพยังไม่พิสูจน์จนกว่าจะรัน pack 27 ธ.ค.
 
 ## คำสั่งตั้งเวลา (ทำแล้ว 23 ธ.ค.)
 
