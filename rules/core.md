@@ -44,6 +44,13 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 - **Gate งบ token/เวลา (วางแผนไว้ ยังไม่เปิดใช้ ยังไม่มีโค้ด):** เช็คหลังจบแต่ละ step; ใช้ถึง 80% ของ cap = เตือน; ถึง 100% = หยุดแล้วถาม STP
   cap เวลา = 15 นาทีต่อ 2 pack; cap token = ตัวเลขที่วัดจริงของ 2 pack วันที่ 26 ธ.ค. + 20% (ยังไม่มีตัวเลข: วัดด้วย `pipeline.py run-log` / `scripts/usage_log.py`)
 
+## ตัด session หลัง brief (แผนลด token ข้อ 1)
+
+- Session A: หาสินค้า > การ์ดเรื่อง > STP OK คำ > offer > brief > เขียน handoff (ไม่เกิน 15 บรรทัด ชี้ path ของ pack ไม่ลอกเนื้อหา)
+- Session B: `build-pack` > ดูแผ่นรวม > แก้ > ตั้งเวลา (หลัง STP OK)
+- แก้หลัง STP ดูรูปเกิน 1 รอบ หรือ context เกิน 150k = เปิด session ใหม่
+- `docs/HANDOFF.md` ไม่เกิน 8 KB: เฉพาะสถานะปัจจุบัน + งานค้าง (ของเก่าดูจาก git history)
+
 ## Daily posting cadence
 
 - เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 19:30 (Asia/Bangkok) + Reel 20:30 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`

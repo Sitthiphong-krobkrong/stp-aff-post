@@ -8,6 +8,16 @@
 - **ห้ามสร้าง `combined-preview-with-callouts.png`** เด็ดขาด
 - test assembly: ใช้ `--output output/research/image-tests/<test-name>` เท่านั้น
 
+## คำสั่งเดียวหลังได้ brief (แผนลด token ข้อ 3, 4)
+
+- `.venv/bin/python scripts/pipeline.py build-pack <pack...>`: caption lint > gen ใบที่ขาด > pre_qa > callout > dry-run > preview แผ่นเดียว;
+  ไม่ยิง FB; ผลไม่เกิน 15 บรรทัด รายละเอียดใน log ที่พิมพ์ให้
+- ต้องมีก่อน: `caption.txt`, `image-generation.md`, offer evidence และ callout (`callout-options.json` ที่มี `recommended` ใช้คำที่ STP OK
+  หรือ `post.json image_callouts`); pack ที่ตั้งเวลาแล้วคำสั่งจะไม่แตะ
+- `--no-gen` = ห้ามเรียก Codex; pre_qa flag แล้วเปิดใบนั้นดู รับได้ = `--no-gen --accept-pre-qa`
+- ดูรูปครั้งเดียวต่อ pack: ดูแผ่นรวม 4 ใบ เปิดใบเต็มเฉพาะใบที่สงสัย
+  checklist: ฉาก/กล้องเดียวกัน, จำนวนของเท่ากัน, คำตรงกับภาพ, ผลลัพธ์รูป 3 = รูป 4 (เส้น รอยพับ ปริมาณ), ลูกศรชี้ถูก, ข้อความไม่ทับสินค้า
+
 ## Overlay
 
 - หลัง QA ผ่าน: เขียน `image_callouts` ใน `post.json` → `scripts/overlay.py --package <dir>`

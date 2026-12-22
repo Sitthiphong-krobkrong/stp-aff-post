@@ -6,6 +6,9 @@
   → STP paste ใน Console ของ affiliate.shopee.co.th (~40 วิ) → `offer-scrape-<date>.json` มี products (รวม rating)
   + backfill rating สินค้าเก่า + Sub ID link ของตัวที่ผ่าน gate เบื้องต้น
   → `run_scrape.py --import <file>` แล้ว `browser_link.py --apply <file> --package <dir>`
+- วาง snippet ครั้งเดียวต่อ batch: ใส่ตัวหลัก + ตัวสำรอง 2 ตัวใน `--force` รอบแรก ให้ได้สต็อก ราคา ลิงก์ พร้อมกัน
+  (ลิงก์ -V สร้างเฉพาะ pack ที่ `video_recommended`/`reel_planned` snippet ยังไม่ทำให้ตัวสำรองเอง)
+- ค้นด้วยคำสั้น (ชื่อไทยยาวค้นไม่เจอ); เช็คสต็อกและรูปหน้าร้านก่อนเขียนการ์ดเรื่อง
 - ห้ามยิง GraphQL ด้วย cookie/headless (โดน anti-bot); prepare ข้ามขั้นนี้เป็น default (`STP_COOKIE_LINK=1` เพื่อลองทางเดิม)
 - ข้าม commission gate รายตัวได้เมื่อ STP สั่งเท่านั้น: `config/gate_override.json` (ใส่วันที่ + เหตุผล)
 - ทางเดิม: ใช้ Shopee Affiliate session แบบเบื้องหลัง ดึงสินค้า+รูป+link
