@@ -14,7 +14,9 @@
   ไม่ยิง FB; ผลไม่เกิน 15 บรรทัด รายละเอียดใน log ที่พิมพ์ให้
 - ต้องมีก่อน: `caption.txt`, `image-generation.md`, offer evidence และ callout (`callout-options.json` ที่มี `recommended` ใช้คำที่ STP OK
   หรือ `post.json image_callouts`); pack ที่ตั้งเวลาแล้วคำสั่งจะไม่แตะ
-- `--no-gen` = ห้ามเรียก Codex; pre_qa flag แล้วเปิดใบนั้นดู รับได้ = `--no-gen --accept-pre-qa`
+- `--no-gen` = ห้ามเรียก Codex
+- pre_qa flag ใน build-pack = หยุด + พิมพ์แผ่นรูปกับเหตุผล ไม่ gen ใหม่เอง (ต่างจาก auto_gen): ดูแล้วรับได้ = `--accept-pre-qa`;
+  ไม่รับ = ย้ายใบนั้นเข้า `images/archive/` แล้วรัน build-pack ใหม่ (gen เฉพาะใบที่ขาด)
 - ดูรูปครั้งเดียวต่อ pack: ดูแผ่นรวม 4 ใบ เปิดใบเต็มเฉพาะใบที่สงสัย
   checklist: ฉาก/กล้องเดียวกัน, จำนวนของเท่ากัน, คำตรงกับภาพ, ผลลัพธ์รูป 3 = รูป 4 (เส้น รอยพับ ปริมาณ), ลูกศรชี้ถูก, ข้อความไม่ทับสินค้า
 

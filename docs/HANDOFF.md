@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-23T00:12+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-23T00:13+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -13,20 +13,21 @@
  M data/fb_insights.json
  M data/tune_pending.json
  M docs/HANDOFF.md
- M docs/plans/reduce-token-plan.md
- M rules/core.md
  M rules/qa-package.md
- M rules/select.md
- M scripts/handoff.py
- M scripts/pipeline.py
-... (+3 lines, run the command for full output)
+ M scripts/build_pack.py
+ M tests/test_build_pack.py
 ```
-- unpushed: (none/unknown)
+- unpushed:
+```
+5680836 docs: trim handoff, add token plan rules and context measurement
+6e4b9ed chore: keep handoff short and warn above 8 KB
+c75d11f feat: add build-pack command from brief to preview sheet
+```
 - recent commits:
 ```
-458cc0b docs: handoff mark codex fix done and 26 Dec posts scheduled
-1654172 docs: add goal and quality targets to token reduction plan
-45422c8 docs: save token reduction plan and link it as first open item in handoff
+5680836 docs: trim handoff, add token plan rules and context measurement
+6e4b9ed chore: keep handoff short and warn above 8 KB
+c75d11f feat: add build-pack command from brief to preview sheet
 ```
 
 ### Pipeline status
@@ -54,7 +55,7 @@
 ### งานค้าง (ตามลำดับ)
 1. 2 pack ของ 27 ธ.ค. (รอ STP เลือกสินค้า: output/.handoff/shortlist-2026-12-27.png) ใช้ flow ใหม่ แล้ววัดเทียบตารางเป้า (15 นาที)
 2. ปิด connector/plugin ที่ repo นี้ไม่ใช้ (ถาม STP ก่อน)
-3. pre_qa flag รูป 26 ธ.ค. ที่ STP ผ่านแล้ว (room ใบ 3 ทั้ง 2 pack, near_duplicate มะละกอใบ 4) build-pack จะ gen ใหม่ 1 รอบตามกฎเดิม: ดูว่าจะปรับเกณฑ์ไหม
+3. pre_qa flag รูป 26 ธ.ค. ที่ STP ผ่านแล้ว (room ใบ 3 ทั้ง 2 pack, near_duplicate มะละกอใบ 4): build-pack หยุดให้ดูรูป ไม่ gen เอง (coordinator เลือก 23 ธ.ค.); เกณฑ์ pre_qa ยังไม่ปรับ
 4. เช็คตะกร้า 25 ธ.ค. 2 โพสต์ (มู่ลี่, เสื่อโยคะ) ยังไม่มีบันทึกว่าเช็ค; 23 ธ.ค. 12:00 และ 26 ธ.ค. STP เช็คแล้ว OK
 5. pvc-blind 25 ธ.ค. validate-queue FAIL (reel-caption {LINK_V} ว่าง); rclone gdrive token หมดอายุ (`rclone config reconnect gdrive:`); folder Reels ยังไม่วาง
 6. merge feat/ba-brief-v2 เข้า main รอ STP OK; bug สถิติคลิก FB เป็น 0; self_clicks ยังไม่ทำ; Reel มู่ลี่
@@ -66,5 +67,5 @@
 - test/script ใช้ `.venv/bin/python` (`python3` ของ brew ไม่มี numpy/pytest); ถาม STP ก่อน push ทุกครั้ง
 
 ### คำถามที่ยังรอ STP
-- ดูข้อ 2, 3 ของงานค้าง
+- ข้อ 2 (ปิด figma, postman, computer-use) และ push: coordinator ถาม STP ใน project chat
 <!-- MANUAL:END -->
