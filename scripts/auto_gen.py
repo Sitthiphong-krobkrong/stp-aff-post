@@ -32,11 +32,16 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.notify import load_env_value
+
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "output" / "logs" / "auto_gen.jsonl"
 AI_MODEL = os.environ.get("AUTO_GEN_MODEL", "sonnet")
 AI_TIMEOUT_S = int(os.environ.get("AUTO_GEN_AI_TIMEOUT_S", "1500"))
 AI_TOOLS = "Read Edit Write Bash(python3:*) Bash(ls:*) Bash(cat:*)"
+# โหลดเฉพาะ tool ที่ stage ใช้ (ไม่มี skill/agent list): context ตอนเริ่ม ~46k -> ~12k
+# กลับแบบเดิม: ใส่ AUTO_GEN_FULL_TOOLS=1 ใน .env หรือ env จริง
+AI_TOOLSET = "Bash,Read,Edit,Write"
 
 CAPTION_BRIEF_PROMPT = """เขียน caption + brief.json ให้ pack ต่อไปนี้ (ทุก pack ในรอบเดียว ทำทีละ stage: caption ทุก pack ก่อน แล้ว brief ทุก pack):
 {packs}
@@ -88,6 +93,8 @@ def run_claude(prompt: str, label: str, *, timeout: int | None = None) -> dict:
     """headless claude session ใหม่ 1 ครั้ง (Sonnet) — คืน {ok, seconds, usage, result}; ไม่ raise"""
     argv = ["claude", "-p", prompt, "--model", AI_MODEL, "--permission-mode", "acceptEdits",
             "--allowedTools", AI_TOOLS, "--output-format", "json"]
+    if load_env_value("AUTO_GEN_FULL_TOOLS", ROOT / ".env") != "1":
+        argv += ["--tools", AI_TOOLSET]
     t0 = time.time()
     try:
         proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=timeout or AI_TIMEOUT_S)
