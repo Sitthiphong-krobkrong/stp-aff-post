@@ -104,18 +104,13 @@ def text_files(pack: Path) -> dict[str, str]:
 
 
 def short_reel_caption(caption: str, vlink: str) -> str:
-    """FB Reels แบบสั้น: hook + จุดเด่น 1 บรรทัด + hashtag <=3 + ลิงก์ -V (ไม่มีลิงก์ = เตือนด้านบน); ไม่ raise"""
-    lines = [l.strip() for l in caption.splitlines() if l.strip()]
-    if not lines:
-        return ""
-    hook = lines[0]
-    tags = next((l for l in reversed(lines) if l.startswith("#")), "#STPPicks")
-    tags = " ".join([t for t in tags.split() if t.lower() != "#shopeeaffiliate"][:3]) or "#STPPicks"
-    detail = next((l for l in lines[1:] if not l.startswith("#") and "http" not in l and not l.startswith("พิกัด")), "")
-    body = "\n\n".join(x for x in (hook, detail.lstrip("• "), tags) if x)
-    if not vlink:
-        return "(ยังไม่มีลิงก์ -V: รัน offer_snippet.py --videos ก่อนโพสต์ Reels)\n\n" + body + "\n"
-    return f"{body}\nพิกัดสินค้า: {vlink}\n"
+    """FB Reels แบบสั้น (format อยู่ที่ scripts/reel_caption.py): hook + เนื้อหา 1 บรรทัด + hashtag + ลิงก์ -V
+    ไม่มีลิงก์ = เตือนด้านบน + เว้น {LINK_V}; ไม่ raise"""
+    from scripts.reel_caption import build_reel_caption
+    body = build_reel_caption(caption, vlink)
+    if body and not vlink:
+        return "(ยังไม่มีลิงก์ -V: รัน offer_snippet.py --videos ก่อนโพสต์ Reels)\n\n" + body
+    return body
 
 
 def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:

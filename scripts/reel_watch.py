@@ -188,14 +188,9 @@ def _pack_caption(pack: Path) -> str:
 
 
 def shopee_text(pack: Path, prod: dict) -> str:
-    """CAPTION สั้น (hook + hashtag, ไม่ใส่ลิงก์: Shopee Video ไม่ใช้ Sub ID) / SEARCH / LINK ตามรูปแบบไฟล์เดิม"""
-    lines = [l.strip() for l in _pack_caption(pack).splitlines() if l.strip()]
-    hook = lines[0] if lines else str(prod.get("product_name") or prod.get("name") or "")
-    tags = next((l for l in reversed(lines) if l.startswith("#")), "#STPPicks")
-    tags = " ".join(t for t in tags.split() if t.lower() != "#shopeeaffiliate") or "#STPPicks"
-    shop, item = str(prod.get("shop_id") or ""), str(prod.get("item_id") or "")
-    link = f"https://shopee.co.th/product/{shop}/{item}" if shop and item else ""
-    return f"CAPTION:\n{hook} {tags}\n\nSEARCH:\n{prod.get('name') or prod.get('product_name') or ''}\n\nLINK:\n{link}\n"
+    """CAPTION (hook + hashtag, ไม่ใส่ลิงก์) / SEARCH (ชื่อ listing) / LINK (URL สินค้า) — format อยู่ที่ scripts/reel_caption.py"""
+    from scripts.reel_caption import build_shopee_caption
+    return build_shopee_caption(_pack_caption(pack), prod)
 
 
 def facebook_text(pack: Path) -> tuple[str | None, str]:
