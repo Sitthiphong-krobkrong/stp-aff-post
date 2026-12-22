@@ -41,6 +41,12 @@ a5f1961 docs: update session handoff
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### 23 ธ.ค. ~06:45 แก้โค้ด 3 จุด (commit ในเครื่อง ยังไม่ push; STP สั่ง "ทั้งหมด")
+- dashboard โชว์ "ไม่มีข้อมูล" แทน 0 คลิก (dashboard ยังไม่เคย deploy, .env ไม่มี DASH_URL)
+- gen_images ต่อคำ callout จาก words-ok.json เข้า prompt ของรูปนั้น + สั่งห้ามเขียนตัวหนังสือ; dry-run บนสำเนา pack แล้ว ผลกับรูปจริงรอวัดที่ pack 27 ธ.ค.
+- 21:00 ตั้งใหม่ไม่ได้; pack _2100 ที่อยู่บน FB แล้ว (23, 24 ธ.ค.) ยังผ่าน validate-queue; launchd mark-published รอบ 21:15 ยังไม่แตะ เอาออกได้หลัง 24 ธ.ค. ถ้า STP OK
+- ข้อ "dashboard_sync ยังอาจนับเป็น 0" และข้อเสนอ 21:00 / callout ด้านล่างทำแล้ว
+
 ### 23 ธ.ค. ~01:10 สถิติคลิก + ด่านก่อน gen/โพสต์ (push แล้วถึง acc290c บน feat/ba-brief-v2)
 - คลิกที่ไม่มีข้อมูลแสดง "ไม่มีข้อมูล" ไม่ใช่ 0; ต้อง export Click report ใหม่ (ใน click-reports/ มีถึง 9 ธ.ค.); รายงานดึงคลิกลิงก์ FB ได้
 - ก่อน gen: `pipeline.py approve-words --package <pack> --line ... x4`; ก่อน --live: `pipeline.py approve-images <pack...>` + สต็อกไม่เกิน 24 ชม. (ของเก่าด้านล่างเรื่อง "ข้อเสนอรอ STP" 2 ข้อแรกกับ bug คลิกเป็น 0 ทำแล้ว)
