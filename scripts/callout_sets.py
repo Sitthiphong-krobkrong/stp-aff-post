@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.callout_lint import lint_hook, lint_text, load_config
 from scripts.pack_layout import gen_dir, image_names
+from scripts.overlay import CalloutPlacementError
 from scripts.pre_qa import changed_region
 
 OPTIONS = "callout-options.json"
@@ -163,7 +164,7 @@ def _render_set(pkg: Path, callouts: dict, dst: Path) -> list[Path]:
     from scripts.overlay import overlay_callouts
     dst.mkdir(parents=True, exist_ok=True)
     gen = gen_dir(pkg)
-    return [overlay_callouts(gen / n, c, dst / n) for n, c in callouts.items()]
+    return [overlay_callouts(gen / n, c, dst / n) for n, c in callouts.items()]   # CalloutPlacementError ให้ caller จับ
 
 
 def make_options_preview(pkg: Path, tmp: Path | None = None, cell: int = 320) -> dict:
@@ -181,7 +182,13 @@ def make_options_preview(pkg: Path, tmp: Path | None = None, cell: int = 320) ->
         for label, entries in sets.items():
             callouts, errors = build_set(pkg, entries, meta=True, is_recommended=(label == rec))
             result[label] = {"ok": not errors, "errors": errors}
-            paths = _render_set(pkg, callouts, Path(td) / label) if len(callouts) == len(names) else []
+            paths: list[Path] = []
+            if len(callouts) == len(names):
+                try:
+                    paths = _render_set(pkg, callouts, Path(td) / label)
+                except CalloutPlacementError as e:
+                    errors.append(str(e))
+                    result[label] = {"ok": False, "errors": errors}
             rows.append(paths)
         sheet = Image.new("RGB", (cell * len(names), cell * len(rows)), "white")
         for r, paths in enumerate(rows):
@@ -205,16 +212,19 @@ def apply_set(pkg: Path, label: str) -> dict:
     if errors:
         return {"ok": False, "errors": errors}
     gen = gen_dir(pkg)
-    for name, items in callouts.items():
-        with Image.open(gen / name) as im:
-            w, h = im.size
-            font = overlay._find_arrow_font(int(min(w, h) * 0.056))
-            for c in items:
-                avoid = [(a[0] * w, a[1] * h, a[2] * w, a[3] * h) for a in c.get("avoid") or []]
-                cx, cy = overlay.auto_place_text(im.convert("RGBA"), c["text"], int(c["tx"] * w), int(c["ty"] * h), font, avoid or None)
-                c["x"], c["y"] = round(cx / w, 3), round(cy / h, 3)
-                c.pop("auto", None)
-                c.pop("avoid", None)
+    try:
+        for name, items in callouts.items():
+            with Image.open(gen / name) as im:
+                w, h = im.size
+                font = overlay._find_arrow_font(int(min(w, h) * 0.056))
+                for c in items:
+                    avoid = [(a[0] * w, a[1] * h, a[2] * w, a[3] * h) for a in c.get("avoid") or []]
+                    cx, cy = overlay.auto_place_text(im.convert("RGBA"), c["text"], int(c["tx"] * w), int(c["ty"] * h), font, avoid or None)
+                    c["x"], c["y"] = round(cx / w, 3), round(cy / h, 3)
+                    c.pop("auto", None)
+                    c.pop("avoid", None)
+    except CalloutPlacementError as e:
+        return {"ok": False, "errors": [f"{name}: {e}"]}
     post_path = pkg / "post.json"
     post = json.loads(post_path.read_text(encoding="utf-8")) if post_path.exists() else {}
     post["image_callouts"] = callouts
