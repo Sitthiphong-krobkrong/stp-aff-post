@@ -28,9 +28,9 @@ from scripts.product_type import type_key
 from scripts.sub_id import sub_id_problem
 
 TZ = ZoneInfo("Asia/Bangkok")
-POST_TIMES = ("12:00", "21:00")  # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
-ALLOWED_TIMES = ("12:00", "19:30", "21:00")  # 19:30 แทน slot เย็น 21:00 ได้
-EVENING_ALIASES = {"21:00": ("21:00", "19:30")}
+POST_TIMES = ("12:00", "19:30")  # image posts สูงสุด 2/วัน (Reel 20:30 แยก)
+ALLOWED_TIMES = ("12:00", "19:30", "21:00")  # 21:00 = pack เก่า (ชื่อโฟลเดอร์ _2100) ที่ตั้งเวลาไว้แล้ว
+EVENING_ALIASES = {"19:30": ("19:30", "21:00")}   # pack เก่า _2100 นับเป็น slot เย็น
 REPOST_DAYS = 14
 COOKIE_WARN_DAYS = 5
 HEARTBEAT_MAX_HOURS = 26
@@ -116,7 +116,7 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
     """ตรวจกฎทั้งคิว (ready + scheduled) — คืนเฉพาะ FAIL/WARN; ว่าง = ผ่านหมด
 
     กฎ: เวลา 12:00/21:00, <=2 image posts/วัน, Sub ID ต้องมี item ID ตรง pack, caption มี affiliate link,
-    ห้าม item ซ้ำ/caption ซ้ำใน 14 วัน (รวม published), ห้าม product_type ซ้ำในคิว, A/B อย่างละ 1 ต่อวัน
+    ห้าม item ซ้ำ/caption ซ้ำใน 14 วัน (รวม published), ห้าม product_type ซ้ำในคิว (เลิกบังคับ A/B 1 คู่ต่อวัน ตั้งแต่ 18 ธ.ค.)
     """
     today = today or datetime.now(TZ).date()
     packs, out = _load_packs(root)
@@ -165,12 +165,6 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
         dup_slot = sorted({s for s in slots if slots.count(s) > 1})
         if dup_slot:
             out.append(Finding(FAIL, "queue", f"{d}: slot ซ้ำ {', '.join(dup_slot)}"))
-        if len(ps) == 2:
-            variants = [parse_variant(str(p.product.get("sub_id", ""))) for p in ps]
-            if None in variants:
-                out.append(Finding(WARN, "ab", f"{d}: Sub ID ไม่มี variant -A/-B (ข้ามการเช็ค A/B)"))
-            elif sorted(variants) != ["A", "B"]:
-                out.append(Finding(FAIL, "ab", f"{d}: ต้องมี A 1 + B 1 ต่อวัน (ได้ {variants[0]}/{variants[1]})"))
 
     # repost ใน 14 วัน: item ซ้ำ + caption ซ้ำ เทียบ queue กับ queue/published (pack ที่ active เท่านั้นเป็นฝั่งซ้าย)
     reported: set[frozenset] = set()
@@ -308,7 +302,7 @@ def check_launchd(root: Path, platform: str | None = None, labels_fn=_launchctl_
 
 
 def check_horizon(root: Path, days: int, today: date | None = None) -> list[Finding]:
-    """ทุก slot (12:00/21:00) ของ N วันข้างหน้าต้องมี pack — วัน +1/+2 ขาด = FAIL, ไกลกว่านั้น = WARN"""
+    """ทุก slot (12:00/19:30) ของ N วันข้างหน้าต้องมี pack — วัน +1/+2 ขาด = FAIL, ไกลกว่านั้น = WARN"""
     today = today or datetime.now(TZ).date()
     names = [p.name for sub in ("ready-to-post", "scheduled") for p in ((root / "output" / sub).iterdir() if (root / "output" / sub).is_dir() else [])]
     out: list[Finding] = []

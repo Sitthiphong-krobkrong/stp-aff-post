@@ -97,7 +97,7 @@ def _run_prepare(root: Path, pool: list, count: int, mode: str = "first_sale") -
 
 
 # ---------------------------------------------------------------------------
-# 1. prepare default — ไม่ส่ง count → เลือก 2 ชุด post_times = ["12:00", "21:00"]
+# 1. prepare default — ไม่ส่ง count → เลือก 2 ชุด post_times = ["12:00", "19:30"]
 # ---------------------------------------------------------------------------
 
 class PrepareDefaultCountTests(unittest.TestCase):
@@ -114,7 +114,7 @@ class PrepareDefaultCountTests(unittest.TestCase):
         self.assertEqual(handoff["product_count"], 2)
         self.assertEqual(len(handoff["products"]), 2)
 
-    def test_default_post_times_are_12_and_21(self):
+    def test_default_post_times_are_12_and_1930(self):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -124,7 +124,7 @@ class PrepareDefaultCountTests(unittest.TestCase):
             ]
             handoff = _run_prepare(root, pool, count=2, mode="first_sale")
 
-        self.assertEqual(handoff["post_times"], ["12:00", "21:00"])
+        self.assertEqual(handoff["post_times"], ["12:00", "19:30"])
 
     def test_first_product_gets_1200_slot(self):
         import tempfile
@@ -138,7 +138,7 @@ class PrepareDefaultCountTests(unittest.TestCase):
 
         self.assertEqual(handoff["products"][0]["target_post_time"], "12:00")
 
-    def test_second_product_gets_2100_slot(self):
+    def test_second_product_gets_1930_slot(self):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -148,7 +148,7 @@ class PrepareDefaultCountTests(unittest.TestCase):
             ]
             handoff = _run_prepare(root, pool, count=2, mode="first_sale")
 
-        self.assertEqual(handoff["products"][1]["target_post_time"], "21:00")
+        self.assertEqual(handoff["products"][1]["target_post_time"], "19:30")
 
 
 # ---------------------------------------------------------------------------
@@ -229,7 +229,7 @@ class InsufficientCandidatesTests(unittest.TestCase):
             handoff = _run_prepare(root, pool, count=2, mode="first_sale")
 
         self.assertEqual(handoff["post_times"], ["12:00"])
-        self.assertNotIn("21:00", handoff["post_times"])
+        self.assertNotIn("19:30", handoff["post_times"])
 
     def test_empty_pool_gives_0_products(self):
         import tempfile
@@ -308,8 +308,8 @@ class LatestSnapshotWinsTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class PostTimesConstantTests(unittest.TestCase):
-    def test_post_times_are_12_and_21(self):
-        self.assertEqual(pipeline.POST_TIMES, ["12:00", "21:00"])
+    def test_post_times_are_12_and_1930(self):
+        self.assertEqual(pipeline.POST_TIMES, ["12:00", "19:30"])
 
     def test_post_times_has_exactly_2_slots(self):
         self.assertEqual(len(pipeline.POST_TIMES), 2)

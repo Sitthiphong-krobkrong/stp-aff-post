@@ -13,7 +13,7 @@ import csv
 import json
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -31,7 +31,9 @@ VIEW_METRICS = ("post_media_view", "post_impressions_unique")
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
 _SUB_COL = ("sub_id", "sub id", "subid")
 VIDEO_CREDITS = 50  # Google Flow credit ต่อคลิป (STP 11 ธ.ค.) — override ได้ด้วย product.json "video_credits"
-VIDEO_SLOT = (22, 0)  # Reels 22:00 วันเดียวกับ pack
+VIDEO_SLOT = (20, 30)  # Reel 20:30 วันเดียวกับ pack (ตั้งแต่ 22 ธ.ค. 2026)
+VIDEO_SLOT_OLD = (22, 0)  # pack ก่อน 22 ธ.ค. 2026 โพสต์ Reel 22:00 — report ย้อนหลังต้องเทียบเวลาเดิม
+VIDEO_SLOT_CHANGE = date(2026, 12, 22)
 _MIN_PER_ARM = 30  # click ต่อ variant ที่ถือว่าเริ่มพอดูทิศทาง (ไม่ใช่ significance)
 
 
@@ -68,7 +70,7 @@ def load_posts(root: Path = ROOT, now: datetime | None = None, days: int = 7) ->
                 # Reels ของ pack นี้ (ตั้งเวลาแล้ว + มีลิงก์ -V) — นับ credit และเวลาโพสต์วิดีโอ
                 "reel": bool((post.get("fb_scheduled") or {}).get("reel")) and parse_variant(str(prod.get("video_sub_id") or "")) == "V",
                 "video_credits": float(prod.get("video_credits") or VIDEO_CREDITS),
-                "video_when": when.replace(hour=VIDEO_SLOT[0], minute=VIDEO_SLOT[1]),
+                "video_when": when.replace(**dict(zip(("hour", "minute"), VIDEO_SLOT if when.date() >= VIDEO_SLOT_CHANGE else VIDEO_SLOT_OLD))),
             })
     return sorted(out, key=lambda p: p["when"])
 

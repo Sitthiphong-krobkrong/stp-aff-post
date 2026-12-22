@@ -218,7 +218,7 @@ def check_ready(
         d = (today + timedelta(days=offset)).isoformat()
         report[d] = {}
         for t in post_times:
-            alts = ("21:00", "19:30") if t == "21:00" else (t,)   # 19:30 นับเป็น slot เย็น
+            alts = ("19:30", "21:00") if t == "19:30" else (t,)   # pack เก่า _2100 นับเป็น slot เย็น
             found = [n for n in names if any(n.startswith(f"{d}_{a.replace(':', '')}-") for a in alts)]
             report[d][t] = found
             if not found:

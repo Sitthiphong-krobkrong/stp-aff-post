@@ -78,7 +78,7 @@ def test_no_change_cannot_apply(tmp_path):
 
 
 def test_hook_plan_deterministic_and_exploring():
-    act = {"hook_mix": {"a": 0.8, "b": 0.2}, "slot_best": "21:00"}
+    act = {"hook_mix": {"a": 0.8, "b": 0.2}, "slot_best": "19:30"}
     assert t.hook_plan(2, 100, act) == t.hook_plan(2, 100, act)
     seen = {x for d in range(200) for x in t.hook_plan(2, d, act)}
     assert seen == {"a", "b"}  # exploration: b ยังออก
@@ -88,7 +88,7 @@ def test_hook_plan_deterministic_and_exploring():
 def test_slot_winner_sets_slot_best():
     posts = []
     for i in range(8):
-        posts.append({"folder": f"x{i}", "slot": "21:00", "views": 400, "clicks": 4, "hook_type": "a"})
+        posts.append({"folder": f"x{i}", "slot": "19:30", "views": 400, "clicks": 4, "hook_type": "a"})
         posts.append({"folder": f"y{i}", "slot": "12:00", "views": 400, "clicks": 2, "hook_type": "b"})
     prop = t.propose(posts, {"rev": 0, "hook_mix": {}, "slot_best": None})
-    assert prop["slot_best"] == "21:00"
+    assert prop["slot_best"] == "19:30"

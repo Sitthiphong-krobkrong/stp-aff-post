@@ -40,7 +40,7 @@ MIN_LIFT = 0.25      # rate ต้องสูงกว่าอันดับ�
 MAX_STEP = 0.10      # weight ขยับได้ไม่เกิน 10 จุดต่อรอบ
 EXPLORE_FLOOR = 0.10  # ทุก arm ต้องเหลือ weight อย่างน้อย 10%
 DRAWS = 4000
-SLOTS = ("12:00", "21:00")
+SLOTS = ("12:00", "19:30")
 
 
 def _read(p: Path) -> dict:

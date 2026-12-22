@@ -21,7 +21,7 @@ Reels — อ้างอิง Reels Publishing API (/{page}/video_reels):
 
 Usage:
     python3 scripts/fb_post.py photos --package output/ready-to-post/2026-12-14_1200-hoco-gps
-    python3 scripts/fb_post.py reel --package <dir> --video <file.mp4> [--time 22:00] [--date YYYY-MM-DD]
+    python3 scripts/fb_post.py reel --package <dir> --video <file.mp4> [--time 20:30] [--date YYYY-MM-DD]
     เพิ่ม --live เพื่อยิงจริง (ต้องได้ OK จาก STP ก่อน)
 """
 
@@ -73,7 +73,7 @@ def package_time(pkg: Path, override_hhmm: str | None = None, override_date: str
     if not m:
         raise ValueError(f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}")
     hh, mm = (override_hhmm.split(":") if override_hhmm else (m.group(2), m.group(3)))
-    day = override_date or m.group(1)  # Reels เลื่อนวันได้ (slot 22:00 ว่างถัดไป) — ยังผ่าน check_window
+    day = override_date or m.group(1)  # Reels เลื่อนวันได้ (slot 20:30 ว่างถัดไป) — ยังผ่าน check_window
     return datetime.fromisoformat(f"{day}T{int(hh):02d}:{int(mm):02d}").replace(tzinfo=TZ)
 
 
@@ -193,7 +193,7 @@ def _require_link(pkg: Path) -> None:
         raise ValueError(f"caption ไม่มี affiliate link {link} — รัน pipeline.py lint-caption --sync ก่อน")
 
 
-POST_TIMES = ("12:00", "21:00")   # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
+POST_TIMES = ("12:00", "19:30")   # image posts สูงสุด 2/วัน (Reel 20:30 แยก)
 ALLOWED_TIMES = ("12:00", "19:30", "21:00")   # 19:30 = slot เย็นทางเลือกแทน 21:00 (จำนวนต่อวันยังสูงสุด 2)
 REPOST_DAYS = 14                  # ห้ามโพสต์สินค้าเดิม / caption เดิมซ้ำภายใน 14 วัน
 _PKG_DIRS = (Path("output/ready-to-post"), Path("output/scheduled"), Path("output/published"))
@@ -336,7 +336,7 @@ def photo_plan(pkg: Path, page_id: str, version: str, now: datetime | None = Non
     }
 
 
-def reel_plan(pkg: Path, video: Path, page_id: str, version: str, hhmm: str = "22:00",
+def reel_plan(pkg: Path, video: Path, page_id: str, version: str, hhmm: str = "20:30",
               now: datetime | None = None, day: str | None = None) -> dict:
     if not video.exists():
         raise ValueError(f"ไม่พบไฟล์ video: {video}")
@@ -442,7 +442,7 @@ def main() -> int:
     rl = sub.add_parser("reel")
     rl.add_argument("--package", required=True)
     rl.add_argument("--video", required=True)
-    rl.add_argument("--time", default="22:00")
+    rl.add_argument("--time", default="20:30")
     rl.add_argument("--date", default=None, help="YYYY-MM-DD เลื่อนวัน Reels (default = วันของ package)")
     for p in (ph, rl):
         p.add_argument("--live", action="store_true", help="ยิงจริง (ต้องได้ OK จาก STP)")
