@@ -58,6 +58,11 @@ def approve_words(pack: Path, lines: list[str]) -> None:
     _write(pack / WORDS_FILE, {"approved_at": datetime.now(TZ).isoformat(timespec="seconds"), "lines": lines})
 
 
+def approved_words(pack: Path) -> list[str]:
+    """คำ 4 บรรทัดที่ STP OK เรียงตามลำดับรูป; [] = ยังไม่ OK หรือใช้ไม่ได้แล้ว"""
+    return [] if words_problem(pack) else [str(x) for x in _read(pack / WORDS_FILE)["lines"]]
+
+
 def words_problem(pack: Path) -> str:
     """คืน '' = gen รูปได้"""
     lines = _read(pack / WORDS_FILE).get("lines")

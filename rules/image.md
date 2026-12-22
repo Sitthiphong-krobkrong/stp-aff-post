@@ -45,6 +45,7 @@ locked attributes/never list ของห้องอยู่ที่ `config/
 - gen_images --run: codex ปฏิเสธเหตุผลเดียวกันครบ 2 ครั้ง (`MAX_REFUSALS`) = หยุดทั้ง run ไม่ retry; ทุกครั้งที่ล้ม log ข้อความสุดท้ายของ codex + stderr tail (ตัด link/token) ลง stderr และ `reason` ใน gen-log
 - Headless: `python3 scripts/gen_images.py --handoff <handoff.json> --run [--resume]` (`codex exec` ทีละ pack)
 - ส่ง final prompt ใน `image-generation.md` เข้า image_gen **ตามตัวอักษร** แนบ `ref-512.webp` ทุก call
+- ข้อยกเว้นเดียว: gen_images ต่อท้าย prompt ของแต่ละรูปด้วยคำ callout ของรูปนั้นจาก `words-ok.json` เป็นความหมายที่ภาพต้องสื่อ และสั่งห้ามเขียนตัวหนังสือ (ทุก layout; ดูได้จาก `gen_images.py --handoff <json> --json`)
 - ลำดับ: 01-hero ก่อน 1 call → 02/03/04 parallel ใน 1 ชุด; ไม่ส่ง hero เป็น reference
 - ชื่อไฟล์ canonical: `01-hero.png`, `02-close-up.png`, `03-wide-angle.png`, `04-context.png` ใน `generated/`
 - **REGEN:** ย้ายไฟล์เดิมเข้า `generated/archive/` เพิ่ม suffix `_v1`, `_v2` ก่อน overwrite

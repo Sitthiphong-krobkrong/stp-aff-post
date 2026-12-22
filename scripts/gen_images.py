@@ -1,7 +1,8 @@
 """
 gen_images — image generation จาก image-generation.md (render แล้วโดย scripts/brief.py)
 
-Prompt ทุก shot มาจาก image-generation.md เท่านั้น (ไม่สร้าง prompt เอง)
+Prompt ทุก shot มาจาก image-generation.md (ไม่สร้าง prompt เอง); ต่อท้ายเฉพาะคำ callout ของรูปนั้นจาก words-ok.json
+เป็นความหมายที่ภาพต้องสื่อ พร้อมสั่งห้ามเขียนตัวหนังสือ (คำใส่ทีหลังด้วย overlay.py)
 
 Usage:
     python scripts/gen_images.py --handoff output/.handoff/handoff-2026-12-12.json --json
@@ -25,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.brief import (BA_SHOTS, BA_WAVE2, EDIT1_BASE_FILE, EDIT1_FIRST, REF_PATH, is_edit_from_1,
                            parse_final_prompts, parse_room_plate)
 from scripts.offer_evidence import offer_problems
-from scripts.release_gate import words_problem
+from scripts.release_gate import approved_words, words_problem
 from scripts.pack_layout import BA_V1, gen_dir, image_names, layout_of
 from scripts.run_log import add_tokens, parse_codex_tokens
 
@@ -79,6 +80,7 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
                                 "error": "words_not_ok", "problems": [why]})
             continue
         ba = layout_of(output_dir) == BA_V1
+        words = approved_words(output_dir)  # บรรทัดเรียงตามลำดับรูป
         for idx, name in enumerate(image_names(output_dir), 1):
             output_path = gen_dir(output_dir) / name
             if resume and output_path.exists():
@@ -88,12 +90,24 @@ def build_all_prompts(handoff: dict, resume: bool = False) -> list[dict]:
                 "item_id": item_id,
                 "product_name": product.get("name", ""),
                 "image_index": idx,
-                "prompt": prompts[name],
+                "prompt": _with_meaning(prompts[name], words[idx - 1] if words else ""),
                 "reference_image": str(output_dir / REF_PATH),
                 "room_plate": room_plate,
                 "output_path": str(output_path),
             })
     return all_prompts
+
+
+MEANING_TEMPLATE = (
+    "MEANING: the picture itself must show this idea (Thai caption, meaning only): \"{words}\". "
+    "Do NOT write, draw or render these words or any other text, letters, captions, labels or arrows in the image; "
+    "the caption is added later by a separate step. Printing that is physically on the real product stays as in the reference."
+)
+
+
+def _with_meaning(prompt: str, words: str) -> str:
+    words = " ".join(words.split()).replace('"', "'")
+    return f"{prompt} {MEANING_TEMPLATE.format(words=words)}" if words else prompt
 
 
 def _wave_info(output_dir: Path, name: str) -> dict:

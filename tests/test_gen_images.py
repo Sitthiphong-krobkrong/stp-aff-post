@@ -194,7 +194,7 @@ class BriefSourceTests(unittest.TestCase):
     def test_prompt_comes_from_brief_and_ref_512(self):
         with tempfile.TemporaryDirectory() as d:
             prompts = build_all_prompts(_make_handoff(d))
-        self.assertEqual(prompts[1]["prompt"], "prompt for 02-close-up.png")
+        self.assertTrue(prompts[1]["prompt"].startswith("prompt for 02-close-up.png MEANING:"))
         self.assertTrue(prompts[0]["reference_image"].endswith("original/ref-512.webp"))
 
     def test_missing_brief_is_error_not_default_prompt(self):
@@ -377,3 +377,20 @@ class AlertFailuresTest(unittest.TestCase):
         gen_images.alert_failures([{"output_path": "/x/p/generated/a.png", "exists": True, "attempts": 1}],
                                   retries=2, notify_fn=lambda *a, **k: sent.append(a))
         self.assertEqual(sent, [])
+
+
+class CalloutMeaningTests(unittest.TestCase):
+    """คำที่ STP OK ของรูปไหน เข้า prompt ของรูปนั้นเป็นความหมาย พร้อมห้ามเขียนตัวหนังสือ"""
+
+    def test_each_prompt_gets_its_own_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))
+        lines = ["หนึ่ง สอง", "สาม สี่", "ห้า หก", "เจ็ด แปด"]
+        for p, line in zip(prompts, lines):
+            self.assertIn(f'"{line}"', p["prompt"])
+            self.assertIn("Do NOT write, draw or render", p["prompt"])
+            self.assertEqual([x for x in lines if x in p["prompt"]], [line])
+
+    def test_multiline_callout_is_joined(self):
+        self.assertIn('"บน ล่าง"', gen_images._with_meaning("p", "บน\nล่าง"))
+        self.assertEqual(gen_images._with_meaning("p", ""), "p")
