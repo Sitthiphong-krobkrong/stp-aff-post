@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-23T00:32+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-23T01:01+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -12,19 +12,18 @@
  M data/ab_state.json
  M data/fb_insights.json
  M data/tune_pending.json
+ M docs/HANDOFF.md
+?? docs/poc/2026-12-27-flow-log.md
 ```
 - unpushed:
 ```
-af14645 feat: limit auto_gen headless tools to reduce starting context
-60df523 docs: record context measurements and schedule-batch usage
-573d8f9 feat: add schedule-batch command to schedule, label and verify posts
-c8327d4 fix: recover lost posts before the daily limit check and mask tokens in errors
+3374351 feat: add one-paste themed product search snippet
 ```
 - recent commits:
 ```
+3374351 feat: add one-paste themed product search snippet
+b09e2e5 docs: note limited auto_gen tools and handoff
 af14645 feat: limit auto_gen headless tools to reduce starting context
-60df523 docs: record context measurements and schedule-batch usage
-573d8f9 feat: add schedule-batch command to schedule, label and verify posts
 ```
 
 ### Pipeline status
@@ -36,8 +35,8 @@ af14645 feat: limit auto_gen headless tools to reduce starting context
   [STP] shortlist 2026-12-21 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-21.png
   [STP] shortlist 2026-12-22 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-22.png
   [STP] shortlist 2026-12-25-pick รอเลือกเลข -> open output/.handoff/shortlist-2026-12-25-pick.png
-  [STP] shortlist 2026-12-27 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-27.png
-... (+102 lines, run the command for full output)
+  [STP] shortlist 2026-12-27-pick รอเลือกเลข -> open output/.handoff/shortlist-2026-12-27-pick.png
+... (+104 lines, run the command for full output)
 ```
 
 > queue/run-log: รัน `pipeline.py queue` / `pipeline.py run-log` เอง (ไม่ใส่ที่นี่เพื่อลด token)
@@ -45,12 +44,18 @@ af14645 feat: limit auto_gen headless tools to reduce starting context
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### 23 ธ.ค. ~01:00 รอบหาสินค้าใหม่ (ธีม A ของรับปีใหม่)
+- STP ไม่เอา 10 ตัวใน shortlist-27-pick/pick2 ("สินค้าไม่น่าซื้อ") งานค้างข้อ 1 ด้านล่างถูกแทนด้วยรอบนี้
+- พร้อมแล้ว: `output/.handoff/theme-2026-12-23.js` (สร้างใหม่: `.venv/bin/python scripts/theme_snippet.py`); ทดสอบกับ fetch จำลองแล้ว ยังไม่เคยรันบนหน้าจริง; commit ในเครื่องแล้ว ยังไม่ push
+- ตอน STP อยู่คอม (ทีละขั้นต่อข้อความ, เช็ค pbpaste ก่อน): paste ใน Console ของ affiliate.shopee.co.th (~2 นาที) > `theme_snippet.py --sheet <json>` > คัด 6-8 ตัวจากรูป (อยากได้ทันที, รูปสวย, ปัญหา>ผลลัพธ์ชัด) > `--sheet <json> --ids ...` > ส่งภาพให้ STP เลือก > coordinator เขียนคำ callout > STP OK ก่อน gen
+- ลิงก์ Sub ID สร้างใน paste เดียวกัน (sub4 = FB20261227) ของตัวผ่านเกณฑ์สูงสุด 40 ตัว
+
 ### สถานะ 23 ธ.ค. ~00:20
 - โพสต์ตั้งเวลาบน FB ถึง 26 ธ.ค. 19:30 (pack อยู่ output/scheduled/); ยังไม่มี pack 27 ธ.ค.
 - แผนลด token `docs/plans/reduce-token-plan.md`: ข้อ 2 (วัด + ตัด HANDOFF) และข้อ 3 (`build-pack`) ทำแล้ว; กฎข้อ 1, 4, 5 อยู่ใน rules/; ยังไม่เคยรันกับ pack ใหม่จริง
 
 ### งานค้าง (ตามลำดับ)
-1. 2 pack ของ 27 ธ.ค. (รอ STP เลือกสินค้า: output/.handoff/shortlist-2026-12-27.png) ใช้ flow ใหม่ แล้ววัดเทียบตารางเป้า (15 นาที)
+1. 2 pack ของ 27 ธ.ค.: รอ STP เลือกเลขจาก output/.handoff/shortlist-2026-12-27-pick.png (1-6) และ -pick2.png (7-10); ข้อมูลใน .json ชื่อเดียวกัน, log เวลาใน docs/poc/2026-12-27-flow-log.md. ต่อด้วย: ส่งข้อมูลสินค้าให้ coordinator เขียนการ์ดเรื่อง > STP OK คำ > offer (ต้องทำที่คอม) > brief > build-pack. STP ไม่อยู่หน้าคอม
 2. context วัดแล้ว (ไฟล์แผน "ผลวัดรอบ 2"); auto_gen จำกัด tool เหลือ Bash,Read,Edit,Write แล้ว (coordinator เลือก 23 ธ.ค.) คุณภาพยังไม่พิสูจน์จนกว่าจะรัน pack 27 ธ.ค.; กลับแบบเดิม `AUTO_GEN_FULL_TOOLS=1` ใน .env
    - เช็คตอนลอง: `pipeline.py rules <stage>` ยาวเกิน Bash output (38 KB โดนตัด) ต้องดูว่า headless อ่านครบ (เป็นมาก่อนแล้ว)
    - `schedule-batch --live` ยังไม่เคยยิงจริง รอบแรกเช็คใน Business Suite; push รอ STP
