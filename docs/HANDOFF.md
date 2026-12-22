@@ -54,6 +54,10 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### แจ้งเตือนมือถือ (ntfy) ปิดอยู่ตั้งแต่ 22 ธ.ค. (STP สั่งพัก) + แบบที่จะทำต่อ
+- สวิตช์: scripts/notify.py ปิดเป็นค่าเริ่มต้น (ไม่ส่ง ntfy ไม่ส่ง macOS) ข้อความลง output/notify_log.jsonl; เปิดกลับ = ใส่ `NOTIFY_ENABLED=1` ใน .env; launchd job ยังรันปกติ (ทุก sender ผ่าน notify.notify)
+- แบบที่คุยกับ STP (ยังไม่สร้าง ยังไม่อนุมัติสุดท้าย): ข้อความเดียว 08:00 ต่อวัน = งานที่ STP ต้องทำ + โพสต์วันนี้ + คิวไปถึงวันไหน (ไม่มีงานให้ 1 บรรทัด); แตะแล้วเปิดโปรเจกต์ Claude นี้ (ntfy click link; ส่งทดสอบ 1 ข้อความก่อนว่า iPhone เปิดแอป Claude หรือ Safari)
+- แจ้งเพิ่มอย่างเดียว: slot โพสต์วันนี้/พรุ่งนี้กำลังจะพลาด; อย่างอื่นลง log; weekly report ปิดไว้จนกว่าจะแก้บั๊ก "0 click"; ไม่ทำปุ่ม action ที่รันคำสั่งบนเครื่อง (security); ข้อความเก่า "ตอบ ok หรือเลขแถว" หลอกเพราะ ntfy ทางเดียว
 ### สถานะ 22 ธ.ค. ~02:10 (ที่คว่ำจาน 23 ธ.ค. 12:00 สลับเป็นรูป 2-4 ใหม่เสร็จ)
 - โพสต์ใหม่ 1396554406882557_122111371449572380 (23 ธ.ค. 12:00, ป้าย AI ติดแล้ว, unpublished); โพสต์ก่อนหน้า ...122111368611572380 ลบแล้ว (ตรวจ id/เวลา/unpublished ก่อนลบ); สำรอง output/.backup/dish-rack-v1new-scheduled
 - ค้าง: STP ปักตะกร้าในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-23_1200-dish-rack-ba
