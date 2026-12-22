@@ -3,6 +3,8 @@
 > เป้า: บรรทัดแรกต้องเป็น "สถานการณ์ในชีวิตประจำวัน" ไม่ใช่โฆษณาหรือพิกัด
 > lint บังคับ: HOOK_MISSING / HOOK_TOO_SHORT / BODY_TOO_THIN / HOOK_GENERIC (`scripts/caption_lint.py`)
 
+> pack ba-v1: hook ถูกล็อกตอน brief (brief.json `hook`) ให้ใช้เป็นบรรทัดแรกตรงๆ ไม่คิดใหม่ (lint = HOOK_LINE1_MISMATCH); template ด้านล่างใช้ตอนยังไม่มี hook ล็อก (legacy/A-B) และ dilemma ตาม rules/hook-callout-guide.md ข้อ 4.6 ใช้เมื่อเป็นธรรมชาติเท่านั้น
+
 ## หลักฐานที่มี (n เล็ก ห้ามอ้างเกินนี้)
 - insights 50 โพสต์ (26 พ.ย.-10 ธ.ค.): ~9.5k views, 79 clicks; hook เล่าสถานการณ์ประจำวันได้ click มากสุด; caption แบบ "พิกัด : ลิงก์" เปล่า ๆ ส่วนใหญ่ 0 click
 - click report 3-9 ธ.ค.: organic ~121 click, ราคา/category ไม่แยก click ชัด (docs/analysis/2026-12-posts.md)

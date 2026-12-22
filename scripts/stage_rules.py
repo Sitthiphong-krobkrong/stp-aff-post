@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # stage -> ไฟล์ที่ต้องอ่านเพิ่มจาก rules/core.md (แก้ที่นี่ที่เดียว; RULES.md อ้างถึง)
 STAGES: dict[str, tuple[str, ...]] = {
     "select": ("rules/select.md",),
-    "caption": ("rules/caption.md", "rules/caption-hooks.md", ".claude/skills/stp-affiliate-caption/SKILL.md"),
+    "caption": ("rules/caption.md", "rules/caption-hooks.md", "rules/hook-callout-guide.md", ".claude/skills/stp-affiliate-caption/SKILL.md"),
     "brief": ("rules/image.md", "rules/hook-callout-guide.md", ".claude/skills/stp-image-brief/SKILL.md"),
     "qa": ("rules/qa-package.md", "rules/hook-callout-guide.md", ".claude/skills/stp-qa-review/SKILL.md"),
     "schedule": ("rules/lifecycle.md",),
