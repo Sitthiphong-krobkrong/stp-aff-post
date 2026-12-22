@@ -152,9 +152,11 @@ class PostingRulesTest(unittest.TestCase):
             errs = fb_post.check_posting_rules(me, dirs, idx)
             self.assertTrue(any("ครบ 2" in e for e in errs))
             bad_time = self._mk(root / "b", "2026-12-20_1800-q", item="5", cap="q")
-            self.assertTrue(any("12:00/19:30/21:00" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
+            self.assertTrue(any("12:00/19:30" in e for e in fb_post.check_posting_rules(bad_time, (root / "b",), idx)))
             evening = self._mk(root / "c", "2026-12-20_1930-q", item="6", cap="q2")
             self.assertEqual(fb_post.check_posting_rules(evening, (root / "c",), idx), [])
+            old_slot = self._mk(root / "d", "2026-12-20_2100-q", item="4", cap="q3")  # ห้ามตั้ง 21:00 ใหม่
+            self.assertTrue(any("12:00/19:30" in e for e in fb_post.check_posting_rules(old_slot, (root / "d",), idx)))
 
     def test_repost_within_14_days(self):
         with tempfile.TemporaryDirectory() as d:
@@ -261,7 +263,7 @@ class ReplacesFlagTest(unittest.TestCase):
             idx.write_text("[]")
             self._mk(root / "sched", "2026-12-18_1200-x", "9", "a", fb="OLD_1")
             self._mk(root / "sched", "2026-12-18_2100-y", "8", "b", fb="OLD_2")
-            me = self._mk(root / "ba", "2026-12-18_2100-y", "8", "b2")
+            me = self._mk(root / "ba", "2026-12-18_1930-y", "8", "b2")  # ตั้งใหม่ได้เฉพาะ slot ปัจจุบัน
             dirs = (root / "sched", root / "ba")
             self.assertTrue(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2"]) == [])
             self.assertEqual(fb_post.check_posting_rules(me, dirs, idx, replaces=["OLD_2", "OLD_1"]), [])

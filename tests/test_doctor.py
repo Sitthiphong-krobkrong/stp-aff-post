@@ -17,14 +17,17 @@ TODAY = date(2026, 12, 11)
 
 
 def _pack(root: Path, stage: str, name: str, item_id: str, ptype: str, variant: str = "A",
-          caption: str | None = None, sub_id: str | None = None) -> Path:
+          caption: str | None = None, sub_id: str | None = None, fb: str = "") -> Path:
     pkg = root / "output" / stage / name
     pkg.mkdir(parents=True)
     link = f"https://s.shopee.co.th/{item_id}"
     sub = sub_id if sub_id is not None else f"STPPicks-{ptype.title()}-{item_id}-FB20261212-{variant}"
     (pkg / "product.json").write_text(json.dumps({"item_id": item_id, "product_type": ptype, "sub_id": sub}), encoding="utf-8")
     cap = caption or f"hook {item_id}\nพิกัด : {link}"
-    (pkg / "post.json").write_text(json.dumps({"item_id": item_id, "affiliate_link": link, "caption": cap}), encoding="utf-8")
+    post = {"item_id": item_id, "affiliate_link": link, "caption": cap}
+    if fb:
+        post["fb_scheduled"] = {"photos": fb}
+    (pkg / "post.json").write_text(json.dumps(post), encoding="utf-8")
     return pkg
 
 
@@ -45,8 +48,12 @@ class ValidateQueueTests(unittest.TestCase):
 
     def test_clean_queue_passes(self):
         _pack(self.root, "ready-to-post", "2026-12-12_1200-fan", "11111111", "fan", "A")
-        _pack(self.root, "scheduled", "2026-12-12_2100-mop", "22222222", "mop", "B")
+        _pack(self.root, "scheduled", "2026-12-12_2100-mop", "22222222", "mop", "B", fb="1_2")
         self.assertEqual(self._val(), [])
+
+    def test_2100_not_on_fb_fails(self):
+        _pack(self.root, "ready-to-post", "2026-12-12_2100-fan", "11111111", "fan")
+        self.assertTrue(any("เวลา 21:00" in f.msg for f in self._val()))
 
     def test_more_than_two_per_day(self):
         for i, t in enumerate(("1200", "2100", "1200")):
@@ -101,7 +108,7 @@ class ValidateQueueTests(unittest.TestCase):
 
     def test_ab_pair_not_enforced_and_old_2100_pack_allowed(self):
         _pack(self.root, "scheduled", "2026-12-12_1200-a", "11111111", "fan", "A")
-        _pack(self.root, "scheduled", "2026-12-12_2100-b", "22222222", "mop", "A")   # pack เก่า _2100 ยังใช้ได้
+        _pack(self.root, "scheduled", "2026-12-12_2100-b", "22222222", "mop", "A", fb="1_2")   # pack เก่า _2100 ที่อยู่บน FB แล้วยังใช้ได้
         self.assertFalse([f for f in self._val() if f.level == FAIL])
 
     def test_horizon_accepts_old_2100_as_evening(self):

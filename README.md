@@ -26,10 +26,10 @@
     ↓
 ⑧ READY     output/ready-to-post/YYYY-MM-dd_HHmm-<product>/
     ↓
-⑨ SCHEDULE  agent รัน fb_post.py photos --live (ตั้งเวลา 12:00 / 21:00 ผ่าน Graph API + ป้าย AI, หลังได้ OK จาก STP) → mark-scheduled ย้ายเป็น scheduled/
-            (Reels 22:00 ยังต้องมือบางส่วน: fb_manual_pending)
+⑨ SCHEDULE  agent รัน fb_post.py photos --live (ตั้งเวลา 12:00 / 19:30 ผ่าน Graph API + ป้าย AI, หลังได้ OK จาก STP) → mark-scheduled ย้ายเป็น scheduled/
+            (Reels 20:30 ยังต้องมือบางส่วน: fb_manual_pending)
     ↓
-⑩ PUBLISH   launchd 12:15/21:15 → mark-published ย้าย scheduled/ → published/ + อัปเดต published_index.json
+⑩ PUBLISH   launchd 12:15/19:45 → mark-published ย้าย scheduled/ → published/ + อัปเดต published_index.json
 ```
 
 **ใครทำอะไร:**
@@ -52,8 +52,8 @@
 | รอบ | เวลา (ICT) |
 |-----|-----------|
 | กลางวัน | 12:00 |
-| เย็น | 21:00 |
-| Reels (ทดลอง) | 22:00 |
+| เย็น | 19:30 |
+| Reels (ทดลอง) | 20:30 |
 
 2 package ต่อวัน ไม่ซ้ำ item_id และ product_type
 
@@ -179,7 +179,7 @@ Structural QA ตรวจอัตโนมัติ (ไม่ใช้ AI):
 |---|---|---|
 | `com.stp.picks.daily-shortlist` | 07:30 | `pipeline.py daily-shortlist --days-ahead 7 --min-days-left 4 --veto-hours 12 --mode first_sale --notify` |
 | `com.stp.picks.check-ready` | 08:00 | `pipeline.py check-ready --days 2 --notify` |
-| `com.stp.picks.reel-watch` | เมื่อ `~/Desktop/Personal/video-aff` เปลี่ยน + ทุก 15 นาที | `reel_watch.py` คลิปใหม่ -> 1080x1920 + caption -> `fb_post.py reel` 22:00 (live เมื่อ `REEL_AUTO_LIVE=1`) |
+| `com.stp.picks.reel-watch` | เมื่อ `~/Desktop/Personal/video-aff` เปลี่ยน + ทุก 15 นาที | `reel_watch.py` คลิปใหม่ -> 1080x1920 + caption -> `fb_post.py reel` 20:30 (live เมื่อ `REEL_AUTO_LIVE=1`) |
 | `com.stp.picks.daily-report` | 08:00 | `pipeline.py weekly-report --daily --fetch --notify` |
 | `com.stp.picks.dashboard-sync` | 08:15 | `scripts/dashboard_sync.py` |
 | `com.stp.picks.weekly-report` | จันทร์ 09:00 | `pipeline.py weekly-report --fetch --notify` |

@@ -206,7 +206,6 @@ def _require_link(pkg: Path) -> None:
 
 
 POST_TIMES = ("12:00", "19:30")   # image posts สูงสุด 2/วัน (Reel 20:30 แยก)
-ALLOWED_TIMES = ("12:00", "19:30", "21:00")   # 19:30 = slot เย็นทางเลือกแทน 21:00 (จำนวนต่อวันยังสูงสุด 2)
 REPOST_DAYS = 14                  # ห้ามโพสต์สินค้าเดิม / caption เดิมซ้ำภายใน 14 วัน
 _PKG_DIRS = (Path("output/ready-to-post"), Path("output/scheduled"), Path("output/published"))
 _PUBLISHED_INDEX = Path("output/published_index.json")
@@ -240,7 +239,7 @@ def _find_replaced_pack(replaces: str, dirs: tuple[Path, ...]) -> Path | None:
 
 def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
                         published_index: Path = _PUBLISHED_INDEX, replaces: str | list[str] | None = None) -> list[str]:
-    """คืนรายการ error: เวลาไม่ใช่ 12:00/21:00, วันนั้นมี image post ครบ 2 แล้ว, สินค้า/caption ซ้ำใน 14 วัน
+    """คืนรายการ error: เวลาไม่ใช่ 12:00/19:30, วันนั้นมี image post ครบ 2 แล้ว, สินค้า/caption ซ้ำใน 14 วัน
 
     replaces = fb post id เดิม (หนึ่งหรือหลาย id) ที่โพสต์นี้มาแทน: ข้ามเฉพาะ pack เก่าที่ถือ id เหล่านั้น
     (นับวัน/สินค้าซ้ำ/caption ซ้ำ); id ไหนไม่พบ pack = error (fail closed) ; ไม่ส่ง replaces = พฤติกรรมเดิมทุกอย่าง
@@ -257,8 +256,8 @@ def check_posting_rules(pkg: Path, dirs: tuple[Path, ...] = _PKG_DIRS,
     if not m:
         return [f"ชื่อ package ไม่ใช่ YYYY-MM-DD_HHMM-*: {pkg.name}"]
     day, hhmm = m.group(1), f"{m.group(2)}:{m.group(3)}"
-    if hhmm not in ALLOWED_TIMES:
-        errors.append(f"image post ต้องเป็น {'/'.join(ALLOWED_TIMES)} (ได้ {hhmm})")
+    if hhmm not in POST_TIMES:
+        errors.append(f"image post ต้องเป็น {'/'.join(POST_TIMES)} (ได้ {hhmm})")
     me = json.loads((pkg / "post.json").read_text(encoding="utf-8")) if (pkg / "post.json").exists() else {}
     try:
         from scripts.sub_id import sub_id_problem

@@ -239,7 +239,7 @@ def revert(active_path: Path = ACTIVE, history: Path = HISTORY) -> tuple[bool, s
 
 
 def hook_plan(n: int, day_ordinal: int, active: dict | None = None) -> list[str]:
-    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 21:00)
+    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 19:30)
     สุ่มแบบถ่วง weight ด้วย seed=วัน (ซ้ำได้) — ทุก arm ที่ weight>0 มีโอกาสออก = exploration; ว่าง = ไม่มี config"""
     active = active if active is not None else current_active()
     mix = active.get("hook_mix") or {}

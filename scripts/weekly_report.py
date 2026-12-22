@@ -1,7 +1,7 @@
 """weekly_report — รายงานรายสัปดาห์ภาษาไทย -> output/reports/weekly-<date>.md
 
 รวม: FB insights (views/reactions/comments ต่อโพสต์) + Shopee clicks ตาม Sub ID (click-reports/*.csv)
-     + A/B (Sub ID suffix -A/-B, slot 12:00 vs 21:00) + orders (หัก non-organic ตาม data/report_exclusions.json)
+     + A/B (Sub ID suffix -A/-B, slot 12:00 vs 19:30; โพสต์เก่าเป็น 21:00) + orders (หัก non-organic ตาม data/report_exclusions.json)
 - sample เล็ก: รายงานแสดงจำนวนโพสต์/คลิกเสมอ และไม่สรุป significance
 - FB fetch เป็น GET เท่านั้น, fail-soft ต่อโพสต์; token อ่านจาก .env ไม่เขียนลง cache/report
 - คลิก: Shopee นับได้เฉพาะช่วงที่ export มา (นอกช่วง = "ไม่มีข้อมูล" ไม่ใช่ 0); FB ใช้ post_clicks_by_type

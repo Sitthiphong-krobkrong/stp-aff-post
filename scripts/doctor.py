@@ -29,7 +29,7 @@ from scripts.sub_id import sub_id_problem
 
 TZ = ZoneInfo("Asia/Bangkok")
 POST_TIMES = ("12:00", "19:30")  # image posts สูงสุด 2/วัน (Reel 20:30 แยก)
-ALLOWED_TIMES = ("12:00", "19:30", "21:00")  # 21:00 = pack เก่า (ชื่อโฟลเดอร์ _2100) ที่ตั้งเวลาไว้แล้ว
+LEGACY_EVENING = "21:00"         # slot เย็นเดิม: ยอมเฉพาะ pack ที่ตั้งเวลาบน FB ไปแล้ว ห้ามตั้งใหม่
 EVENING_ALIASES = {"19:30": ("19:30", "21:00")}   # pack เก่า _2100 นับเป็น slot เย็น
 REPOST_DAYS = 14
 COOKIE_WARN_DAYS = 5
@@ -115,7 +115,7 @@ def _load_packs(root: Path) -> tuple[list[_Pack], list[Finding]]:
 def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Finding]:
     """ตรวจกฎทั้งคิว (ready + scheduled) — คืนเฉพาะ FAIL/WARN; ว่าง = ผ่านหมด
 
-    กฎ: เวลา 12:00/21:00, <=2 image posts/วัน, Sub ID ต้องมี item ID ตรง pack, caption มี affiliate link,
+    กฎ: เวลา 12:00/19:30 (21:00 เฉพาะที่อยู่บน FB แล้ว), <=2 image posts/วัน, Sub ID ต้องมี item ID ตรง pack, caption มี affiliate link,
     ห้าม item ซ้ำ/caption ซ้ำใน 14 วัน (รวม published), ห้าม product_type ซ้ำในคิว (เลิกบังคับ A/B 1 คู่ต่อวัน ตั้งแต่ 18 ธ.ค.)
     """
     today = today or datetime.now(TZ).date()
@@ -128,8 +128,9 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
     active = [p for p in queue if p.day >= today]
 
     for p in active:
-        if p.hhmm not in ALLOWED_TIMES:
-            out.append(Finding(FAIL, "queue", f"{p.name}: เวลา {p.hhmm} ต้องเป็น {'/'.join(ALLOWED_TIMES)}"))
+        on_fb = bool((p.post.get("fb_scheduled") or {}).get("photos"))
+        if p.hhmm not in POST_TIMES and not (p.hhmm == LEGACY_EVENING and on_fb):
+            out.append(Finding(FAIL, "queue", f"{p.name}: เวลา {p.hhmm} ต้องเป็น {'/'.join(POST_TIMES)}"))
         if not p.item_id:
             out.append(Finding(FAIL, "queue", f"{p.name}: ไม่มี item_id"))
         elif p.product.get("item_id") and p.post.get("item_id") and str(p.post["item_id"]) != str(p.product["item_id"]):
