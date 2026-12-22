@@ -36,6 +36,14 @@ codex นับจาก "tokens used", null = ไม่รู้; token ขอ�
 
 ทำทีละ stage ให้ครบทุก pack ก่อนไป stage ถัดไป (brief ทุก pack → Codex ครั้งเดียว → QA ทุก pack → caption ทุก pack)
 
+## Handoff + report + budget (STP 22 ธ.ค., ใช้ทั้ง Claude และ Codex)
+
+- **ส่งงานให้ agent อื่น (Codex, session ใหม่): ไม่เกิน 15 บรรทัด** ต้องมี: เป้าหมาย, ไฟล์ที่ต้องอ่าน, สิ่งที่ STP ตัดสินแล้ว, สิ่งที่ห้ามทำ, เสร็จเมื่อไหร่
+  กฎที่มีใน md แล้วให้ชี้ไปที่ไฟล์ (เช่น `pipeline.py rules <stage>`) ห้ามก๊อปมาวางซ้ำ
+- **รายงานผล: ไม่เกิน 10 บรรทัด** รายละเอียดยาวเขียนลงไฟล์ (เช่น pack folder, docs/) แล้วชี้ path
+- **Gate งบ token/เวลา (วางแผนไว้ ยังไม่เปิดใช้ ยังไม่มีโค้ด):** เช็คหลังจบแต่ละ step; ใช้ถึง 80% ของ cap = เตือน; ถึง 100% = หยุดแล้วถาม STP
+  cap เวลา = 15 นาทีต่อ 2 pack; cap token = ตัวเลขที่วัดจริงของ 2 pack วันที่ 26 ธ.ค. + 20% (ยังไม่มีตัวเลข: วัดด้วย `pipeline.py run-log` / `scripts/usage_log.py`)
+
 ## Daily posting cadence
 
 - เตรียม 2 สินค้าไม่ซ้ำกันต่อวัน สำหรับรอบ 12:00 และ 19:30 (Asia/Bangkok) + Reel 20:30 จาก 1 ใน 2 ตัว (video candidate) — ค่าอยู่ที่ `POST_TIMES` ใน `scripts/pipeline.py`

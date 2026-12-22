@@ -27,6 +27,8 @@
 
 ### Session + model (ลด token)
 - 1 session ต่อ 1 batch/stage: ใช้ session ใหม่ ไม่ resume ของเก่า (cache read ของ session ยาวคือต้นทุนหลัก; POC run1 15.5M cache read)
+- session เกิน 150k token (hook `scripts/context_alert.py` เตือนที่ 150k): ทำ step ปัจจุบันให้จบ -> `pipeline.py handoff` -> เปิด session ใหม่ ไม่ทำต่อใน session เดิม
+- กฎส่งงาน (<= 15 บรรทัด), รายงาน (<= 10 บรรทัด) และ gate งบ token/เวลา (วางแผน ยังไม่เปิดใช้) อยู่ที่ `rules/core.md` หัวข้อ Handoff + report + budget
 - งานประจำ (caption, brief, QA + callout) ใช้ Sonnet; Opus เฉพาะ design/debug ที่ต้องคิดหนัก
 - background ตอน 19:35: `pipeline.py auto-prepare --gen` -> `scripts/auto_gen.py` เปิด `claude -p --model sonnet` ใหม่ 1 ครั้งต่อ stage (caption+brief, QA+callout)
   gen (parallel) + `scripts/pre_qa.py` เป็น script ไม่ใช้ token; จบด้วย ntfy review sheet ให้ STP approve จากมือถือ (ไม่ตั้งเวลาเอง)
