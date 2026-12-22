@@ -54,6 +54,9 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~02:00 (ที่คว่ำจาน 23 ธ.ค. 12:00: รูป 2-4 ใหม่จาก arrow fix รอยิง FB)
+- pack output/scheduled/2026-12-23_1200-dish-rack-ba: post.json callout ใหม่ (ใบ 2 บรรทัดเดียว font_scale 0.7 ใต้สินค้า, ใบ 3 ข้อความใต้ชั้น, ใบ 4 font_scale 0.9), annotated/ เรนเดอร์แล้ว, ใบ 1 คงไฟล์เดิมในโพสต์; สำรอง output/.backup/dish-rack-v1new-scheduled
+- ยังไม่ได้ยิง FB: โพสต์ปัจจุบัน 1396554406882557_122111368611572380 (23 ธ.ค. 12:00) ยังอยู่ ต้องรัน fb_post.py photos --replaces <id นี้> --live แล้วลบโพสต์เก่าหลังตรวจ id/เวลา/unpublished (output/scheduled/2026-12-23_1200-dish-rack-ba-OLD เป็นตัวช่วย --replaces ต้องลบทิ้งหลังเสร็จ)
 ### สถานะ 22 ธ.ค. ~02:30 (ปิดงาน caption lint + เก็บกวาดกฎ; commit บน feat/ba-brief-v2 ยังไม่ push)
 - เสร็จแล้ว: caption lint FB ไม่บังคับ "เลยลอง...ตัวนี้"/"...เดิม...แต่..." (เช็คบรรทัดแรก = hook ใน brief.json, ราคาเป๊ะ, ร้านระบุ); `scripts/reel_caption.py` (format + lint reel-caption/shopee-caption, build ร่าง); `doctor` FAIL pack ที่ตั้งใจทำ Reel แต่ยังมี {LINK_V}/-V ว่าง; callout lint นับความกว้างไม่รวมสระ/วรรณยุกต์ (ยังต้องเช็ดน้ำต่อ = 12); ลบ prewrite; rules ตามของจริง (19:30, Reel 20:30, ไม่มี A/B, brief ก่อน caption, caption 3 ไฟล์); guide แยก examples (brief + qa โหลดทั้งคู่, caption โหลดแค่ guide)
 - slot โค้ด: POST_TIMES = 12:00/19:30 (doctor, fb_post, pipeline, auto_tune, candidate_grid, lifecycle), Reel 20:30 (reel_watch, fb_post, vss); pack เก่า _2100 ยังผ่าน (ALLOWED_TIMES + horizon alias); weekly_report เทียบ Reel 22:00 สำหรับ pack ก่อน 22 ธ.ค.; ไม่บังคับ A 1 + B 1 ต่อวันแล้ว
