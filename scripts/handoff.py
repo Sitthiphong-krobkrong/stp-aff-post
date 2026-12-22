@@ -25,7 +25,8 @@ MANUAL_TEMPLATE = (
     "### STP ตัดสินใจแล้วแต่ยังไม่อยู่ใน rules/\n- (ยังไม่ได้กรอก)\n\n"
     "### คำถามที่ยังรอ STP\n- (ไม่มี)\n"
 )
-MAX_SECTION_LINES = 25
+MAX_SECTION_LINES = 8
+MAX_BYTES = 8 * 1024  # ทุก session อ่านไฟล์นี้ ต้องสั้น ของเก่าดูจาก git history
 
 
 def _run(args: list[str], cwd: Path = ROOT, timeout: int = 60) -> str:
@@ -86,7 +87,7 @@ def build(manual: str | None = None, now: datetime | None = None) -> str:
         "",
         f"### Git\n- branch: `{branch}`",
         "- uncommitted:" + (("\n```\n" + _clip(dirty, 10) + "\n```") if dirty else " (clean)"),
-        "- unpushed:" + (("\n```\n" + _clip(ahead, 20) + "\n```") if ahead and not ahead.startswith("(") else " (none/unknown)"),
+        "- unpushed:" + (("\n```\n" + _clip(ahead, 5) + "\n```") if ahead and not ahead.startswith("(") else " (none/unknown)"),
         "- recent commits:\n```\n" + head + "\n```",
         "",
         "### Pipeline status\n```\n" + _clip(status) + "\n```",
@@ -108,7 +109,10 @@ def run(commit: bool = False, path: Path | None = None) -> int:
     manual = extract_manual(existing) if existing else None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(build(manual), encoding="utf-8")
-    print(f"wrote {path}")
+    size = path.stat().st_size
+    print(f"wrote {path} ({size} bytes)")
+    if size > MAX_BYTES:
+        print(f"WARNING: HANDOFF เกิน {MAX_BYTES} bytes ให้ตัดส่วน MANUAL เหลือเฉพาะสถานะปัจจุบัน + งานค้าง")
     print("ต่อไป: เติมส่วน MANUAL (งานค้าง / การตัดสินใจของ STP ที่ยังไม่อยู่ใน rules/) แล้วรัน handoff --commit")
     if commit:
         rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
