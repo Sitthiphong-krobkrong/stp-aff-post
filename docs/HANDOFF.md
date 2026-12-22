@@ -54,16 +54,29 @@ e114c78 feat: brief v2 validate/render for ba-v1 layout (problem/product/in_use/
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### สถานะ 22 ธ.ค. ~02:30 (ปิดงาน caption lint + เก็บกวาดกฎ; commit บน feat/ba-brief-v2 ยังไม่ push)
+- เสร็จแล้ว: caption lint FB ไม่บังคับ "เลยลอง...ตัวนี้"/"...เดิม...แต่..." (เช็คบรรทัดแรก = hook ใน brief.json, ราคาเป๊ะ, ร้านระบุ); `scripts/reel_caption.py` (format + lint reel-caption/shopee-caption, build ร่าง); `doctor` FAIL pack ที่ตั้งใจทำ Reel แต่ยังมี {LINK_V}/-V ว่าง; callout lint นับความกว้างไม่รวมสระ/วรรณยุกต์ (ยังต้องเช็ดน้ำต่อ = 12); ลบ prewrite; rules ตามของจริง (19:30, Reel 20:30, ไม่มี A/B, brief ก่อน caption, caption 3 ไฟล์); guide แยก examples (brief + qa โหลดทั้งคู่, caption โหลดแค่ guide)
+- slot โค้ด: POST_TIMES = 12:00/19:30 (doctor, fb_post, pipeline, auto_tune, candidate_grid, lifecycle), Reel 20:30 (reel_watch, fb_post, vss); pack เก่า _2100 ยังผ่าน (ALLOWED_TIMES + horizon alias); weekly_report เทียบ Reel 22:00 สำหรับ pack ก่อน 22 ธ.ค.; ไม่บังคับ A 1 + B 1 ต่อวันแล้ว
+- launchd: แก้ ops/launchd/com.stp.picks.mark-published.plist เป็น 12:15 กับ 19:45 แล้ว แต่ **ยังไม่ reload บน Mac** รอ STP OK (คำสั่ง: scripts/install_launchd.sh); ก่อน reload pack _2100 เก่าจะถูก mark ตอน 12:15 วันถัดไป
+- ค้าง (โค้ดที่ยังผูกลำดับ/ของเก่า รอ STP ตัดสิน):
+  - auto_gen.py + prepare_assets.queue_state + pack_status: ยังบังคับ caption ก่อน brief ก่อน gen (CAPTION_BRIEF_PROMPT, CLAUDE.md บรรทัด auto-prepare 19:35) ขัดกับลำดับใหม่ (brief > รูป > QA > callout > caption) ต้องย้าย caption ไปหลัง QA
+  - room plate: scripts/room_plates.py, room_check.py, config/room_plates.json, assets/rooms; brief.py, pre_qa, prepare_assets, gen_images, stage_rules ยังเรียก (layout legacy); ลบได้เมื่อ STP ยืนยันเลิก layout legacy
+  - A/B: ab_variant.py, assign_variant ใน pipeline (Sub ID ช่อง 5 ของ pack ใหม่), offer_snippet, report ย้อนหลังที่อ่าน variant ต้องเก็บ parse_variant; ลบ assign/ab-report ได้ถ้าตัดสินใจช่อง 5 ของ Sub ID
+  - pack 25 ธ.ค. 12:00 มู่ลี่: reel-caption มี {LINK_V} และบรรทัดแรกไม่ตรง hook FB; doctor จะ FAIL จนกว่าจะมีลิงก์ -V
+- ค้างฝั่ง STP: เช็คตะกร้า Shopee ของมู่ลี่ 25 ธ.ค. 12:00 และที่คว่ำจาน 23 ธ.ค. 12:00 ในแอป FB แล้ว `fb_post.py manual-done --package <pack>`
+- ที่คว่ำจาน 23 ธ.ค. รูป 2: ข้อความทับสินค้า; thread "Fix wonky callout arrows" เรนเดอร์ฉบับแก้ แต่ก่อนแทนโพสต์จริงต้องรอ STP และทำก่อน 23 ธ.ค. 12:00
+- Reel มู่ลี่: ต้องมีลิงก์ -V (offer_snippet.py --videos) และ rclone gdrive ต้อง reconnect (`rclone config reconnect gdrive:`)
+- พักไว้ ไม่กระทบโพสต์: Reel แบบเปิดด้วยผลลัพธ์, merge main (รอ STP OK), สถิติคลิก FB ที่ขึ้น 0
+- เสนอ STP แล้ว ยังไม่อนุมัติ: การ์ดเรื่องแบบข้อความล้วน (ฉากรูป 1 + callout 4 บรรทัด) ให้ STP OK ก่อน gen รูปใดๆ; ตัดสินค้าที่เรื่องไม่จบใน 1 ประโยค; แก้อัตโนมัติสูงสุด 1 รอบแล้วสลับสินค้า; ทดสอบกับ 2 pack ของ 26 ธ.ค. จับเวลาทุกขั้น เป้า 15 นาที/2 pack, STP ตอบ 2 ครั้ง, ไม่มี rework
+- push: รอ STP บอก (ห้าม push เอง)
 ### สถานะ 22 ธ.ค. ~01:50 (สลับโพสต์ที่คว่ำจาน 23 ธ.ค. 12:00 เสร็จ)
 - โพสต์ใหม่ 1396554406882557_122111368611572380 (23 ธ.ค. 12:00, ป้าย AI ติดแล้ว, callout A "ล้างจานเสร็จ ยังต้องเช็ดน้ำต่อ"); โพสต์เก่า ...122110910385572380 ลบแล้ว (STP แก้เลย 22 ธ.ค. 01:21; ตรวจ id/เวลา/unpublished ก่อนลบ); pack ใหม่ output/scheduled/2026-12-23_1200-dish-rack-ba; pack เก่าสำรอง output/.backup/dish-rack-old{,-scheduled}
 - ค้าง: STP ปักตะกร้าในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-23_1200-dish-rack-ba
-- ใบ 1 callout บรรทัด 2 "ยังต้องเช็ดน้ำต่อ" 17 ตัว เกิน lint 16: เรนเดอร์ด้วย overlay ตรงๆ ตามคำ STP; ถ้า validate/callout_lint ตีกลับให้ผ่อน lint หรือเปลี่ยนคำ; output/packs-ba/2026-12-23_1200-dish-rack ยังเป็นชุดเก่า
 ### สถานะ 22 ธ.ค. ~01:25 (สลับโพสต์มู่ลี่ 25 ธ.ค. 12:00 เสร็จ)
 - โพสต์ใหม่ 1396554406882557_122111367453572380 (25 ธ.ค. 12:00, ป้าย AI ติดแล้ว, callout A "เปิดก็แดด ปิดก็มืด"); โพสต์เก่า ...122111256273572380 ลบแล้ว (STP OK 22 ธ.ค. 01:20); pack ใหม่อยู่ output/scheduled/2026-12-25_1200-pvc-blind-ba; pack เก่าสำรองที่ output/.backup/ (pvc-blind-old, pvc-blind-old-scheduled)
 - ค้าง: STP เช็คตะกร้า Shopee ในแอป FB แล้วรัน fb_post.py manual-done --package output/scheduled/2026-12-25_1200-pvc-blind-ba; reel-caption ยังเป็น {LINK_V} (ไม่มีลิงก์ -V)
 - guide: rules/hook-callout-guide.md มี dilemma pattern E, ตัวอย่างมู่ลี่, rejected set 21 ธ.ค., กฎแคปชั่น 3 ช่องทาง, กฎ target/avoid
 - callout_sets: ถ้ารูป 2-4 ไม่ align กับใบ 1 ต้องใส่ target เอง; tests 688 passed
-- งานเล็กค้าง: caption lint ยังบังคับ "เลยลอง...ตัวนี้", ยังไม่มี lint caption Reel/Shopee Video, เตือนเมื่อลิงก์ -V ว่าง
 ### สถานะ 22 ธ.ค. ~00:50 (hook/callout guide ลง pipeline แล้ว, push feat/ba-brief-v2 ตาม STP)
 - rules/hook-callout-guide.md โหลดใน stage brief + qa; brief edit-from-1 ต้องมี `hook` (ผ่าน lint, ใบ 1 ใช้ฉากของ hook); callout-options.json ต่อชุดต้องมี hook/rule0/score 0-4 + `recommended`; hook ชุดแนะนำ = brief hook = caption บรรทัดแรก; apply เขียน post.json hook ให้ Reel
 - STP: hook/callout ห้ามระบุราคาเป๊ะ ใช้ "หลักร้อย" (callout_lint ตรวจ)
