@@ -5,7 +5,8 @@ callout_sets — เสนอ callout 3 ชุดเต็ม (A/B/C) ในข�
     {"recommended": "A", "recommended_reason": "...",
      "A": {"hook": "...", "rule0": "ปัญหา > ฟีเจอร์ > ผล", "score": {"0": true, ..., "4": true},
            "1-problem.png": {"text": "แดดส่องโดน\\nพื้นกับโซฟา"}, "2-product.png": {...}, ...}, "B": {...}, "C": {...}}
-    (ใส่ "target": [tx, ty] ต่อรูปได้ถ้าต้องการชี้จุดเฉพาะ; ไม่ใส่ = script หาเอง)
+    (ใส่ "target": [tx, ty] และ "avoid": [[x0,y0,x1,y1],...] ต่อรูปได้; ไม่ใส่ = script หาเอง
+    ถ้ารูป 2-4 ไม่ align กับใบ 1 (เปลี่ยนเกือบทั้งภาพ) ต้องใส่ target เอง ไม่งั้น lint error)
 
 script (0 token):
     python3 scripts/callout_sets.py --package <dir>           # lint ทุกชุด + วางลูกศรอัตโนมัติ + callout-sets-preview.png (3 แถว x 4 ใบ)
@@ -110,6 +111,20 @@ def plan_target(gen: Path, names: tuple[str, ...], name: str) -> tuple[tuple[flo
     return (tx, ty), [box]
 
 
+MAX_DIFF_AREA = 0.6   # ส่วนที่เปลี่ยนกินเกินนี้ของภาพ = รูปไม่ align กับใบ 1 (กล้อง/เฟรมขยับ) จุดกลางไม่มีความหมาย
+
+
+def diff_unreliable(gen: Path, names: tuple[str, ...], name: str) -> bool:
+    """True ถ้า diff เทียบใบ 1 กว้างเกิน MAX_DIFF_AREA (ลูกศรอัตโนมัติจะชี้กลางภาพ = ผิด) -> ต้องใส่ target เอง"""
+    if name == names[0]:
+        return False
+    ch = changed_region(gen / names[0], gen / name)
+    if not ch["points"]:
+        return False
+    x0, y0, x1, y1 = ch["bbox"]
+    return (x1 - x0) * (y1 - y0) > MAX_DIFF_AREA
+
+
 def build_set(pkg: Path, entries: dict, meta: bool = False, is_recommended: bool = False) -> tuple[dict, list[str]]:
     """callouts map {image: [callout dict]} พร้อม tx/ty/avoid อัตโนมัติ + รายการ lint error ของชุดนี้"""
     gen, names, cfg = gen_dir(pkg), image_names(pkg), load_config()
@@ -130,8 +145,15 @@ def build_set(pkg: Path, entries: dict, meta: bool = False, is_recommended: bool
             errors.append(f"{name}: ข้อความซ้ำกับ {seen[key]}")
         seen[key] = name
         (tx, ty), avoid = plan_target(gen, names, name)
-        if isinstance(e.get("target"), (list, tuple)) and len(e["target"]) == 2:
+        explicit = isinstance(e.get("target"), (list, tuple)) and len(e["target"]) == 2
+        if explicit:
             tx, ty = float(e["target"][0]), float(e["target"][1])
+        if isinstance(e.get("avoid"), list):   # กล่อง [x0,y0,x1,y1] 0..1 ที่ข้อความห้ามทับ (สินค้า/ทีวี/มือ); แทนค่าอัตโนมัติ
+            avoid = [[float(v) for v in b] for b in e["avoid"] if isinstance(b, (list, tuple)) and len(b) == 4]
+        elif diff_unreliable(gen, names, name):
+            avoid = []
+            if not explicit:
+                errors.append(f"{name}: รูปเปลี่ยนเกือบทั้งภาพเทียบใบ 1 ลูกศรอัตโนมัติไม่น่าเชื่อถือ ใส่ \"target\": [tx,ty] (และ \"avoid\" ถ้าต้องกัน) เอง")
         out[name] = [{"text": text, "style": "arrow", "tx": round(tx, 3), "ty": round(ty, 3), "auto": True,
                       "avoid": [[round(v, 3) for v in b] for b in avoid]}]
     return out, errors

@@ -111,6 +111,21 @@ class CalloutSetsTests(unittest.TestCase):
         res, ap = self._run(_options(), brief_hook=HOOK, caption="ผ้ารอซักกองข้างเตียงทุกเย็น")
         self.assertFalse(ap["ok"])
 
+    def test_unaligned_images_need_explicit_target(self):
+        with tempfile.TemporaryDirectory() as t:
+            pkg = _pack(Path(t))
+            for n in NAMES[1:]:   # ทำให้รูป 2-4 ต่างจากใบ 1 ทั้งภาพ (กล้องขยับ)
+                Image.new("RGB", (640, 640), (0, 0, 0)).save(pkg / "images" / n)
+            entries = {n: {"text": f"ภาพ{i}\nมู่ลี่ไม้ลาย"} for i, n in enumerate(NAMES)}
+            _c, errs = callout_sets.build_set(pkg, entries)
+            self.assertTrue(any("target" in e for e in errs))
+            for n in NAMES[1:]:
+                entries[n].update({"target": [0.2, 0.3], "avoid": [[0, 0, 0.3, 0.5]]})
+            c, errs = callout_sets.build_set(pkg, entries)
+            self.assertEqual(errs, [])
+            self.assertEqual(c["2-product.png"][0]["avoid"], [[0.0, 0.0, 0.3, 0.5]])
+            self.assertEqual(c["2-product.png"][0]["tx"], 0.2)
+
     def test_missing_recommended_reported(self):
         opts = _options()
         del opts["recommended"]
