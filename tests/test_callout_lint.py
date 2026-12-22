@@ -33,3 +33,11 @@ class CalloutPack(unittest.TestCase):
             co["4-result.png"] = [{"text": texts[0]}]
             (pk / "post.json").write_text(json.dumps({"image_callouts": co}))
             self.assertTrue(any("ซ้ำ" in e for e in lint_package(pk)["errors"]))
+
+
+class VisibleWidth(unittest.TestCase):
+    def test_thai_marks_not_counted_in_width(self):
+        from scripts.callout_lint import visible_len
+        self.assertEqual(visible_len("ยังต้องเช็ดน้ำต่อ"), 12)   # 17 code point, 5 combining marks
+        self.assertEqual(lint_text("ล้างจานเสร็จ\nยังต้องเช็ดน้ำต่อ"), [])   # STP approved 22 ธ.ค.
+        self.assertTrue(any("ยาวเกิน" in e for e in lint_text("ผ้าม่านหนาสีเทาแขวนที่หน้าต่างห้องนอน")))

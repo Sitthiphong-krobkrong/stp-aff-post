@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -29,6 +30,12 @@ MANUAL_CHECKS = (
 # ห้ามระบุราคาเป๊ะ (STP 21 ธ.ค.): ตัวเลข + บาท/฿ หรือ ราคา + ตัวเลข; ใช้ช่วงคร่าวๆ เช่น "หลักร้อย"
 PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.I)
 HOOK_MIN_CHARS = 12
+
+
+def visible_len(text: str) -> int:
+    """จำนวนตัวอักษรที่กินความกว้างจริง: ไม่นับช่องว่าง และไม่นับสระบน/ล่าง/วรรณยุกต์ไทย (combining mark)
+    เช่น 'ยังต้องเช็ดน้ำต่อ' = 17 code point แต่กว้าง 12"""
+    return sum(1 for ch in str(text) if not ch.isspace() and unicodedata.category(ch) != "Mn")
 
 
 def price_errors(text: str) -> list[str]:
@@ -59,17 +66,18 @@ def lint_text(text: str, cfg: dict | None = None) -> list[str]:
     errors: list[str] = []
     lines = [ln for ln in str(text).split("\n") if ln.strip()]
     visible = "".join(str(text).split())
+    width = visible_len(text)
     if not visible:
         return ["ข้อความว่าง"]
     if len(lines) > cfg["max_lines"]:
         errors.append(f"เกิน {cfg['max_lines']} บรรทัด")
     for ln in lines:
-        if len("".join(ln.split())) > cfg["max_line_chars"]:
+        if visible_len(ln) > cfg["max_line_chars"]:
             errors.append(f"บรรทัด '{ln.strip()}' ยาวเกิน {cfg['max_line_chars']} ตัวอักษร")
-    if len(visible) < cfg["min_chars"]:
-        errors.append(f"สั้นเกินไป ({len(visible)} ตัว; ต้องการ ~4-7 คำ)")
-    elif len(visible) > cfg["max_chars"]:
-        errors.append(f"ยาวเกินไป ({len(visible)} ตัว; ต้องการ ~4-7 คำ)")
+    if width < cfg["min_chars"]:
+        errors.append(f"สั้นเกินไป ({width} ตัว; ต้องการ ~4-7 คำ)")
+    elif width > cfg["max_chars"]:
+        errors.append(f"ยาวเกินไป ({width} ตัว; ต้องการ ~4-7 คำ)")
     for group, label in (("filler", "คำเสริม"), ("overclaim", "overclaim"), ("written_style", "คำเขียน")):
         for w in cfg[group]:
             if w in visible:
