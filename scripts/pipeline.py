@@ -369,7 +369,7 @@ OVERRIDE_PATH = Path("config/gate_override.json")
 
 
 def _load_override(section: str) -> set[str]:
-    """item_id ที่ STP สั่งให้ข้าม gate รายตัว (section: commission / name_similar) มีเหตุผลกำกับในไฟล์"""
+    """item_id ที่ STP สั่งให้ข้าม gate รายตัว (section: commission / name_similar / image_gen_risk) มีเหตุผลกำกับในไฟล์"""
     if not OVERRIDE_PATH.exists():
         return set()
     return set(map(str, json.loads(OVERRIDE_PATH.read_text(encoding="utf-8")).get(section, {})))
@@ -424,6 +424,7 @@ def shortlist(
     veto_ids, veto_keywords = _load_veto()
     commission_override = _load_commission_override()
     name_override = _load_override("name_similar")
+    risk_override = _load_override("image_gen_risk")
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -465,7 +466,7 @@ def shortlist(
                 _skip(reason); continue
         # image_gen_risk
         risk_level, _risk_reason = image_gen_risk_screen(p)
-        if risk_level == "red":
+        if risk_level == "red" and str(p.item_id) not in risk_override:
             _skip("image_gen_risk_red"); continue
         eligible.append(p)
 
