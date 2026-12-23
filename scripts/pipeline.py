@@ -1604,7 +1604,7 @@ def main():
         results = [stage_rules.check_pack(Path(p)) for p in args.package]
         print(json.dumps(results, ensure_ascii=False, indent=2))
         raise SystemExit(0 if all(r["ok"] for r in results) else 1)
-    if args.command in ("queue", "archive-pack", "lint-caption", "render-brief"):
+    if args.command in ("queue", "archive-pack", "lint-caption", "render-brief", "approve-words", "approve-images"):
         raise SystemExit(run_ai_helpers(args))
     if args.command == "ab-report":
         ab_print_report()
