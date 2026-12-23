@@ -1,0 +1,162 @@
+{
+  "source": "offer-scrape-2026-12-23",
+  "note": "STP liked 1,2,4,5,6,7; order proposed by coordinator, not STP. 29 Dec needs one more product.",
+  "items": [
+    {
+      "pick_no": 1,
+      "planned_date": "2026-12-27",
+      "planned_time": "12:00",
+      "status": "approved",
+      "item_id": "27554981205",
+      "shop_id": "410613044",
+      "name": "ที่แขวนประตู ที่แขวนของเกี่ยวบานประตูตู้ ตะขอแขวนเสื้อ ที่ติดผนังกันน้ำ ไม่ต้องเจาะรู ตะขอหลังประตูห้องน้ำ ที่เเขวนผ้า",
+      "shop_name": "Indigo.Official.Shop",
+      "price_range": "฿102-139",
+      "sales_count": 8000,
+      "rating": 4.84,
+      "review_count": 1140,
+      "commission_rate": 9,
+      "stock": 284,
+      "category": "ที่แขวนประตู",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/sg-11134201-7rdxu-lxjjlz8a30rje0"
+      ],
+      "offer_link": "https://s.shopee.co.th/5qAjK9asGO",
+      "link": {
+        "link": "https://s.shopee.co.th/5qAjK9asGO",
+        "sub_id": "STPPicks-DoorHanger-27554981205-FB20261227-B",
+        "status": 200
+      }
+    },
+    {
+      "pick_no": 2,
+      "planned_date": "2026-12-27",
+      "planned_time": "19:30",
+      "status": "approved",
+      "item_id": "27753510787",
+      "shop_id": "493315304",
+      "name": "Neoflam Perfect Seal กล่องแก้วสุญญากาศ โมดูล่า VACUUM BOROSILICATE GLASS เข้าไมโครเวฟ เตาอบได้ทนร้อน",
+      "shop_name": "HomeySelect",
+      "price_range": "฿159-589",
+      "sales_count": 10000,
+      "rating": 4.95,
+      "review_count": 4537,
+      "commission_rate": 7,
+      "stock": 18397,
+      "category": "เครื่องดูดฝุ่น",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/th-11134207-81ztj-mvh6ow570jyc39"
+      ],
+      "offer_link": "https://s.shopee.co.th/A00IHndDmd",
+      "link": {
+        "link": "https://s.shopee.co.th/A00IHndDmd",
+        "sub_id": "STPPicks-Vacuum-27753510787-FB20261227-B",
+        "status": 200
+      }
+    },
+    {
+      "pick_no": 4,
+      "planned_date": "2026-12-28",
+      "planned_time": null,
+      "status": "approved",
+      "item_id": "25857069202",
+      "shop_id": "54009404",
+      "name": "[แถมกระบอกจัดเก็บ] ไม้ปัดฝุ่นขนแกะแท้ 100% Wool Duster ไม้ปัดฝุ่นรถยนต์ แบรนด์ GM.HOME",
+      "shop_name": "GM.home",
+      "price_range": "฿266",
+      "sales_count": 10000,
+      "rating": 4.89,
+      "review_count": 5917,
+      "commission_rate": 17,
+      "stock": 3487,
+      "category": "ไม้ปัดฝุ่น",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/sg-11134201-7rbmd-lqf6esg7qtt201"
+      ],
+      "offer_link": "https://s.shopee.co.th/7pvnhnCbgo",
+      "link": {
+        "link": "https://s.shopee.co.th/7pvnhnCbgo",
+        "sub_id": "STPPicks-Duster-25857069202-FB20261227-B",
+        "status": 200
+      }
+    },
+    {
+      "pick_no": 5,
+      "planned_date": "2026-12-28",
+      "planned_time": null,
+      "status": "approved",
+      "item_id": "55003152933",
+      "shop_id": "306609823",
+      "name": "🔥พรมเช็ดเท้าหน้าประตู กันลื่น ดักฝุ่น เก็บโคลนได้ดี ใช้ได้ทั้งในบ้านและนอกบ้าน ทำความสะอาดง่าย ทนทาน",
+      "shop_name": "Voya Home Decoration",
+      "price_range": "฿199-535",
+      "sales_count": 10000,
+      "rating": 4.94,
+      "review_count": 3459,
+      "commission_rate": 10,
+      "stock": 2496,
+      "category": "พรมเช็ดเท้า",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/th-11134207-81ztl-mib9snkfy77n4d"
+      ],
+      "offer_link": "https://s.shopee.co.th/8Ks4IixAXx",
+      "link": {
+        "link": "https://s.shopee.co.th/8Ks4IixAXx",
+        "sub_id": "STPPicks-DoorMat-55003152933-FB20261227-B",
+        "status": 200
+      }
+    },
+    {
+      "pick_no": 6,
+      "planned_date": null,
+      "planned_time": null,
+      "status": "held: same product type as pick 5 within 14 days",
+      "item_id": "40954670109",
+      "shop_id": "1290067687",
+      "name": "KEECCI ผ้าเช็ดเท้า 40*60cm/50*80cm พรมเช็ดเท้า พรมห้องน้ำ ตกแต่งบ้าน เนื้อนิ่ม ดูดซับน้ำ ระบายอากาศ",
+      "shop_name": "KEECCI MALL",
+      "price_range": "฿103-279",
+      "sales_count": 20000,
+      "rating": 4.85,
+      "review_count": 3764,
+      "commission_rate": 11,
+      "stock": 50281,
+      "category": "พรมเช็ดเท้า",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/th-11134207-7ra0h-mbdiofcbbwch3f"
+      ],
+      "offer_link": "https://s.shopee.co.th/40j58lqABy",
+      "link": {
+        "link": "https://s.shopee.co.th/40j58lqABy",
+        "sub_id": "STPPicks-DoorMat-40954670109-FB20261227-B",
+        "status": 200
+      }
+    },
+    {
+      "pick_no": 7,
+      "planned_date": "2026-12-29",
+      "planned_time": null,
+      "status": "approved",
+      "item_id": "29052237218",
+      "shop_id": "167200503",
+      "name": "MAPLE'S Organic-Cotton Collection ผ้าขนหนูเกรดโรงแรม 5ดาว 15x30 27x54 หนาแน่น ด้ายคู่ คอตตอน towel",
+      "shop_name": "MAPLE'S",
+      "price_range": "฿102-528",
+      "sales_count": 60000,
+      "rating": 4.93,
+      "review_count": 9124,
+      "commission_rate": 7,
+      "stock": 1515397,
+      "category": "ผ้าเช็ดตัว",
+      "image_urls": [
+        "https://down-th.img.susercontent.com/file/th-11134207-81zti-mt3an3hn3sw495"
+      ],
+      "offer_link": "https://s.shopee.co.th/60U9WSedhz",
+      "link": {
+        "link": "https://s.shopee.co.th/60U9WSedhz",
+        "sub_id": "STPPicks-Towel-29052237218-FB20261227-A",
+        "status": 200
+      }
+    }
+  ]
+}

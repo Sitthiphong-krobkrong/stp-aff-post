@@ -1,6 +1,6 @@
 {
   "base_rev": 0,
-  "created": "2026-12-21T01:24:16+07:00",
+  "created": "2026-12-21T09:00:19+07:00",
   "hook_mix": {
     "contrast": 0.1429,
     "moment": 0.1429,
@@ -26,14 +26,14 @@
         },
         "wish_but": {
           "posts": 2,
-          "views": 115,
+          "views": 120,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "recurring": {
           "posts": 6,
-          "views": 306,
+          "views": 319,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
@@ -54,14 +54,14 @@
         },
         "season": {
           "posts": 1,
-          "views": 34,
+          "views": 38,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "question": {
           "posts": 1,
-          "views": 22,
+          "views": 28,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
@@ -74,21 +74,21 @@
       "table": {
         "12:00": {
           "posts": 9,
-          "views": 554,
+          "views": 563,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "21:00": {
           "posts": 8,
-          "views": 401,
+          "views": 408,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "19:30": {
           "posts": 2,
-          "views": 70,
+          "views": 82,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
