@@ -16,6 +16,8 @@
 ```
 
 - pack ที่เลือกทำ Reel = `video_recommended` / `reel_planned` / มีลิงก์ -V ; `--package` สั่งเองไม่กรอง
+- ทุก 15 นาที (launchd `com.stp.picks.reel-final` -> `--watch`): ต่อคลิปใหม่ + ย้าย 2-ready ; ติดตั้งด้วย `scripts/install_launchd.sh` ; Mac หลับ = รันหลังตื่น
+- คลิปที่ต่อไม่สำเร็จ watch ไม่ลองซ้ำ (เตือนครั้งเดียว) ; รอบ 19:35 ลองใหม่ หรือเซฟคลิปใหม่ด้วยชื่ออื่น
 - รอบ 19:35 (`auto-prepare --gen`): ต่อ final.mp4 แล้วย้าย 1-todo -> 2-ready ; Reel ขึ้น FB แล้ว (ย้อนหลัง 14 วัน) -> _done
 - เจอคลิปใน flow/ หรือ meta/ (หรือ root ของ pack) -> ต่อเป็น `final.mp4` ข้างคลิป: Start 2 วิ + คลิป + End 2 วิ, 1080x1920, เก็บเสียงคลิป, ไม่แก้ต้นฉบับ (`scripts/reel_final.py`, ต้องมี `ffmpeg`)
 - มี final แล้ว = ไม่ต่อซ้ำ (อยากต่อใหม่ให้ลบ final.mp4) ; ต่อไม่สำเร็จ = อยู่ 1-todo + แจ้งเหตุผล

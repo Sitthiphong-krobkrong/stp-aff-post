@@ -280,6 +280,49 @@ class FinalClipTest(unittest.TestCase):
         self.assertEqual(moves(calls), [])
 
 
+class WatchTest(unittest.TestCase):
+    CLIP = "1-todo/a/\n1-todo/a/flow/clip.mp4\n"
+
+    def test_nothing_new_is_one_listing_only(self):
+        runner, calls = fake_drive("1-todo/a/\n2-ready/b/\n2-ready/b/flow/clip.mp4\n2-ready/b/flow/final.mp4\n")
+        with tempfile.TemporaryDirectory() as t:
+            out = drive_sync.watch(Path(t), runner=runner, base="gd:f", stitch_fn=self.fail)
+        self.assertEqual([c[1] for c in calls], ["lsf"])
+        self.assertFalse(any(out.values()))
+
+    def test_busy_lock_skips_without_touching_drive(self):
+        runner, calls = fake_drive(self.CLIP)
+        with tempfile.TemporaryDirectory() as t:
+            with drive_sync._reel_lock(Path(t)):
+                out = drive_sync.watch(Path(t), runner=runner, base="gd:f")
+        self.assertEqual((out["skipped"], calls), ("busy", []))
+
+    def test_bad_clip_is_tried_and_reported_once(self):
+        tries, sent = [], []
+
+        def boom(*a, **k):
+            tries.append(1)
+            raise RuntimeError("ffmpeg: bad file")
+        with tempfile.TemporaryDirectory() as t:
+            for _ in range(2):
+                drive_sync.watch(Path(t), runner=fake_drive(self.CLIP)[0], base="gd:f", stitch_fn=boom,
+                                 notify_fn=lambda *a, **k: sent.append(a))
+        self.assertEqual((len(tries), len(sent)), (1, 1))
+
+    def test_download_error_is_retried(self):
+        calls = []
+
+        def runner(argv, **k):
+            calls.append(argv)
+            if argv[1] == "lsf":
+                return SimpleNamespace(returncode=0, stdout=self.CLIP, stderr="")
+            return SimpleNamespace(returncode=1, stdout="", stderr="network")
+        with tempfile.TemporaryDirectory() as t:
+            for _ in range(2):
+                drive_sync.watch(Path(t), runner=runner, base="gd:f", stitch_fn=self.fail, notify_fn=self.fail)
+        self.assertEqual(sum(c[1] == "copyto" for c in calls), 2)
+
+
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "no ffmpeg")
 class StitchFfmpegTest(unittest.TestCase):
     def _run(self, *, audio: bool):

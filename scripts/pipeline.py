@@ -1500,6 +1500,7 @@ def main():
     dsy.add_argument("--all-pending", action="store_true", help="ทุก pack ใน ready-to-post/scheduled ที่ยังไม่ถึงวันโพสต์")
     dsy.add_argument("--days", type=int, default=7)
     dsy.add_argument("--housekeeping", action="store_true", help="มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done")
+    dsy.add_argument("--watch", action="store_true", help="ต่อคลิปใหม่ + ย้าย 2-ready")
     dsy.add_argument("--migrate", action="store_true", help="list โฟลเดอร์แบบเก่าที่จะย้ายเข้าโครงใหม่")
     dsy.add_argument("--apply", action="store_true", help="ใช้กับ --migrate: ย้ายจริง")
     dsy.add_argument("--dry-run", action="store_true")
@@ -1632,7 +1633,7 @@ def main():
         from scripts import drive_sync
         argv_ = ["--days", str(args.days)] + (["--package", *args.package] if args.package else [])
         argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check),
-                                    ("--housekeeping", args.housekeeping), ("--migrate", args.migrate), ("--apply", args.apply)) if on]
+                                    ("--housekeeping", args.housekeeping), ("--migrate", args.migrate), ("--watch", args.watch), ("--apply", args.apply)) if on]
         raise SystemExit(drive_sync.main(argv_))
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow
