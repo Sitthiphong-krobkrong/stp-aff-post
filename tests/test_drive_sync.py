@@ -19,7 +19,8 @@ def make_pack(root: Path, name="2026-12-20_1200-test", *, images=True, post_date
     if images:
         for n in IMAGE_NAMES:
             (pack / "generated" / n).write_bytes(b"x")
-    (pack / "product.json").write_text(json.dumps({"target_post_date": post_date}), encoding="utf-8")
+    (pack / "product.json").write_text(json.dumps({"target_post_date": post_date, "video_recommended": True}),
+                                       encoding="utf-8")
     return pack
 
 
@@ -34,7 +35,7 @@ class SyncPackTest(unittest.TestCase):
             r = drive_sync.sync_pack(make_pack(Path(t)), runner=runner, base="gd:f")
         self.assertTrue(r["ok"])
         self.assertEqual(r["uploaded"][:4], list(IMAGE_NAMES))
-        self.assertEqual([c[-1] for c in calls][:4], [f"gd:f/2026-12-20_1200-test/{n}" for n in IMAGE_NAMES])
+        self.assertEqual([c[-1] for c in calls][:4], [f"gd:f/1-todo/2026-12-20_1200-test/{n}" for n in IMAGE_NAMES])
         self.assertTrue(all(c[:2] == ["rclone", "copyto"] for c in calls))
 
     def test_only_pre_overlay_images_uploaded(self):
@@ -56,7 +57,7 @@ class SyncPackTest(unittest.TestCase):
             (pack / "caption.txt").write_text("hook\n• a\n", encoding="utf-8")
             r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
         self.assertTrue(r["ok"])
-        self.assertIn("prompt.txt", r["uploaded"])
+        self.assertIn("prompt.txt", r["uploaded"])   # pack layout เก่ายังใช้ prompt.txt เดิม
         self.assertIn("reel-caption.txt", r["uploaded"])
         self.assertIn("shopee-caption.txt", r["uploaded"])
         self.assertIn("hook", sent["reel-caption.txt"])
@@ -136,6 +137,170 @@ class PendingTest(unittest.TestCase):
             make_pack(root, "far", post_date="2027-01-30")
             got = drive_sync.pending_packs(root, days=7, today=date(2026, 12, 14))
         self.assertEqual([p.name for p in got], ["a", "b"])
+
+
+def fake_drive(listing="", code=0):
+    """runner ปลอม: lsf คืน listing ; คำสั่งอื่นสำเร็จ ; เก็บ argv ไว้ตรวจ"""
+    calls = []
+
+    def runner(argv, **k):
+        calls.append(argv)
+        if argv[1] == "lsf":
+            return SimpleNamespace(returncode=code, stdout=listing, stderr="boom" if code else "")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+    return runner, calls
+
+
+def moves(calls):
+    return [(c[2], c[3]) for c in calls if c[1] == "moveto"]
+
+
+LISTING = """1-todo/
+1-todo/a/
+1-todo/a/meta/
+1-todo/a/meta/clip.MP4
+1-todo/a/extra/
+1-todo/b/
+1-todo/b/extra/x.mp4
+1-todo/b/flow/prompt.txt
+2-ready/
+2-ready/c/
+_done/
+_done/d/
+2026-12-30_1200-old/
+2026-12-01_1200-past/
+2026-12-01_1200-clip/
+2026-12-01_1200-clip/v.mov
+"""
+
+
+class StatusFolderTest(unittest.TestCase):
+    def test_remote_state_locates_packs_and_clips(self):
+        where, clips = drive_sync.remote_state(runner=fake_drive(LISTING)[0], base="gd:f")
+        self.assertEqual((where["a"], where["b"], where["c"], where["d"]), ("1-todo", "1-todo", "2-ready", "_done"))
+        self.assertEqual(where["2026-12-30_1200-old"], "")
+        self.assertEqual(clips, {"a", "2026-12-01_1200-clip"})
+
+    def test_missing_folder_is_empty_but_auth_error_raises(self):
+        self.assertEqual(drive_sync.remote_state(runner=fake_drive(code=3)[0], base="gd:f"), ({}, set()))
+        with self.assertRaises(RuntimeError):
+            drive_sync.remote_state(runner=fake_drive(code=1)[0], base="gd:f")
+
+    def test_only_todo_with_clip_moves_to_ready(self):
+        runner, calls = fake_drive(LISTING)
+        out = drive_sync.promote_ready(runner=runner, base="gd:f")
+        self.assertEqual(out["moved"], ["a"])
+        self.assertEqual(moves(calls), [("gd:f/1-todo/a", "gd:f/2-ready/a")])
+
+    def test_mark_done_from_any_status_and_skip_closed(self):
+        runner, calls = fake_drive(LISTING)
+        self.assertTrue(drive_sync.mark_done("c", runner=runner, base="gd:f")["moved"])
+        self.assertFalse(drive_sync.mark_done("d", runner=runner, base="gd:f")["moved"])
+        self.assertEqual(moves(calls), [("gd:f/2-ready/c", "gd:f/_done/c")])
+
+    def test_sync_follows_current_folder_and_skips_done(self):
+        runner, calls = fake_drive("2-ready/r/\n_done/d/\n")
+        with tempfile.TemporaryDirectory() as t:
+            packs = [make_pack(Path(t), n) for n in ("r", "d", "new")]
+            s = drive_sync.sync_packs(packs, notify_fn=lambda *a, **k: None, runner=runner)
+        self.assertEqual(s["ok"], ["r", "new"])
+        targets = [c[3] for c in calls if c[1] == "copyto"]
+        self.assertTrue(any("/2-ready/r/" in x for x in targets))
+        self.assertTrue(any("/1-todo/new/" in x for x in targets))
+        self.assertFalse(any("/d/" in x for x in targets))
+
+    def test_listing_failure_uploads_nothing(self):
+        runner, calls = fake_drive(code=1)
+        with tempfile.TemporaryDirectory() as t:
+            s = drive_sync.sync_packs([make_pack(Path(t))], notify_fn=lambda *a, **k: None, runner=runner)
+        self.assertIn("error", s)
+        self.assertFalse([c for c in calls if c[1] == "copyto"])
+
+    def test_non_reel_pack_is_skipped(self):
+        runner, calls = fake_drive()
+        with tempfile.TemporaryDirectory() as t:
+            pack = make_pack(Path(t), "n")
+            (pack / "product.json").write_text("{}", encoding="utf-8")
+            s = drive_sync.sync_packs([pack], notify_fn=lambda *a, **k: None, runner=runner)
+        self.assertEqual((s["skipped"], calls), (["n"], []))
+
+    def test_migrate_lists_by_default_and_moves_only_with_apply(self):
+        runner, calls = fake_drive(LISTING)
+        plan = drive_sync.migrate(runner=runner, base="gd:f", today=date(2026, 12, 23))["plan"]
+        self.assertEqual(plan, {"2026-12-01_1200-clip": "2-ready", "2026-12-01_1200-past": "_old",
+                                "2026-12-30_1200-old": "1-todo"})
+        self.assertEqual(moves(calls), [])
+        drive_sync.migrate(runner=runner, base="gd:f", apply=True, today=date(2026, 12, 23))
+        self.assertEqual(len(moves(calls)), 3)
+
+    def test_recent_packs_looks_back_14_days_including_published(self):
+        with tempfile.TemporaryDirectory() as t:
+            make_pack(Path(t), "p", post_date="2026-12-15", sub="published")
+            make_pack(Path(t), "o", post_date="2026-12-01", sub="published")
+            got = drive_sync.recent_packs(Path(t), today=date(2026, 12, 23))
+        self.assertEqual([p.name for p in got], ["p"])
+
+    def test_housekeeping_marks_posted_and_uploads_late_reel_pick(self):
+        from unittest.mock import patch
+        runner, calls = fake_drive("1-todo/posted/\n")
+        with tempfile.TemporaryDirectory() as t:
+            posted = make_pack(Path(t), "posted", post_date="2026-12-20", sub="published")
+            (posted / "caption.txt").write_text("hook one\n", encoding="utf-8")
+            make_pack(Path(t), "late", post_date="2026-12-25", sub="scheduled")
+            with patch.object(drive_sync, "fb_reel_hooks", return_value={drive_sync._hook("hook one")}), \
+                    patch.object(drive_sync, "mark_done", return_value={"ok": True, "moved": True, "error": ""}):
+                out = drive_sync.housekeeping(Path(t), runner=runner, today=date(2026, 12, 23),
+                                              notify_fn=lambda *a, **k: None)
+        self.assertEqual((out["done"], out["uploaded"], out["error"]), (["posted"], ["late"], ""))
+
+
+class BaUploadLayoutTest(unittest.TestCase):
+    def test_flow_and_meta_sets_are_self_contained(self):
+        from unittest.mock import patch
+        runner, calls = fake_drive()
+        with tempfile.TemporaryDirectory() as t:
+            pack = make_pack(Path(t))
+            (pack / "images").mkdir()
+            for n in ("1-problem", "2-product", "3-in-use", "4-result"):
+                (pack / "images" / f"{n}.png").write_bytes(b"x")
+            (pack / "product.json").write_text(json.dumps({"layout": "ba-v1"}), encoding="utf-8")
+            with patch("scripts.video_prompt.build_ba", return_value=("", "a", "b")):
+                r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
+        self.assertTrue(r["ok"], r["error"])
+        for name in ("flow/1-start.png", "flow/2-end.png", "flow/prompt.txt", "meta/1-start.png",
+                     "meta/prompt.txt", "PHONE.txt"):
+            self.assertIn(name, r["uploaded"])
+
+
+class DrivePromptTest(unittest.TestCase):
+    def _pack(self, root: Path, *, words: bool) -> Path:
+        pack = make_pack(root)
+        (pack / "brief.json").write_text(json.dumps({
+            "hook": "ล้างจานเสร็จ ยังต้องเช็ดน้ำต่อ", "action_direction": "the plate goes DOWN into the slot",
+            "shots": {"in_use": "a hand places a plate into the rack"}}), encoding="utf-8")
+        if words:
+            (pack / "words-ok.json").write_text(json.dumps({"lines": [
+                "ล้างจานเสร็จ ยังต้องเช็ดน้ำต่อ", "ที่คว่ำจาน มีถาดรองน้ำ",
+                "เรียงจานลงช่อง น้ำหยดลงถาด", "เคาน์เตอร์แห้ง ไม่ต้องเช็ดต่อ"]}), encoding="utf-8")
+        return pack
+
+    def test_flow_is_silent_and_meta_voice_is_last_line(self):
+        from scripts import video_prompt
+        with tempfile.TemporaryDirectory() as t:
+            out = video_prompt.build_drive_prompts(self._pack(Path(t), words=True))
+        voice = "ล้างจานเสร็จ ยังต้องเช็ดน้ำต่อ เคาน์เตอร์แห้ง ไม่ต้องเช็ดต่อ"
+        self.assertEqual(out["meta/voice.txt"], voice + "\n")
+        self.assertIn("a hand places a plate", out["flow/prompt.txt"])
+        self.assertIn("no voice", out["flow/prompt.txt"])
+        self.assertIn(voice, out["meta/prompt.txt"].splitlines()[-1])
+        self.assertNotIn("end image", out["meta/prompt.txt"])
+
+    def test_no_approved_words_means_no_voice(self):
+        from scripts import video_prompt
+        with tempfile.TemporaryDirectory() as t:
+            out = video_prompt.build_drive_prompts(self._pack(Path(t), words=False))
+        self.assertNotIn("meta/voice.txt", out)
+        self.assertNotIn("Voice-over", out["meta/prompt.txt"])
 
 
 if __name__ == "__main__":

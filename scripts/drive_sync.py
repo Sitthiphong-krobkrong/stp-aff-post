@@ -6,6 +6,12 @@ Usage:
     python3 scripts/drive_sync.py --package output/ready-to-post/<pack> [...]
     python3 scripts/drive_sync.py --all-pending [--days 7]     # ready-to-post + scheduled ที่ยังไม่ถึงวันโพสต์
     python3 scripts/drive_sync.py --check                      # ทดสอบ rclone + remote
+    python3 scripts/drive_sync.py --housekeeping [--dry-run]   # มี clip -> 2-ready, Reel ขึ้น FB แล้ว -> _done
+    python3 scripts/drive_sync.py --migrate [--apply]          # ย้ายโฟลเดอร์แบบเก่า (root) เข้าโครงใหม่; ไม่ใส่ --apply = แค่ list
+
+โครงบน Drive: <DRIVE_FOLDER>/1-todo (รอทำคลิป) | 2-ready (มีคลิปแล้ว รอโพสต์) | _done (โพสต์แล้ว) | _old (เลิกใช้)
+ในแต่ละ pack มี flow/ (Start + End) และ meta/ (Start รูปเดียว) ; คลิปอยู่ชุดไหนก็นับว่าพร้อมโพสต์
+STP ย้ายโฟลเดอร์เองได้ sync จะตามไปอัปที่ตำแหน่งปัจจุบัน ไม่สร้างซ้ำ
 
 Env (.env git-ignored): DRIVE_REMOTE (default gdrive), DRIVE_FOLDER (default stp-picks-flow)
 rclone config อยู่ที่ Mac (~/.config/rclone) ไม่เข้า git. Fail-soft: ล้มแล้วคืน ok=False ไม่ raise ไม่บล็อก pipeline
@@ -30,7 +36,15 @@ DEFAULT_REMOTE = "gdrive"
 DEFAULT_FOLDER = "stp-picks-flow"
 FILE_TIMEOUT_S = 300
 _PACK_DIRS = ("ready-to-post", "scheduled")
-DONE_DIR = "_done"   # pack ที่ทำ Reel เสร็จแล้ว ย้ายมาไว้ที่นี่ ไม่ sync ซ้ำ
+TODO_DIR = "1-todo"    # รอทำคลิป
+READY_DIR = "2-ready"  # มีคลิปแล้ว รอโพสต์
+DONE_DIR = "_done"     # pack ที่ทำ Reel เสร็จแล้ว ย้ายมาไว้ที่นี่ ไม่ sync ซ้ำ
+OLD_DIR = "_old"       # เลิกใช้ ไม่ sync ซ้ำ
+_STATUS_DIRS = (OLD_DIR, DONE_DIR, READY_DIR, TODO_DIR)  # เรียงจาก priority สูงไปต่ำ (กรณีชื่อซ้ำหลายที่)
+_CLOSED = (DONE_DIR, OLD_DIR)
+CLIP_EXTS = (".mp4", ".mov", ".m4v")
+TOOL_DIRS = ("flow", "meta")
+RECONCILE_BACK_DAYS = 14
 
 
 def dest_base() -> str:
@@ -40,11 +54,14 @@ def dest_base() -> str:
 
 
 PHONE_TXT = """ขั้นตอนบนมือถือ (Reel / Shopee Video)
-1. Flow: เลือกโหมด Start/End frame -> Start = 1-start-problem.png, End = 2-end-result.png (ไม่มีโหมดนี้ใช้ extra/ + prompt-4img.txt)
-2. วาง prompt.txt | ค่า Flow ตายตัว: 9:16 | 10 วินาที | 720p | output 1 | ~30 credits | Generate 1 ครั้งเท่านั้น
-3. เช็ค 3 จุดก่อนโหลด: เฟรมแรก = ปัญหา / ทิศ action ถูกตลอดคลิป / เฟรมท้าย = ผลลัพธ์
-4. ไม่ผ่าน = ห้ามกดซ้ำด้วย prompt เดิม (retry 1 ครั้งด้วย account ที่ 2 โดยแก้ prompt/โหมด) แล้วแจ้ง
-5. ผ่าน = เซฟเป็น clip.mp4 ในโฟลเดอร์นี้
+1. Flow (ตัวหลัก): เปิด flow/ -> โหมด Start/End frame -> Start = 1-start.png, End = 2-end.png + วาง prompt.txt
+   model Veo 3.1 Lite | 9:16 | 8 วินาที | output 1 | Generate 1 ครั้ง
+   ดูตัวเลข credit ที่หน้าจอก่อนกด (คาดว่าราว 10 ต่อคลิป)
+2. Meta AI (ตัวลอง): เปิด meta/ -> ใส่ 1-start.png รูปเดียว + วาง prompt.txt
+   ไม่เอาเสียงพากย์ = ลบบรรทัดสุดท้าย (Voice-over) ; ข้อความเสียงอยู่ใน voice.txt
+3. เช็คก่อนใช้: สินค้าไม่เปลี่ยนรูปทรง / มือไม่เพี้ยน / action ทิศถูก / จบที่ผลลัพธ์
+4. ไม่ผ่าน = ห้ามกดซ้ำด้วย prompt เดิม
+5. ผ่าน = เซฟคลิปลง flow/ หรือ meta/ ตามตัวที่ใช้ gen (ระบบย้ายไป 2-ready เองตอน 19:35 หรือย้ายเองก็ได้)
 6. FB Reel: อัป + ใส่เพลง + วาง reel-caption.txt (ลิงก์ -V) + ป้าย AI + ตะกร้า Shopee
 7. Shopee Video: อัป + ติดสินค้า + วาง shopee-caption.txt
 """
@@ -53,17 +70,18 @@ PHONE_TXT = """ขั้นตอนบนมือถือ (Reel / Shopee Vide
 def ba_files(pack: Path) -> list[tuple[Path, str]]:
     """layout ba-v1: (ไฟล์ต้นทาง, path ปลายทางใน Drive) — เฉพาะที่ Reel ใช้จริง; ไม่ส่ง annotated/"""
     g = gen_dir(pack)
-    return [(g / "1-problem.png", "1-start-problem.png"), (g / "4-result.png", "2-end-result.png"),
+    return [(g / "1-problem.png", "flow/1-start.png"), (g / "4-result.png", "flow/2-end.png"),
+            (g / "1-problem.png", "meta/1-start.png"),
             (g / "2-product.png", "extra/2-product.png"), (g / "3-in-use.png", "extra/3-in-use.png")]
 
 
 def ba_text_files(pack: Path) -> dict[str, str]:
-    """prompt.txt = prompt A (Start/End) ของ pack; prompt-4img.txt = แบบ B; reel/shopee caption ใช้ไฟล์ของ pack ก่อน; ไม่ raise"""
+    """flow/ + meta/ (prompt.txt, voice.txt) ของ pack; extra/prompt-4img.txt = แบบ 4 รูป; reel/shopee caption ใช้ไฟล์ของ pack ก่อน; ไม่ raise"""
     out: dict[str, str] = {"PHONE.txt": PHONE_TXT}
     try:
         from scripts import video_prompt
-        _md, a, b = video_prompt.build_ba(pack)
-        out["prompt.txt"], out["extra/prompt-4img.txt"] = a + "\n", b + "\n"
+        out.update(video_prompt.build_drive_prompts(pack))
+        out["extra/prompt-4img.txt"] = video_prompt.build_ba(pack)[2] + "\n"
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -113,8 +131,9 @@ def short_reel_caption(caption: str, vlink: str) -> str:
     return body
 
 
-def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
-    """copy 4 รูป generated/ -> <base>/<pack.name>/; คืน {pack, ok, uploaded, error}; ไม่ raise"""
+def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False,
+              folder: str = TODO_DIR) -> dict:
+    """copy รูป generated/ -> <base>/<folder>/<pack.name>/ (folder ว่าง = root แบบเก่า); คืน {pack, ok, uploaded, error}; ไม่ raise"""
     res = {"pack": pack.name, "ok": False, "uploaded": [], "error": ""}
     from scripts.pack_layout import BA_V1, layout_of
     pairs = ba_files(pack) if layout_of(pack) == BA_V1 else [(gen_dir(pack) / n, n) for n in image_names(pack)]
@@ -127,9 +146,10 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
         res["error"] = "rclone_not_installed"
         return res
     base = base or dest_base()
+    target = "/".join(x for x in (base, folder, pack.name) if x)
     try:
         for img, dest in pairs:
-            argv = ["rclone", "copyto", str(img), f"{base}/{pack.name}/{dest}"]
+            argv = ["rclone", "copyto", str(img), f"{target}/{dest}"]
             if dry_run:
                 argv.append("--dry-run")
             proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
@@ -141,7 +161,7 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
             for name, body in text_files(pack).items():
                 f = Path(td) / Path(name).name
                 f.write_text(body, encoding="utf-8")
-                argv = ["rclone", "copyto", str(f), f"{base}/{pack.name}/{name}"] + (["--dry-run"] if dry_run else [])
+                argv = ["rclone", "copyto", str(f), f"{target}/{name}"] + (["--dry-run"] if dry_run else [])
                 if runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S).returncode == 0:
                     res["uploaded"].append(name)
     except (subprocess.TimeoutExpired, OSError) as exc:
@@ -151,43 +171,106 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
     return res
 
 
-def done_packs(*, runner=subprocess.run, base: str | None = None) -> set[str]:
-    """ชื่อ pack ที่อยู่ใน <base>/_done/ แล้ว; ล้มเหลว = set ว่าง (fail-soft)"""
+def remote_state(*, runner=subprocess.run, base: str | None = None) -> tuple[dict[str, str], set[str]]:
+    """อ่าน Drive ครั้งเดียว คืน ({pack: โฟลเดอร์สถานะ ('' = root แบบเก่า)}, {pack ที่มีคลิปแล้ว})
+    ยังไม่มีโฟลเดอร์บน Drive = ว่าง ; อ่านไม่ได้ = raise (ผู้เรียกต้องไม่อัปต่อ กันสร้างซ้ำ)"""
     base = base or dest_base()
-    try:
-        proc = runner(["rclone", "lsf", "--dirs-only", f"{base}/{DONE_DIR}/"], capture_output=True, text=True, timeout=60)
-    except (subprocess.TimeoutExpired, OSError):
-        return set()
+    proc = runner(["rclone", "lsf", "-R", "--max-depth", "4", f"{base}/"], capture_output=True, text=True, timeout=120)
+    if proc.returncode == 3:   # rclone exit 3 = directory not found
+        return {}, set()
     if proc.returncode != 0:
-        return set()
-    return {l.strip().rstrip("/") for l in (getattr(proc, "stdout", "") or "").splitlines() if l.strip()}
+        raise RuntimeError("อ่าน Drive ไม่ได้: " + (proc.stderr or "").strip()[-160:])
+    found: dict[str, set[str]] = {}
+    clips: dict[tuple[str, str], bool] = {}
+    for line in (getattr(proc, "stdout", "") or "").splitlines():
+        parts = line.strip().rstrip("/").split("/")
+        is_dir = line.strip().endswith("/")
+        status = parts[0] if parts[0] in _STATUS_DIRS else ""
+        rest = parts[1:] if status else parts
+        if not rest or not rest[0]:
+            continue
+        if len(rest) == 1 and is_dir:
+            found.setdefault(rest[0], set()).add(status)
+        elif not is_dir and line.strip().lower().endswith(CLIP_EXTS) \
+                and (len(rest) == 2 or (len(rest) == 3 and rest[1] in TOOL_DIRS)):   # คลิปที่ root ของ pack / flow / meta
+            clips[(status, rest[0])] = True
+    where = {name: next((d for d in (*_STATUS_DIRS, "") if d in dirs), "") for name, dirs in found.items()}
+    return where, {name for name, d in where.items() if clips.get((d, name))}
+
+
+def _move(name: str, src: str, dst: str, *, runner, base: str, dry_run: bool) -> str:
+    """rclone moveto <base>/<src>/<name> -> <base>/<dst>/<name>; คืน error ('' = สำเร็จ)"""
+    a = "/".join(x for x in (base, src, name) if x)
+    argv = ["rclone", "moveto", a, f"{base}/{dst}/{name}"] + (["--dry-run"] if dry_run else [])
+    proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
+    return "" if proc.returncode == 0 else ((proc.stderr or "").strip()[-160:] or f"exit {proc.returncode}")
 
 
 def mark_done(pack_name: str, *, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
-    """ย้าย <base>/<pack> -> <base>/_done/<pack> (rclone moveto); ไม่ raise; ไม่มี folder บน Drive = ok (skipped)"""
+    """ย้ายโฟลเดอร์ pack (จาก 1-todo / 2-ready / root) -> _done; ไม่ raise; ไม่มีบน Drive หรือปิดแล้ว = ok (skipped)"""
     res = {"pack": pack_name, "ok": False, "moved": False, "error": ""}
     if runner is subprocess.run and not shutil.which("rclone"):
         res["error"] = "rclone_not_installed"
         return res
     base = base or dest_base()
     try:
-        ls = runner(["rclone", "lsf", "--dirs-only", f"{base}/"], capture_output=True, text=True, timeout=60)
-        if ls.returncode != 0:
-            res["error"] = (ls.stderr or "").strip()[-160:]
-            return res
-        if pack_name not in {l.strip().rstrip("/") for l in (ls.stdout or "").splitlines()}:
+        src = remote_state(runner=runner, base=base)[0].get(pack_name)
+        if src is None or src in _CLOSED:
             res["ok"] = True   # ไม่เคยขึ้น Drive หรือย้ายไปแล้ว
             return res
-        argv = ["rclone", "moveto", f"{base}/{pack_name}", f"{base}/{DONE_DIR}/{pack_name}"] + (["--dry-run"] if dry_run else [])
-        proc = runner(argv, capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
-        if proc.returncode != 0:
-            res["error"] = (proc.stderr or "").strip()[-160:]
+        res["error"] = _move(pack_name, src, DONE_DIR, runner=runner, base=base, dry_run=dry_run)
+        if res["error"]:
             return res
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        res["error"] = type(exc).__name__
+    except (subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
+        res["error"] = str(exc)[:160] or type(exc).__name__
         return res
     res["ok"] = res["moved"] = True
     return res
+
+
+def promote_ready(*, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
+    """โฟลเดอร์ใน 1-todo ที่มีคลิปแล้ว -> 2-ready; ไม่ raise"""
+    out: dict = {"moved": [], "failed": {}, "error": ""}
+    base = base or dest_base()
+    try:
+        where, clips = remote_state(runner=runner, base=base)
+        for name in sorted(n for n in clips if where[n] == TODO_DIR):
+            err = _move(name, TODO_DIR, READY_DIR, runner=runner, base=base, dry_run=dry_run)
+            if err:
+                out["failed"][name] = err
+            else:
+                out["moved"].append(name)
+    except (subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
+        out["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    return out
+
+
+def migrate_plan(where: dict[str, str], clips: set[str], today: date | None = None) -> list[tuple[str, str]]:
+    """โฟลเดอร์แบบเก่าที่อยู่ root -> ปลายทาง: มีคลิป = 2-ready, วันโพสต์ยังไม่ถึง = 1-todo, เลยแล้ว/อ่านวันไม่ได้ = _old"""
+    lo = (today or date.today()).isoformat()
+    plan = []
+    for name in sorted(n for n, d in where.items() if d == ""):
+        day = name[:10]
+        upcoming = day[:4].isdigit() and day >= lo
+        plan.append((name, READY_DIR if name in clips else TODO_DIR if upcoming else OLD_DIR))
+    return plan
+
+
+def migrate(*, runner=subprocess.run, base: str | None = None, apply: bool = False, today: date | None = None) -> dict:
+    """default แค่ list (ไม่แตะ Drive); apply=True ถึงย้ายจริง; ไม่ raise"""
+    out: dict = {"apply": apply, "plan": {}, "failed": {}, "error": ""}
+    base = base or dest_base()
+    try:
+        where, clips = remote_state(runner=runner, base=base)
+        for name, dst in migrate_plan(where, clips, today):
+            out["plan"][name] = dst
+            if apply:
+                err = _move(name, "", dst, runner=runner, base=base, dry_run=False)
+                if err:
+                    out["failed"][name] = err
+    except (subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
+        out["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    return out
 
 
 def _hook(text: str) -> str:
@@ -223,25 +306,25 @@ def fb_reel_hooks() -> set[str]:
     return hooks
 
 
-def pack_hook(pack: Path) -> str:
-    for name in ("caption.txt",):
-        f = pack / name
-        if f.is_file():
-            return _hook(f.read_text(encoding="utf-8"))
-    return ""
+def pack_hooks(pack: Path) -> set[str]:
+    """hook จาก caption.txt และ reel-caption.txt (บรรทัดแรกของสองไฟล์อาจต่างกัน)"""
+    hooks = {_hook((pack / n).read_text(encoding="utf-8")) for n in ("caption.txt", "reel-caption.txt") if (pack / n).is_file()}
+    hooks.discard("")
+    return hooks
 
 
 def reconcile_done(packs: list[Path], *, hooks: set[str] | None = None, dry_run: bool = False) -> dict:
     """pack ที่มี Reel บน FB แล้ว (ตรง hook) -> ย้ายโฟลเดอร์บน Drive ไป _done/; ไม่ raise"""
     out = {"moved": [], "failed": {}, "error": ""}
+    if not packs:
+        return out
     try:
         hooks = fb_reel_hooks() if hooks is None else hooks
     except Exception as exc:  # noqa: BLE001 - fail-soft
         out["error"] = f"{type(exc).__name__}: {exc}"[:200]
         return out
     for pk in packs:
-        h = pack_hook(pk)
-        if h and h in hooks:
+        if pack_hooks(pk) & hooks:
             r = mark_done(pk.name, dry_run=dry_run)
             if r["moved"]:
                 out["moved"].append(pk.name)
@@ -250,12 +333,13 @@ def reconcile_done(packs: list[Path], *, hooks: set[str] | None = None, dry_run:
     return out
 
 
-def pending_packs(root: Path = Path("output"), days: int = 7, today: date | None = None) -> list[Path]:
-    """pack ใน ready-to-post/scheduled ที่ target_post_date อยู่ในช่วง today..today+days"""
-    lo = today or date.today()
-    hi = lo + timedelta(days=days)
+def pending_packs(root: Path = Path("output"), days: int = 7, today: date | None = None, *,
+                  back: int = 0, subs: tuple[str, ...] = _PACK_DIRS) -> list[Path]:
+    """pack ใน subs ที่ target_post_date อยู่ในช่วง today-back..today+days"""
+    now = today or date.today()
+    lo, hi = now - timedelta(days=back), now + timedelta(days=days)
     out = []
-    for sub in _PACK_DIRS:
+    for sub in subs:
         for pj in sorted((root / sub).glob("*/product.json")):
             try:
                 td = json.loads(pj.read_text(encoding="utf-8")).get("target_post_date")
@@ -266,15 +350,35 @@ def pending_packs(root: Path = Path("output"), days: int = 7, today: date | None
     return out
 
 
-def sync_packs(packs: list[Path], *, notify_fn=notify, runner=subprocess.run, dry_run: bool = False) -> dict:
-    """sync หลาย pack + ntfy 1 ครั้ง; ไม่ raise (เรียกจาก background job ได้เลย)"""
-    summary = {"ok": [], "failed": {}}
+def recent_packs(root: Path = Path("output"), days: int = 7, today: date | None = None) -> list[Path]:
+    """สำหรับ reconcile: ย้อนหลัง 14 วัน รวม published/ (mark-published ย้าย pack ไปแล้วหลังเลยเวลาโพสต์)"""
+    return pending_packs(root, days, today, back=RECONCILE_BACK_DAYS, subs=(*_PACK_DIRS, "published"))
+
+
+def wants_reel(pack: Path) -> bool:
+    """pack ที่เลือกทำ Reel: video-pick / มีคลิปแล้ว / มีลิงก์ -V"""
     try:
-        done = set() if dry_run else done_packs(runner=runner)
+        p = json.loads((pack / "product.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(p.get(k) for k in ("video_recommended", "reel_planned", "video_affiliate_link", "video_sub_id"))
+
+
+def sync_packs(packs: list[Path], *, notify_fn=notify, runner=subprocess.run, dry_run: bool = False,
+               only_reel: bool = True) -> dict:
+    """sync หลาย pack + ntfy 1 ครั้ง; ไม่ raise (เรียกจาก background job ได้เลย)
+    only_reel=True ข้าม pack ที่ไม่ได้เลือกทำ Reel (รายงานใน skipped)"""
+    summary: dict = {"ok": [], "failed": {}, "skipped": []}
+    try:
+        if only_reel:
+            summary["skipped"] = [p.name for p in packs if not wants_reel(p)]
+            packs = [p for p in packs if p.name not in summary["skipped"]]
+        where = remote_state(runner=runner)[0] if packs and not dry_run else {}
         for p in packs:
-            if p.name in done:
+            folder = where.get(p.name, TODO_DIR)
+            if folder in _CLOSED:
                 continue
-            r = sync_pack(p, runner=runner, dry_run=dry_run)
+            r = sync_pack(p, runner=runner, dry_run=dry_run, folder=folder)
             if r["ok"]:
                 summary["ok"].append(r["pack"])
             else:
@@ -290,6 +394,33 @@ def sync_packs(packs: list[Path], *, notify_fn=notify, runner=subprocess.run, dr
     except Exception as exc:  # noqa: BLE001 - fail-soft
         summary["error"] = f"{type(exc).__name__}: {exc}"[:200]
     return summary
+
+
+def housekeeping(root: Path = Path("output"), *, runner=subprocess.run, dry_run: bool = False,
+                 today: date | None = None, notify_fn=notify) -> dict:
+    """งานประจำรอบ 19:35: มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done,
+    และอัป pack ที่ตั้งเวลาแล้วแต่เพิ่งถูกเลือกทำ Reel (ยังไม่มีบน Drive); ไม่ raise"""
+    out: dict = {"ready": [], "done": [], "uploaded": [], "error": ""}
+    if runner is subprocess.run and not shutil.which("rclone"):
+        out["error"] = "rclone_not_installed"
+        return out
+    try:
+        base = dest_base()
+        promoted = promote_ready(runner=runner, base=base, dry_run=dry_run)
+        out["ready"], out["error"] = promoted["moved"], promoted["error"]
+        if out["error"]:
+            return out
+        where = remote_state(runner=runner, base=base)[0]
+        open_packs = [p for p in recent_packs(root, today=today) if where.get(p.name, DONE_DIR) not in _CLOSED]
+        rec = reconcile_done(open_packs, dry_run=dry_run)
+        out["done"], out["error"] = rec["moved"], rec["error"]
+        missing = [p for p in pending_packs(root, today=today, subs=("scheduled",))
+                   if p.name not in where and wants_reel(p)]
+        if missing:
+            out["uploaded"] = sync_packs(missing, notify_fn=notify_fn, runner=runner, dry_run=dry_run)["ok"]
+    except Exception as exc:  # noqa: BLE001 - fail-soft
+        out["error"] = f"{type(exc).__name__}: {exc}"[:200]
+    return out
 
 
 def check(runner=subprocess.run) -> tuple[bool, str]:
@@ -312,17 +443,28 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--reconcile", action="store_true", help="เช็ค Reels บน FB (Graph API) แล้วย้าย pack ที่มี Reel แล้วไป _done/")
     ap.add_argument("--mark-done", nargs="+", metavar="PACK_NAME", help="ย้าย pack บน Drive ไป _done/")
+    ap.add_argument("--housekeeping", action="store_true", help="มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done")
+    ap.add_argument("--migrate", action="store_true", help="list โฟลเดอร์แบบเก่าที่จะย้าย (ใส่ --apply ถึงย้ายจริง)")
+    ap.add_argument("--apply", action="store_true", help="ใช้กับ --migrate")
     a = ap.parse_args(argv)
     if a.check:
         ok, msg = check()
         print(msg)
         return 0 if ok else 1
+    if a.migrate:
+        res = migrate(apply=a.apply and not a.dry_run)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 1 if res["error"] or res["failed"] else 0
+    if a.housekeeping:
+        res = housekeeping(dry_run=a.dry_run)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 1 if res["error"] else 0
     if a.mark_done:
         rs = [mark_done(n, dry_run=a.dry_run) for n in a.mark_done]
         print(json.dumps(rs, ensure_ascii=False, indent=2))
         return 0 if all(r["ok"] for r in rs) else 1
     if a.reconcile:
-        rec = reconcile_done(pending_packs(days=a.days), dry_run=a.dry_run)
+        rec = reconcile_done(recent_packs(days=a.days), dry_run=a.dry_run)
         print(json.dumps(rec, ensure_ascii=False, indent=2))
         return 1 if rec["error"] or rec["failed"] else 0
     packs = list(a.package or []) + (pending_packs(days=a.days) if a.all_pending else [])
@@ -330,8 +472,9 @@ def main(argv: list[str] | None = None) -> int:
         print("ระบุ --package <dir> หรือ --all-pending")
         return 2
     if a.all_pending and not a.dry_run:
-        reconcile_done(packs)   # Reel อยู่บน FB แล้ว -> _done ก่อน sync (fail-soft)
-    s = sync_packs(packs, dry_run=a.dry_run)
+        promote_ready()
+        reconcile_done(recent_packs(days=a.days))   # Reel อยู่บน FB แล้ว -> _done ก่อน sync (fail-soft)
+    s = sync_packs(packs, dry_run=a.dry_run, only_reel=not a.package)  # --package = สั่งเอง ไม่กรอง
     print(json.dumps(s, ensure_ascii=False, indent=2))
     return 1 if s["failed"] or s.get("error") else 0
 

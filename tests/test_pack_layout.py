@@ -96,10 +96,10 @@ class BaV1ConsumersTest(unittest.TestCase):
             pack = self._ba_pack(Path(t))
             r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
             self.assertTrue(r["ok"])
-            # layout Drive ของ ba-v1 (plan ข้อ 12.1): 2 รูปหลัก + extra/ ; ไม่ส่ง annotated/
-            self.assertEqual(r["uploaded"][:4], ["1-start-problem.png", "2-end-result.png",
+            # layout Drive ของ ba-v1 (23 ธ.ค.): ชุด flow/ + meta/ + extra/ ; ไม่ส่ง annotated/
+            self.assertEqual(r["uploaded"][:5], ["flow/1-start.png", "flow/2-end.png", "meta/1-start.png",
                                                  "extra/2-product.png", "extra/3-in-use.png"])
-            self.assertTrue(all("/images/" in c[2] for c in calls[:4]))
+            self.assertTrue(all("/images/" in c[2] for c in calls[:5]))
             self.assertIn("PHONE.txt", r["uploaded"])
             self.assertFalse(any("annotated" in c[2] for c in calls))
 
