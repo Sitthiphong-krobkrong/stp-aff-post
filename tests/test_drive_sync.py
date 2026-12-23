@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -179,16 +180,18 @@ class StatusFolderTest(unittest.TestCase):
         where, clips = drive_sync.remote_state(runner=fake_drive(LISTING)[0], base="gd:f")
         self.assertEqual((where["a"], where["b"], where["c"], where["d"]), ("1-todo", "1-todo", "2-ready", "_done"))
         self.assertEqual(where["2026-12-30_1200-old"], "")
-        self.assertEqual(clips, {"a", "2026-12-01_1200-clip"})
+        self.assertEqual(set(clips), {"a", "2026-12-01_1200-clip"})
+        self.assertEqual(clips["a"], {"meta": ["clip.MP4"]})
 
     def test_missing_folder_is_empty_but_auth_error_raises(self):
-        self.assertEqual(drive_sync.remote_state(runner=fake_drive(code=3)[0], base="gd:f"), ({}, set()))
+        self.assertEqual(drive_sync.remote_state(runner=fake_drive(code=3)[0], base="gd:f"), ({}, {}))
         with self.assertRaises(RuntimeError):
             drive_sync.remote_state(runner=fake_drive(code=1)[0], base="gd:f")
 
-    def test_only_todo_with_clip_moves_to_ready(self):
-        runner, calls = fake_drive(LISTING)
+    def test_only_todo_with_final_moves_to_ready(self):
+        runner, calls = fake_drive(LISTING.replace("1-todo/a/meta/clip.MP4\n", "1-todo/a/meta/clip.MP4\n1-todo/a/meta/final.mp4\n"))
         out = drive_sync.promote_ready(runner=runner, base="gd:f")
+        self.assertEqual(out["built"], [])
         self.assertEqual(out["moved"], ["a"])
         self.assertEqual(moves(calls), [("gd:f/1-todo/a", "gd:f/2-ready/a")])
 
@@ -252,6 +255,59 @@ class StatusFolderTest(unittest.TestCase):
                 out = drive_sync.housekeeping(Path(t), runner=runner, today=date(2026, 12, 23),
                                               notify_fn=lambda *a, **k: None)
         self.assertEqual((out["done"], out["uploaded"], out["error"]), (["posted"], ["late"], ""))
+
+
+class FinalClipTest(unittest.TestCase):
+    LIST = "1-todo/a/\n1-todo/a/meta/clip.mp4\n2-ready/c/\n2-ready/c/flow/v.mov\n_done/d/\n_done/d/flow/clip.mp4\n"
+
+    def test_builds_next_to_clip_with_flow_images_and_keeps_original(self):
+        runner, calls = fake_drive(self.LIST)
+        out = drive_sync.build_finals(runner=runner, base="gd:f", stitch_fn=lambda *a, **k: None)
+        self.assertEqual(out["built"], ["a/meta", "c/flow"])
+        sources = [c[2] for c in calls if c[1] == "copyto"]
+        self.assertIn("gd:f/1-todo/a/flow/2-end.png", sources)
+        targets = [c[3] for c in calls if c[1] == "copyto" and c[3].startswith("gd:")]
+        self.assertEqual(targets, ["gd:f/1-todo/a/meta/final.mp4", "gd:f/2-ready/c/flow/final.mp4"])
+        self.assertEqual(moves(calls), [])
+
+    def test_failed_stitch_stays_in_todo_with_reason(self):
+        runner, calls = fake_drive("1-todo/a/\n1-todo/a/flow/clip.mp4\n")
+
+        def boom(*a, **k):
+            raise RuntimeError("ffmpeg: bad file")
+        out = drive_sync.promote_ready(runner=runner, base="gd:f", stitch_fn=boom)
+        self.assertEqual((out["moved"], out["failed"]), ([], {"a/flow": "ffmpeg: bad file"}))
+        self.assertEqual(moves(calls), [])
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "no ffmpeg")
+class StitchFfmpegTest(unittest.TestCase):
+    def _run(self, *, audio: bool):
+        from PIL import Image
+        from scripts import reel_final
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            for n in ("s", "e"):
+                Image.new("RGB", (64, 96), (10, 20, 30)).save(d / f"{n}.png")
+            src = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=72x128:d=1"]
+            src += ["-f", "lavfi", "-i", "sine=duration=1", "-shortest"] if audio else []
+            subprocess.run(src + ["-pix_fmt", "yuv420p", str(d / "c.mp4")], check=True)
+            before = (d / "c.mp4").read_bytes()
+            reel_final.stitch(d / "s.png", d / "c.mp4", d / "e.png", d / "final.mp4")
+            info = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                                   "stream=codec_type,width,height:format=duration", "-of", "json",
+                                   str(d / "final.mp4")], capture_output=True, text=True, check=True).stdout
+            self.assertEqual((d / "c.mp4").read_bytes(), before)
+        data = json.loads(info)
+        self.assertEqual(sorted(s["codec_type"] for s in data["streams"]), ["audio", "video"])
+        self.assertEqual([(s["width"], s["height"]) for s in data["streams"] if s["codec_type"] == "video"], [(1080, 1920)])
+        self.assertAlmostEqual(float(data["format"]["duration"]), 5.0, delta=0.2)
+
+    def test_clip_with_audio(self):
+        self._run(audio=True)
+
+    def test_silent_clip(self):
+        self._run(audio=False)
 
 
 class BaUploadLayoutTest(unittest.TestCase):

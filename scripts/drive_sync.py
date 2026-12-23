@@ -10,7 +10,8 @@ Usage:
     python3 scripts/drive_sync.py --migrate [--apply]          # ย้ายโฟลเดอร์แบบเก่า (root) เข้าโครงใหม่; ไม่ใส่ --apply = แค่ list
 
 โครงบน Drive: <DRIVE_FOLDER>/1-todo (รอทำคลิป) | 2-ready (มีคลิปแล้ว รอโพสต์) | _done (โพสต์แล้ว) | _old (เลิกใช้)
-ในแต่ละ pack มี flow/ (Start + End) และ meta/ (Start รูปเดียว) ; คลิปอยู่ชุดไหนก็นับว่าพร้อมโพสต์
+ในแต่ละ pack มี flow/ (Start + End) และ meta/ (Start รูปเดียว) ; เจอคลิปแล้วต่อเป็น final.mp4 ข้างคลิป
+(Start 2 วิ + คลิป + End 2 วิ) มี final ชุดใดชุดหนึ่ง = พร้อมโพสต์
 STP ย้ายโฟลเดอร์เองได้ sync จะตามไปอัปที่ตำแหน่งปัจจุบัน ไม่สร้างซ้ำ
 
 Env (.env git-ignored): DRIVE_REMOTE (default gdrive), DRIVE_FOLDER (default stp-picks-flow)
@@ -44,6 +45,7 @@ _STATUS_DIRS = (OLD_DIR, DONE_DIR, READY_DIR, TODO_DIR)  # เรียงจา
 _CLOSED = (DONE_DIR, OLD_DIR)
 CLIP_EXTS = (".mp4", ".mov", ".m4v")
 TOOL_DIRS = ("flow", "meta")
+FINAL_NAME = "final.mp4"  # คลิปที่ต่อหัวท้ายแล้ว (reel_final) = ตัวที่ใช้โพสต์
 RECONCILE_BACK_DAYS = 14
 
 
@@ -61,9 +63,9 @@ PHONE_TXT = """ขั้นตอนบนมือถือ (Reel / Shopee Vide
    ไม่เอาเสียงพากย์ = ลบบรรทัดสุดท้าย (Voice-over) ; ข้อความเสียงอยู่ใน voice.txt
 3. เช็คก่อนใช้: สินค้าไม่เปลี่ยนรูปทรง / มือไม่เพี้ยน / action ทิศถูก / จบที่ผลลัพธ์
 4. ไม่ผ่าน = ห้ามกดซ้ำด้วย prompt เดิม
-5. ผ่าน = เซฟคลิปลง flow/ หรือ meta/ ตามตัวที่ใช้ gen (ระบบย้ายไป 2-ready เองตอน 19:35 หรือย้ายเองก็ได้)
-6. FB Reel: อัป + ใส่เพลง + วาง reel-caption.txt (ลิงก์ -V) + ป้าย AI + ตะกร้า Shopee
-7. Shopee Video: อัป + ติดสินค้า + วาง shopee-caption.txt
+5. ผ่าน = เซฟคลิปลง flow/ หรือ meta/ ตามตัวที่ใช้ gen \n   รอบ 19:35 ระบบต่อหัวท้ายเป็น final.mp4 (12 วิ) ในโฟลเดอร์เดียวกัน แล้วย้ายไป 2-ready
+6. FB Reel: อัป final.mp4 + ใส่เพลง + วาง reel-caption.txt (ลิงก์ -V) + ป้าย AI + ตะกร้า Shopee
+7. Shopee Video: อัป final.mp4 + ติดสินค้า + วาง shopee-caption.txt
 """
 
 
@@ -171,31 +173,80 @@ def sync_pack(pack: Path, *, runner=subprocess.run, base: str | None = None, dry
     return res
 
 
-def remote_state(*, runner=subprocess.run, base: str | None = None) -> tuple[dict[str, str], set[str]]:
-    """อ่าน Drive ครั้งเดียว คืน ({pack: โฟลเดอร์สถานะ ('' = root แบบเก่า)}, {pack ที่มีคลิปแล้ว})
+def remote_state(*, runner=subprocess.run, base: str | None = None) -> tuple[dict[str, str], dict[str, dict[str, list[str]]]]:
+    """อ่าน Drive ครั้งเดียว คืน ({pack: โฟลเดอร์สถานะ ('' = root แบบเก่า)},
+    {pack: {'' | 'flow' | 'meta': [ไฟล์วิดีโอ]}} เฉพาะตำแหน่งปัจจุบันของ pack)
     ยังไม่มีโฟลเดอร์บน Drive = ว่าง ; อ่านไม่ได้ = raise (ผู้เรียกต้องไม่อัปต่อ กันสร้างซ้ำ)"""
     base = base or dest_base()
     proc = runner(["rclone", "lsf", "-R", "--max-depth", "4", f"{base}/"], capture_output=True, text=True, timeout=120)
     if proc.returncode == 3:   # rclone exit 3 = directory not found
-        return {}, set()
+        return {}, {}
     if proc.returncode != 0:
         raise RuntimeError("อ่าน Drive ไม่ได้: " + (proc.stderr or "").strip()[-160:])
     found: dict[str, set[str]] = {}
-    clips: dict[tuple[str, str], bool] = {}
+    videos: dict[tuple[str, str], dict[str, list[str]]] = {}
     for line in (getattr(proc, "stdout", "") or "").splitlines():
-        parts = line.strip().rstrip("/").split("/")
-        is_dir = line.strip().endswith("/")
+        line = line.strip()
+        parts = line.rstrip("/").split("/")
+        is_dir = line.endswith("/")
         status = parts[0] if parts[0] in _STATUS_DIRS else ""
         rest = parts[1:] if status else parts
         if not rest or not rest[0]:
             continue
         if len(rest) == 1 and is_dir:
             found.setdefault(rest[0], set()).add(status)
-        elif not is_dir and line.strip().lower().endswith(CLIP_EXTS) \
-                and (len(rest) == 2 or (len(rest) == 3 and rest[1] in TOOL_DIRS)):   # คลิปที่ root ของ pack / flow / meta
-            clips[(status, rest[0])] = True
+        elif not is_dir and line.lower().endswith(CLIP_EXTS) \
+                and (len(rest) == 2 or (len(rest) == 3 and rest[1] in TOOL_DIRS)):   # root ของ pack / flow / meta
+            sub = rest[1] if len(rest) == 3 else ""
+            videos.setdefault((status, rest[0]), {}).setdefault(sub, []).append(rest[-1])
     where = {name: next((d for d in (*_STATUS_DIRS, "") if d in dirs), "") for name, dirs in found.items()}
-    return where, {name for name, d in where.items() if clips.get((d, name))}
+    return where, {name: videos[(d, name)] for name, d in where.items() if (d, name) in videos}
+
+
+def _stitch_remote(remote_pack: str, sub: str, clip: str, *, runner, stitch_fn) -> str:
+    """โหลดคลิป + รูป Start/End (จาก flow/) -> ต่อ -> อัป final.mp4 ข้างคลิป ; คืน error ('' = สำเร็จ)"""
+    folder = f"{remote_pack}/{sub}" if sub else remote_pack
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td)
+        start, end, src, out = t / "start.png", t / "end.png", t / f"clip{Path(clip).suffix}", t / FINAL_NAME
+        for remote, local in ((f"{remote_pack}/flow/1-start.png", start), (f"{remote_pack}/flow/2-end.png", end),
+                              (f"{folder}/{clip}", src)):
+            proc = runner(["rclone", "copyto", remote, str(local)], capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
+            if proc.returncode != 0:
+                return f"โหลด {remote.rsplit('/', 1)[-1]} ไม่ได้: " + (proc.stderr or "").strip()[-120:]
+        try:
+            stitch_fn(start, src, end, out, runner=runner)
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            return str(exc)[:200]
+        proc = runner(["rclone", "copyto", str(out), f"{folder}/{FINAL_NAME}"], capture_output=True, text=True,
+                      timeout=FILE_TIMEOUT_S)
+        return "" if proc.returncode == 0 else "อัป final.mp4 ไม่ได้: " + (proc.stderr or "").strip()[-120:]
+
+
+def build_finals(*, runner=subprocess.run, base: str | None = None, dry_run: bool = False, stitch_fn=None) -> dict:
+    """คลิปใน 1-todo / 2-ready ที่ยังไม่มี final.mp4 -> ต่อให้ ; ไม่แก้คลิปต้นฉบับ ; ไม่ raise (ยกเว้นอ่าน Drive ไม่ได้)"""
+    if stitch_fn is None:
+        from scripts.reel_final import stitch as stitch_fn
+    out: dict = {"built": [], "failed": {}}
+    base = base or dest_base()
+    where, videos = remote_state(runner=runner, base=base)
+    for name in sorted(videos):
+        if where[name] not in (TODO_DIR, READY_DIR):
+            continue
+        for sub, files in sorted(videos[name].items()):
+            clips = sorted(f for f in files if f.lower() != FINAL_NAME)
+            if not clips or len(clips) != len(files):   # ไม่มีคลิป หรือมี final แล้ว
+                continue
+            label = f"{name}/{sub}" if sub else name
+            if dry_run:
+                out["built"].append(label)
+                continue
+            err = _stitch_remote(f"{base}/{where[name]}/{name}", sub, clips[-1], runner=runner, stitch_fn=stitch_fn)
+            if not err:
+                out["built"].append(label)
+            elif where[name] == TODO_DIR:   # 2-ready ที่ STP ย้ายเอง/pack เก่า ไม่ต้องเตือนซ้ำ
+                out["failed"][label] = err
+    return out
 
 
 def _move(name: str, src: str, dst: str, *, runner, base: str, dry_run: bool) -> str:
@@ -228,13 +279,18 @@ def mark_done(pack_name: str, *, runner=subprocess.run, base: str | None = None,
     return res
 
 
-def promote_ready(*, runner=subprocess.run, base: str | None = None, dry_run: bool = False) -> dict:
-    """โฟลเดอร์ใน 1-todo ที่มีคลิปแล้ว -> 2-ready; ไม่ raise"""
-    out: dict = {"moved": [], "failed": {}, "error": ""}
+def promote_ready(*, runner=subprocess.run, base: str | None = None, dry_run: bool = False, stitch_fn=None) -> dict:
+    """ต่อ final.mp4 ก่อน แล้วย้ายโฟลเดอร์ใน 1-todo ที่มี final -> 2-ready ; ต่อไม่สำเร็จ = อยู่ 1-todo ; ไม่ raise"""
+    out: dict = {"moved": [], "built": [], "failed": {}, "error": ""}
     base = base or dest_base()
     try:
-        where, clips = remote_state(runner=runner, base=base)
-        for name in sorted(n for n in clips if where[n] == TODO_DIR):
+        built = build_finals(runner=runner, base=base, dry_run=dry_run, stitch_fn=stitch_fn)
+        out["built"], out["failed"] = built["built"], built["failed"]
+        where, videos = remote_state(runner=runner, base=base)
+        ready = {n for n, subs in videos.items() if any(f.lower() == FINAL_NAME for fs in subs.values() for f in fs)}
+        if dry_run:   # final ยังไม่ถูกสร้างจริง: นับตัวที่จะต่อด้วย
+            ready |= {label.split("/")[0] for label in out["built"]}
+        for name in sorted(n for n in ready if where[n] == TODO_DIR):
             err = _move(name, TODO_DIR, READY_DIR, runner=runner, base=base, dry_run=dry_run)
             if err:
                 out["failed"][name] = err
@@ -400,7 +456,7 @@ def housekeeping(root: Path = Path("output"), *, runner=subprocess.run, dry_run:
                  today: date | None = None, notify_fn=notify) -> dict:
     """งานประจำรอบ 19:35: มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done,
     และอัป pack ที่ตั้งเวลาแล้วแต่เพิ่งถูกเลือกทำ Reel (ยังไม่มีบน Drive); ไม่ raise"""
-    out: dict = {"ready": [], "done": [], "uploaded": [], "error": ""}
+    out: dict = {"ready": [], "final": [], "stitch_failed": {}, "done": [], "uploaded": [], "error": ""}
     if runner is subprocess.run and not shutil.which("rclone"):
         out["error"] = "rclone_not_installed"
         return out
@@ -408,6 +464,10 @@ def housekeeping(root: Path = Path("output"), *, runner=subprocess.run, dry_run:
         base = dest_base()
         promoted = promote_ready(runner=runner, base=base, dry_run=dry_run)
         out["ready"], out["error"] = promoted["moved"], promoted["error"]
+        out["final"], out["stitch_failed"] = promoted["built"], promoted["failed"]
+        if out["stitch_failed"] and not dry_run:
+            notify_fn("STP Picks: ต่อคลิปไม่สำเร็จ (ยังอยู่ 1-todo)",
+                      "; ".join(f"{k}: {v}" for k, v in out["stitch_failed"].items())[:300], tags="warning")
         if out["error"]:
             return out
         where = remote_state(runner=runner, base=base)[0]
