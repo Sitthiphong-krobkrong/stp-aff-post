@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -36,11 +37,13 @@ LOGO_OPACITY_BUSY = 0.60
 LEAD_FIRST_S, LEAD_NEXT_S, TAIL_S = 0.5, 1.5, 0.3   # เผื่อก่อน/หลังเสียงพูด ; ช็อตหลังเริ่มกลางแอ็กชัน เผื่อหัวมากกว่า
 _SHOT_RE = re.compile(r"^shot[-_ ]?(\d+)(?:[-_ ]*[v(]?(\d+)\)?)?\.[A-Za-z0-9]+$", re.IGNORECASE)
 OVERRIDE_FILE = "edit.txt"          # ไม่บังคับ: บรรทัด "shot1.mp4 0.9:7.4" และ "opacity 0.60"
-MUSIC_LUFS = -24                    # เพลงพื้นหลังเมื่อไม่มีใครพูด (เสียงพูด -16) ; ตอนพูดถูกกดลงอีก ~8-10 dB
-MUSIC_FADE_OUT_S = 1.5
+VOICE_LUFS = -15                    # เสียงพูดสุดท้ายของ Reel (Reel ที่ทำมือ -14.9 ถึง -16.5)
+MUSIC_LUFS = -26                    # เพลงพื้นหลังคงที่ตลอดคลิป ต่ำกว่าเสียงพูด ~11 dB ; ตอนพูดถูกกดลงอีกเล็กน้อย (~3 dB)
+MUSIC_FADE_IN_S, MUSIC_FADE_OUT_S = 1.5, 1.5
 AUDIO_RATE = 48000
 FADE_S = 0.05                       # fade ที่รอยต่อ กันเสียงป๊อป
-LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.89:level=false"
+_LIMIT = "alimiter=limit=0.89:level=false"
+_LOUDNORM_DYNAMIC = f"loudnorm=I={VOICE_LUFS}:TP=-1.5:LRA=11"   # สำรองเมื่อวัดไม่ได้ (ปรับระดับแบบ dynamic ทำให้เสียงเบาลงในช่วงพูดดัง)
 _FIT = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},format=yuv420p"
 _SILENT = f"anullsrc=r={AUDIO_RATE}:cl=stereo"
 
@@ -115,21 +118,29 @@ def auto_opacity(shots: list[Path]) -> float:
     return LOGO_OPACITY_BUSY if vals and max(vals) >= reel_analyze.BUSY_GRAD else LOGO_OPACITY
 
 
-def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: float,
-               music: Path | None = None) -> list[str]:
-    """segments: {path, still: bool, start, end, has_audio} ตามลำดับเล่น"""
-    argv = ["ffmpeg", "-y", "-v", "error"]
+def _loudnorm(measured: dict | None) -> str:
+    """รอบสอง (linear) ใช้ค่าที่วัดแล้ว = เพิ่ม/ลดเสียงทั้งคลิปด้วย gain คงที่ ไม่บีบ dynamics ; วัดไม่ได้ = dynamic"""
+    if not measured:
+        return _LOUDNORM_DYNAMIC
+    return (f"loudnorm=I={VOICE_LUFS}:TP=-1.5:LRA=11:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+            f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:"
+            f"offset={measured['target_offset']}:linear=true")
+
+
+def _inputs(segments: list[dict]) -> list[str]:
+    argv: list[str] = []
     for s in segments:
         if s["still"]:
             argv += ["-loop", "1", "-framerate", str(FPS), "-t", f"{HOLD_S}"]
         argv += ["-i", str(s["path"])]
-    graph, joined, any_audio = [], [], False
+    return argv
+
+
+def _audio_graph(segments: list[dict]) -> tuple[list[str], bool]:
+    """ฟิลเตอร์เสียงต่อช็อต -> [a0].. ; (graph, มีเสียงจริงอย่างน้อย 1 ช็อต)"""
+    graph, any_audio = [], False
     for i, s in enumerate(segments):
         dur = s["end"] - s["start"]
-        if s["still"]:
-            graph.append(f"[{i}:v]{_FIT}[v{i}]")
-        else:
-            graph.append(f"[{i}:v]trim={s['start']}:{s['end']},setpts=PTS-STARTPTS,{_FIT}[v{i}]")
         if s["has_audio"] and not s["still"]:
             any_audio = True
             fade_out = max(dur - FADE_S, 0)
@@ -137,6 +148,44 @@ def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: f
                          f"aformat=channel_layouts=stereo,afade=t=in:d={FADE_S},afade=t=out:st={fade_out:.3f}:d={FADE_S}[a{i}]")
         else:
             graph.append(f"{_SILENT},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS[a{i}]")
+    return graph, any_audio
+
+
+def build_measure_argv(segments: list[dict]) -> list[str]:
+    """รอบแรกของ loudnorm: วัดเสียงพูดรวมทั้งคลิป (ไม่เข้ารหัสวิดีโอ) ผล JSON อยู่ใน stderr"""
+    graph, _ = _audio_graph(segments)
+    n = len(segments)
+    graph.append("".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1,"
+                 f"loudnorm=I={VOICE_LUFS}:TP=-1.5:LRA=11:print_format=json[o]")
+    return ["ffmpeg", "-y", "-v", "info", "-nostats", *_inputs(segments), "-filter_complex", ";".join(graph),
+            "-map", "[o]", "-f", "null", "-"]
+
+
+def parse_measure(stderr: str) -> dict | None:
+    """ดึงบล็อก JSON ของ loudnorm จาก stderr ; ไม่ครบ/ค่าไม่ใช่ตัวเลข (-inf = เงียบ) = None"""
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr or "", re.S)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+        for key in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset"):
+            float(data[key])
+            if data[key] in ("-inf", "inf", "nan"):
+                return None
+    except (ValueError, KeyError):
+        return None
+    return data
+
+
+def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: float,
+               music: Path | None = None, measured: dict | None = None) -> list[str]:
+    """segments: {path, still: bool, start, end, has_audio} ตามลำดับเล่น ; measured = ผลวัดรอบแรก (ไม่บังคับ)"""
+    argv = ["ffmpeg", "-y", "-v", "error", *_inputs(segments)]
+    graph, any_audio = _audio_graph(segments)
+    joined = []
+    for i, s in enumerate(segments):
+        fit = _FIT if s["still"] else f"trim={s['start']}:{s['end']},setpts=PTS-STARTPTS,{_FIT}"
+        graph.append(f"[{i}:v]{fit}[v{i}]")
         joined.append(f"[v{i}][a{i}]")
     n = len(segments)
     graph.append(f"{''.join(joined)}concat=n={n}:v=1:a=1[vc][ac]")
@@ -146,21 +195,23 @@ def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: f
         graph.append(f"[vc][lg]overlay=x={LOGO_MARGIN}:y={LOGO_MARGIN}[v]")
     else:
         graph.append("[vc]null[v]")
-    voice = LOUDNORM if any_audio else "anull"
+    voice = f"{_loudnorm(measured)},{_LIMIT}" if any_audio else "anull"
     if music is None:
         graph.append(f"[ac]{voice}[a]")
     else:
-        # เพลงวนจนครบความยาว คุมเสียงเท่ากัน fade เข้า/ออก ; sidechain: เสียงพูดกดเพลงลง ช่วงเงียบเพลงดังขึ้นเอง
+        # เพลงวนจนครบความยาว ปรับให้ระดับนิ่งตลอดคลิป (ตัดเงียบหัวเพลง + dynaudnorm) ; เสียงพูดกดเพลงลงเล็กน้อย
         total = sum(sg["end"] - sg["start"] for sg in segments)
         mi = n + (1 if logo is not None else 0)
         argv += ["-stream_loop", "-1", "-i", str(music)]
         fade_at = max(total - MUSIC_FADE_OUT_S, 0)
         graph.append(f"[ac]{voice},asplit=2[vo][vk]")
-        graph.append(f"[{mi}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,aresample={AUDIO_RATE},"
-                     f"aformat=sample_fmts=fltp:channel_layouts=stereo,loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=7,"
-                     f"afade=t=in:d=1,afade=t=out:st={fade_at:.3f}:d={MUSIC_FADE_OUT_S}[mu]")
-        graph.append("[mu][vk]sidechaincompress=threshold=0.03:ratio=6:attack=30:release=500[md]")
-        graph.append("[vo][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
+        graph.append(f"[{mi}:a]aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                     f"silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,"
+                     f"atrim=0:{total:.3f},asetpts=PTS-STARTPTS,dynaudnorm=f=400:g=21:p=0.9:m=10,"
+                     f"loudnorm=I={MUSIC_LUFS}:TP=-3:LRA=5,"
+                     f"afade=t=in:d={MUSIC_FADE_IN_S},afade=t=out:st={fade_at:.3f}:d={MUSIC_FADE_OUT_S}[mu]")
+        graph.append("[mu][vk]sidechaincompress=threshold=0.08:ratio=2:attack=100:release=900[md]")
+        graph.append(f"[vo][md]amix=inputs=2:duration=first:normalize=0,{_LIMIT}[a]")
     return argv + ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
                    "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-ar", str(AUDIO_RATE), "-b:a", "192k", "-movflags", "+faststart", str(out)]
@@ -202,7 +253,15 @@ def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None,
         segments.append({"path": end, "still": True, "start": 0.0, "end": HOLD_S, "has_audio": False})
     if logo and opacity is None:
         opacity = auto_opacity(list(shots))
-    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity or LOGO_OPACITY, music=music),
+    measured = None
+    if any(sg["has_audio"] and not sg["still"] for sg in segments):
+        try:
+            probe = runner(build_measure_argv(segments), capture_output=True, text=True, timeout=TIMEOUT_S)
+            measured = parse_measure(getattr(probe, "stderr", "")) if probe.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired):
+            measured = None
+    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity or LOGO_OPACITY,
+                             music=music, measured=measured),
                   capture_output=True, text=True, timeout=TIMEOUT_S)
     if proc.returncode != 0:
         raise RuntimeError("ffmpeg: " + (proc.stderr or "").strip()[-300:])

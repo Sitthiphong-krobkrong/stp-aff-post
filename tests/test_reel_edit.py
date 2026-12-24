@@ -99,5 +99,29 @@ def test_build_argv_with_music_ducks_under_voice():
     argv = reel_edit.build_argv(_segs(), Path("o.mp4"), logo=Path("l.png"), opacity=0.45, music=Path("m.mp3"))
     graph = argv[argv.index("-filter_complex") + 1]
     assert "sidechaincompress" in graph and "amix=inputs=2" in graph and "normalize=0" in graph
-    assert "[3:a]atrim=0:5.000" in graph and "afade=t=out:st=3.500" in graph   # เพลง = input ที่ 3 (หลังช็อต 2 + โลโก้)
+    assert "[3:a]aresample" in graph and "atrim=0:5.000" in graph and "afade=t=out:st=3.500" in graph   # เพลง = input ที่ 3 (หลังช็อต 2 + โลโก้)
     assert argv[argv.index("-stream_loop") + 3] == "m.mp3"
+
+
+_JSON = """[Parsed_loudnorm_0 @ 0x1]
+{
+\t"input_i" : "-20.10",
+\t"input_tp" : "-3.20",
+\t"input_lra" : "4.00",
+\t"input_thresh" : "-30.50",
+\t"output_i" : "-15.20",
+\t"target_offset" : "0.20"
+}
+"""
+
+
+def test_parse_measure_and_linear_second_pass():
+    m = reel_edit.parse_measure("noise\n" + _JSON)
+    assert m and m["input_i"] == "-20.10"
+    assert reel_edit.parse_measure("no json here") is None
+    assert reel_edit.parse_measure(_JSON.replace('"-20.10"', '"-inf"')) is None
+    argv = reel_edit.build_argv(_segs(), Path("o.mp4"), logo=None, opacity=0.45, measured=m)
+    graph = argv[argv.index("-filter_complex") + 1]
+    assert "measured_I=-20.10" in graph and "linear=true" in graph
+    dyn = reel_edit.build_argv(_segs(), Path("o.mp4"), logo=None, opacity=0.45)
+    assert "linear=true" not in dyn[dyn.index("-filter_complex") + 1]
