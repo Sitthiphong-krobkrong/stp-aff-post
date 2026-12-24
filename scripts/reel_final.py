@@ -28,15 +28,16 @@ def _ffprobe(video: Path, *args: str, runner) -> str:
 
 
 def stitch(start: Path, clip: Path, end: Path, out: Path, *, runner=subprocess.run,
-           shots: list[Path] | None = None) -> None:
+           shots: list[Path] | None = None, trims: list[str | None] | None = None,
+           opacity: float | None = None) -> None:
     """สร้าง out ผ่าน reel_edit (ต่อ + ปรับเสียง + โลโก้) ; ล้มเหลว = raise RuntimeError
-    คลิปเดียว = รูป Start 2 วิ + คลิป + รูป End 2 วิ ; shots 2 ช็อตขึ้นไป = ต่อช็อตตรงๆ ไม่ใส่รูปนิ่ง
-    (แต่ละช็อตเป็นภาพจริงอยู่แล้ว)"""
+    คลิปเดียว = รูป Start 2 วิ + คลิป + รูป End 2 วิ (ไม่ trim) ; shots 2 ช็อตขึ้นไป = ต่อช็อตตรงๆ ไม่ใส่รูปนิ่ง
+    ตัดเวลาว่างรอบเสียงพูดเอง (trims ระบุทับได้) ; opacity None = เลือกเองตามความรกของมุมโลโก้"""
     from scripts import reel_edit   # import ตอนเรียก: reel_edit เองก็ import ค่าคงที่จากไฟล์นี้
     if shots and len(shots) > 1:
-        reel_edit.edit(list(shots), out, runner=runner)
+        reel_edit.edit(list(shots), out, trims=trims, opacity=opacity, auto_trim=True, runner=runner)
     else:
-        reel_edit.edit([clip], out, start=start, end=end, runner=runner)
+        reel_edit.edit([clip], out, start=start, end=end, opacity=opacity, runner=runner)
 
 
 if __name__ == "__main__":

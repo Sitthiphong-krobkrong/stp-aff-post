@@ -277,8 +277,17 @@ class FinalClipTest(unittest.TestCase):
                                       stitch_fn=lambda *a, **k: seen.append(k.get("shots")))
         self.assertEqual(out["built"], ["a/meta"])
         sources = [c[2] for c in calls if c[1] == "copyto" and not c[2].startswith("/")]
-        self.assertEqual(sources, ["gd:f/1-todo/a/meta/shot1.mp4", "gd:f/1-todo/a/meta/shot2.mp4"])
+        self.assertEqual(sources, ["gd:f/1-todo/a/meta/shot1.mp4", "gd:f/1-todo/a/meta/shot2.mp4",
+                                   "gd:f/1-todo/a/meta/edit.txt"])
         self.assertEqual(len(seen[0]), 2)
+
+    def test_old_and_new_clips_without_shot_names_use_latest_only(self):
+        runner, calls = fake_drive("1-todo/a/\n1-todo/a/meta/clip.mp4\n1-todo/a/meta/clip2.mp4\n")
+        seen = []
+        drive_sync.build_finals(runner=runner, base="gd:f", stitch_fn=lambda *a, **k: seen.append(k))
+        sources = [c[2] for c in calls if c[1] == "copyto" and c[2].startswith("gd:") and c[2].endswith(".mp4")]
+        self.assertEqual(sources, ["gd:f/1-todo/a/meta/clip2.mp4"])
+        self.assertNotIn("shots", seen[0])
 
     def test_failed_stitch_stays_in_todo_with_reason(self):
         runner, calls = fake_drive("1-todo/a/\n1-todo/a/flow/clip.mp4\n")

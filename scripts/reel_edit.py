@@ -10,11 +10,13 @@ Usage:
     python3 scripts/reel_edit.py SHOT1.mp4 SHOT2.mp4 -o OUT.mp4
         [--trim 0.8:7.0 --trim 0.1:8.8]      # ต่อช็อต ตามลำดับ (START:END วินาที; ปล่อยว่างได้ เช่น 0.8: หรือ :7.0)
         [--start START.png] [--end END.png]  # รูปนิ่งหัว/ท้าย 2 วิ
-        [--opacity 0.45] [--no-logo]
+        [--opacity 0.60] [--no-logo] [--no-auto-trim]
+    หลายช็อต + ไม่ใส่ --trim = ตัดเวลาว่างรอบเสียงพูดเอง ; ไม่ใส่ --opacity = เลือก 0.45/0.60 จากความรกของมุมโลโก้
 """
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -23,11 +25,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from scripts import reel_analyze  # noqa: E402
 from scripts.reel_final import FPS, H, HOLD_S, TIMEOUT_S, W, _ffprobe  # noqa: E402
 
 LOGO = ROOT / "assets" / "images" / "logo" / "stp-picks-blue-transparent.png"
 LOGO_PX, LOGO_MARGIN = 110, 24      # STP อนุมัติ 24 ธ.ค.: ชิดมุมซ้ายบน
 LOGO_OPACITY = 0.45                 # ปกติ 0.45 ; พื้นหลังรก/หน้าต่างสว่าง 0.60
+LOGO_OPACITY_BUSY = 0.60
+LEAD_FIRST_S, LEAD_NEXT_S, TAIL_S = 0.5, 1.5, 0.3   # เผื่อก่อน/หลังเสียงพูด ; ช็อตหลังเริ่มกลางแอ็กชัน เผื่อหัวมากกว่า
+_SHOT_RE = re.compile(r"^shot[-_ ]?(\d+)(?:[-_ ]*[v(]?(\d+)\)?)?\.[A-Za-z0-9]+$", re.IGNORECASE)
+OVERRIDE_FILE = "edit.txt"          # ไม่บังคับ: บรรทัด "shot1.mp4 0.9:7.4" และ "opacity 0.60"
 AUDIO_RATE = 48000
 FADE_S = 0.05                       # fade ที่รอยต่อ กันเสียงป๊อป
 LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.89:level=false"
@@ -51,6 +58,58 @@ def parse_trim(spec: str | None, duration: float) -> tuple[float, float]:
     if start < 0 or end - start < 0.2:
         raise ValueError(f"--trim '{spec}' ใช้ไม่ได้กับคลิปยาว {duration:.2f} วิ")
     return start, end
+
+
+def pick_shots(names: list[str]) -> list[str] | None:
+    """เลือกไฟล์ที่ตั้งชื่อเป็นช็อต (shot1, shot2 ...) ตามลำดับช็อต ; ช็อตที่ทำใหม่ (shot1-v2, shot1 (2)) ใช้ตัวใหม่สุด
+    คืน None เมื่อมีช็อตไม่ถึง 2 หมายเลข (ใช้พฤติกรรมเดิม: คลิปล่าสุดตัวเดียว)"""
+    best: dict[int, tuple[int, str]] = {}
+    for name in names:
+        m = _SHOT_RE.match(name)
+        if m:
+            key = (int(m.group(2) or 0), name)
+            n = int(m.group(1))
+            if n not in best or key > best[n]:
+                best[n] = key
+    if len(best) < 2:
+        return None
+    return [best[n][1] for n in sorted(best)]
+
+
+def parse_overrides(text: str) -> tuple[dict[str, str], float | None]:
+    """อ่าน edit.txt -> ({ชื่อไฟล์: START:END}, opacity) ; บรรทัดผิดรูปแบบ = ValueError"""
+    trims: dict[str, str] = {}
+    opacity: float | None = None
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise ValueError(f"{OVERRIDE_FILE}: บรรทัดผิดรูปแบบ '{line}'")
+        if parts[0].lower() == "opacity":
+            try:
+                opacity = float(parts[1])
+            except ValueError:
+                raise ValueError(f"{OVERRIDE_FILE}: opacity ต้องเป็นตัวเลข '{parts[1]}'") from None
+        else:
+            trims[parts[0]] = parts[1]
+    return trims, opacity
+
+
+def auto_trim_spec(shot: Path, index: int) -> str | None:
+    """ตัดเวลาว่างรอบเสียงพูด ; ไม่มีเสียงพูดชัด = None (เก็บช็อตเต็ม)"""
+    span = reel_analyze.speech_span(shot)
+    if span is None:
+        return None
+    lead = LEAD_FIRST_S if index == 0 else LEAD_NEXT_S
+    return f"{max(span[0] - lead, 0):.2f}:{span[1] + TAIL_S:.2f}"
+
+
+def auto_opacity(shots: list[Path]) -> float:
+    """มุมซ้ายบนรก (หน้าต่างสว่าง/ของเยอะ) ในช็อตใดช็อตหนึ่ง = 0.60 ; อ่านไม่ได้ = 0.45"""
+    vals = [v for v in (reel_analyze.corner_texture(s) for s in shots) if v is not None]
+    return LOGO_OPACITY_BUSY if vals and max(vals) >= reel_analyze.BUSY_GRAD else LOGO_OPACITY
 
 
 def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: float) -> list[str]:
@@ -90,15 +149,17 @@ def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: f
 
 
 def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None, start: Path | None = None,
-         end: Path | None = None, logo: bool = True, opacity: float = LOGO_OPACITY, runner=subprocess.run) -> None:
-    """สร้าง out ; ล้มเหลว = RuntimeError / ValueError"""
+         end: Path | None = None, logo: bool = True, opacity: float | None = None, auto_trim: bool = False,
+         runner=subprocess.run) -> None:
+    """สร้าง out ; ล้มเหลว = RuntimeError / ValueError
+    opacity None = เลือกเองจากความรกของมุมซ้ายบน ; auto_trim = ตัดรอบเสียงพูด เฉพาะช็อตที่ไม่ได้ระบุ trim"""
     if not shots:
         raise ValueError("ต้องมีคลิปอย่างน้อย 1 ช็อต")
     trims = list(trims or [])
     if len(trims) > len(shots):
         raise ValueError(f"--trim {len(trims)} ตัว แต่มี {len(shots)} ช็อต")
     trims += [None] * (len(shots) - len(trims))
-    if not 0 < opacity <= 1:
+    if opacity is not None and not 0 < opacity <= 1:
         raise ValueError("--opacity ต้องอยู่ในช่วง 0-1")
     if logo and not LOGO.exists():
         raise RuntimeError(f"ไม่พบไฟล์โลโก้ {LOGO}")
@@ -110,16 +171,20 @@ def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None,
     segments: list[dict] = []
     if start:
         segments.append({"path": start, "still": True, "start": 0.0, "end": HOLD_S, "has_audio": False})
-    for shot, spec in zip(shots, trims):
+    for idx, (shot, spec) in enumerate(zip(shots, trims)):
         dur = float(_ffprobe(shot, "-show_entries", "format=duration", runner=runner) or 0)
         if dur <= 0:
             raise RuntimeError(f"คลิปไม่มีความยาว: {shot}")
         has_audio = bool(_ffprobe(shot, "-select_streams", "a", "-show_entries", "stream=index", runner=runner))
+        if spec is None and auto_trim:
+            spec = auto_trim_spec(shot, idx)
         s, e = parse_trim(spec, dur)
         segments.append({"path": shot, "still": False, "start": s, "end": e, "has_audio": has_audio})
     if end:
         segments.append({"path": end, "still": True, "start": 0.0, "end": HOLD_S, "has_audio": False})
-    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity),
+    if logo and opacity is None:
+        opacity = auto_opacity(list(shots))
+    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity or LOGO_OPACITY),
                   capture_output=True, text=True, timeout=TIMEOUT_S)
     if proc.returncode != 0:
         raise RuntimeError("ffmpeg: " + (proc.stderr or "").strip()[-300:])
@@ -132,11 +197,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--trim", action="append", default=[], help="START:END ต่อช็อต (ซ้ำได้ ตามลำดับช็อต)")
     ap.add_argument("--start", type=Path, help="รูปนิ่งหัวคลิป 2 วิ")
     ap.add_argument("--end", type=Path, help="รูปนิ่งท้ายคลิป 2 วิ")
-    ap.add_argument("--opacity", type=float, default=LOGO_OPACITY, help="ความทึบโลโก้ (0.45 ปกติ, 0.60 ฉากรก)")
+    ap.add_argument("--opacity", type=float, default=None, help="ความทึบโลโก้ (ไม่ใส่ = เลือกเอง 0.45 / 0.60 ฉากรก)")
+    ap.add_argument("--no-auto-trim", action="store_true", help="ไม่ตัดรอบเสียงพูดเอง (ช็อตที่ไม่มี --trim เก็บเต็ม)")
     ap.add_argument("--no-logo", action="store_true")
     a = ap.parse_args(argv)
     try:
-        edit(a.shots, a.out, trims=a.trim, start=a.start, end=a.end, logo=not a.no_logo, opacity=a.opacity)
+        edit(a.shots, a.out, trims=a.trim, start=a.start, end=a.end, logo=not a.no_logo, opacity=a.opacity,
+             auto_trim=len(a.shots) > 1 and not a.no_auto_trim)
     except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"ผิดพลาด: {exc}", file=sys.stderr)
         return 1

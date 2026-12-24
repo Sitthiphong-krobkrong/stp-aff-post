@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.notify import load_env_value, notify
 from scripts.pack_layout import gen_dir, image_names
+from scripts.reel_edit import parse_overrides as _parse_overrides, pick_shots as _pick_shots
 
 DEFAULT_REMOTE = "gdrive"
 DEFAULT_FOLDER = "stp-picks-flow"
@@ -237,7 +238,8 @@ def _save_bad(root: Path, keys: set[str]) -> None:
 
 def _stitch_remote(remote_pack: str, sub: str, clips: list[str], *, runner, stitch_fn) -> tuple[str, bool]:
     """โหลดคลิป (+ รูป Start/End จาก flow/ เมื่อมีคลิปเดียว) -> ต่อ -> อัป final.mp4 ข้างคลิป
-    หลายคลิป = ต่อตามชื่อไฟล์ (shot1, shot2 ...) ไม่ใช้รูปนิ่ง
+    หลายคลิป (clips = ช็อตที่ pick_shots เลือกแล้ว) = ต่อตามลำดับช็อต ไม่ใช้รูปนิ่ง ตัดรอบเสียงพูดเอง
+    ถ้ามี edit.txt ในโฟลเดอร์ (ไม่บังคับ) ใช้ trim/opacity ที่ระบุทับ
     คืน (error, คลิปมีปัญหาเอง) ; error ว่าง = สำเร็จ ; โหลด/อัปพลาด = ชั่วคราว ลองใหม่ได้"""
     folder = f"{remote_pack}/{sub}" if sub else remote_pack
     multi = len(clips) > 1
@@ -252,9 +254,20 @@ def _stitch_remote(remote_pack: str, sub: str, clips: list[str], *, runner, stit
             proc = runner(["rclone", "copyto", remote, str(local)], capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
             if proc.returncode != 0:
                 return f"โหลด {remote.rsplit('/', 1)[-1]} ไม่ได้: " + (proc.stderr or "").strip()[-120:], False
+        trims: list[str | None] = []
+        opacity = None
+        if multi:
+            ov = t / "edit.txt"
+            if runner(["rclone", "copyto", f"{folder}/edit.txt", str(ov)], capture_output=True, text=True,
+                      timeout=FILE_TIMEOUT_S).returncode == 0 and ov.exists():
+                try:
+                    by_name, opacity = _parse_overrides(ov.read_text(encoding="utf-8"))
+                except (ValueError, OSError) as exc:
+                    return str(exc)[:200], True
+                trims = [by_name.get(c) for c in clips]
         try:
             if multi:
-                stitch_fn(start, srcs[0], end, out, runner=runner, shots=srcs)
+                stitch_fn(start, srcs[0], end, out, runner=runner, shots=srcs, trims=trims, opacity=opacity)
             else:
                 stitch_fn(start, srcs[0], end, out, runner=runner)
         except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
@@ -281,6 +294,7 @@ def build_finals(*, runner=subprocess.run, base: str | None = None, dry_run: boo
             clips = sorted(f for f in files if f.lower() != FINAL_NAME)
             if not clips or len(clips) != len(files):   # ไม่มีคลิป หรือมี final แล้ว
                 continue
+            clips = _pick_shots(clips) or clips[-1:]   # ช็อต shotN เรียงตามลำดับ ; ไม่ใช่ = คลิปล่าสุดตัวเดียวเหมือนเดิม
             label = f"{name}/{sub}" if sub else name
             key = f"{name}/{sub}/{'|'.join(clips)}"
             if key in skip:

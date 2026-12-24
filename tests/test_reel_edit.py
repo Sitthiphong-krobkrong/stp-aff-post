@@ -72,3 +72,24 @@ def test_edit_runs_ffmpeg_and_reports_failure(tmp_path):
     with pytest.raises(RuntimeError, match="boom"):
         reel_edit.edit([clip], tmp_path / "o.mp4", runner=runner)
     assert calls[-1][0] == "ffmpeg"
+
+
+def test_pick_shots_orders_and_takes_newest_remake():
+    names = ["shot2.mp4", "shot1.mp4", "shot1-v2.mp4", "shot1 (3).mp4", "clip.mp4", "final.mp4"]
+    assert reel_edit.pick_shots(names) == ["shot1 (3).mp4", "shot2.mp4"]
+    assert reel_edit.pick_shots(["Shot-1.MOV", "shot_2.mov"]) == ["Shot-1.MOV", "shot_2.mov"]
+
+
+@pytest.mark.parametrize("names", [["shot1.mp4"], ["clip.mp4", "clip2.mp4"], ["shot1.mp4", "shot1-v2.mp4"], []])
+def test_pick_shots_needs_two_shot_numbers(names):
+    assert reel_edit.pick_shots(names) is None
+
+
+def test_parse_overrides():
+    trims, op = reel_edit.parse_overrides("# แก้มือ\nshot1.mp4 0.9:7.4\nopacity 0.60\n")
+    assert trims == {"shot1.mp4": "0.9:7.4"} and op == 0.6
+    assert reel_edit.parse_overrides("") == ({}, None)
+    with pytest.raises(ValueError):
+        reel_edit.parse_overrides("shot1.mp4")
+    with pytest.raises(ValueError):
+        reel_edit.parse_overrides("opacity high")
