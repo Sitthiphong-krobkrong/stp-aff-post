@@ -10,6 +10,14 @@
 - หลังเวลาโพสต์ launchd รัน `mark-published` ย้าย scheduled/ → published/ + อัปเดต `published_index.json` ให้เอง
   Agent ไม่ต้องย้ายเองหรือถามสถานะความพร้อม
 
+## ตั้งเวลา Reel จาก folder (`scripts/schedule_reels.py`)
+
+- ใช้กับคลิปใน `output/reels-drive/2-ready/<YYYY-MM-DD>-<ชื่อ>/` (`final.mp4` + `caption-reel.txt`) เวลา default 12:00
+- `.venv/bin/python scripts/schedule_reels.py` = dry-run ทุก folder; ยิงจริง = ระบุ folder + `--live` (ต้องได้ OK จาก STP)
+- ส่งป้าย AI (`is_ai_generated`) ไปพร้อมกัน; ตะกร้า Shopee กับสต็อกไม่มีใน API ให้ STP เช็คเอง
+- ยิงแล้วเขียน `fb-reel.json` ใน folder กันโพสต์ซ้ำ; ค้างกลางทาง = เช็ค Business Suite ก่อนลบไฟล์
+- ครั้งแรกยิง 1 folder แล้วให้ STP เช็คในแอปก่อนยิงที่เหลือ
+
 ## ลำดับต่อโพสต์ + ตะกร้า Shopee (ย้ายมาจาก core.md)
 
 - ลำดับต่อโพสต์: API ตั้งเวลา + ป้าย AI (ตะกร้าขึ้นเอง ไม่มีงานค้างของ STP สำหรับ photo post)
