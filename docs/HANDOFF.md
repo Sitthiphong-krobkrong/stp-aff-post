@@ -1,6 +1,6 @@
 # HANDOFF — สถานะล่าสุดสำหรับ session ใหม่
 
-> generated 2026-12-23T16:06+07:00 โดย `python3 scripts/pipeline.py handoff`
+> generated 2026-12-24T01:46+07:00 โดย `python3 scripts/pipeline.py handoff`
 > session ใหม่: อ่านไฟล์นี้ก่อน แล้วค่อยอ่าน `rules/core.md` + ไฟล์ stage ที่จะทำ
 
 ## AUTO (จาก script)
@@ -11,20 +11,12 @@
 ```
  M docs/HANDOFF.md
 ```
-- unpushed:
-```
-24e3814 docs: add Facebook and Shopee analysis and the 27 Dec flow log
-cfc4789 chore: update post data and save the approved product pool
-a49d53c docs: record the four-line callout standard and the realistic photo method
-007d48d feat: add bedroom door and fridge shelf room scenes
-5752719 feat: allow a per-item override of the image generation risk screen
-... (+1 lines, run the command for full output)
-```
+- unpushed: (none/unknown)
 - recent commits:
 ```
-24e3814 docs: add Facebook and Shopee analysis and the 27 Dec flow log
-cfc4789 chore: update post data and save the approved product pool
-a49d53c docs: record the four-line callout standard and the realistic photo method
+f9833e8 docs: update session handoff after swapping the PVC blind post
+ac77ea4 docs: add the PVC blind set as an approved callout reference
+dd16733 docs: update session handoff after rewording four scheduled posts
 ```
 
 ### Pipeline status
@@ -35,8 +27,8 @@ a49d53c docs: record the four-line callout standard and the realistic photo meth
   [STP] shortlist 2026-12-19 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-19.png
   [STP] shortlist 2026-12-21 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-21.png
   [STP] shortlist 2026-12-22 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-22.png
+  [STP] shortlist 2026-12-23 รอเลือกเลข -> open output/.handoff/shortlist-2026-12-23.png
   [STP] shortlist 2026-12-25-pick รอเลือกเลข -> open output/.handoff/shortlist-2026-12-25-pick.png
-  [STP] shortlist 2026-12-27-pick รอเลือกเลข -> open output/.handoff/shortlist-2026-12-27-pick.png
 ... (+104 lines, run the command for full output)
 ```
 
@@ -51,6 +43,82 @@ a49d53c docs: record the four-line callout standard and the realistic photo meth
 - ตั้งเวลา Reel `scripts/schedule_reels.py` (claude/project-thread-8skaj5): ตั้ง Reel พร้อมป้าย AI; ลอง dry-run ผ่าน 5 คลิป ยังไม่เคยยิงจริง ไม่รู้ว่าตะกร้า Shopee ขึ้นเองไหม
 - `auto_gen.py` จำกัดเครื่องมือ (fix/auto-gen-tool-limits) ปิดช่องโหว่ให้ `claude -p` อ่าน token ไม่ได้
 - ผลตรวจเสียง Reel ที่ทำมือ: ตะขอประตูมีเสียงหาย 3.45-4.0 วิ (ต้นเหตุจากคลิป Meta); แก้เติม room tone แล้ว รอ STP ดู ยังไม่แทนที่ใน Drive
+
+### สถานะ Reels (24 ธ.ค. ~02:05) - อ่านอันนี้ก่อน
+- caption ทั้ง 5 ตัวเปลี่ยนเป็นชุดใหม่ 2 บรรทัดที่ STP อนุมัติแล้ว (~01:51, อ่านกลับจาก Drive ตรง)
+- Drive 2-ready/ มี 5 ตัว: 28 ธ.ค. ที่แขวนประตู, 29 กล่องแก้ว, 30 หมอนรองคอ, 2 ม.ค. พรมเช็ดเท้า, 3 ม.ค. ที่วางขวด
+- ที่แขวนไม้กวาด (1 ม.ค.) ทิ้งแล้ว แทนด้วยที่เก็บไม้แขวน GEESO 44326195068 รอรูปรีวิวจริงจาก STP ก่อน gen
+- ยังไม่โพสต์ FB; caption-reel.txt ยังไม่มีลิงก์ -V (28 ธ.ค. มีแล้ว); ไม่ commit
+- โฟลเดอร์ 1-todo/2027-01-01-broom-holder ยังอยู่ใน Drive (ห้ามลบเอง)
+
+### เปลี่ยนสินค้า (24 ธ.ค. ~02:00)
+- STP ทิ้งที่แขวนไม้กวาด (ไม่ต้องทำต่อ, ไฟล์เก็บไว้); แทนด้วยที่เก็บไม้แขวน GEESO 44326195068 (shop 992764736); ยังไม่ gen ภาพ รอรูปรีวิวจริงจาก STP; ref: output/reels/hanger-stand/work/listing.jpg
+
+### ไม้กวาด shot 2 C close-up (24 ธ.ค. ~01:55)
+- broom-shot2-C.png (3 ด้าม) รอ STP; ถ้าผ่าน ต้องแก้ prompt-shot2 (ตอนนี้พูดถึง four tools) และอัป 1-todo แทน v4; ถ้าไม่ผ่าน coordinator จะเสนอสินค้าอื่น หยุด gen ตัวนี้
+
+### ไม้กวาด shot 2 ถ่ายใหม่ทั้งใบ (24 ธ.ค. ~01:45)
+- STP ไม่ผ่าน v6 (ลอย ไม่เนียน); ใช้ broom-shot2-A.png รอตรวจ; B เสีย 2 รอบ (ตะขอ 6 อัน, ด้ามม็อบงอ) อยู่ใน work/; อย่า patch ต่อจาก v4-v6
+
+### ไม้กวาด shot 2 v6 (24 ธ.ค. ~01:35)
+- ใช้ broom-shot2-v6.png (แทน v5) ทำตามรูปจริงที่ STP ส่ง (work/real-*.png ห้าม commit); Drive 1-todo ยังเป็น v4
+
+### ไม้กวาด shot 2 v5 (24 ธ.ค. ~01:35)
+- ใช้ output/reels/broom-holder/broom-shot2-v5.png (ที่แขวนตรงตาม listing); Drive 1-todo/2027-01-01-broom-holder/shot2.png ยังเป็น v4 รอ coordinator ดูก่อนอัป
+
+### Reel ที่วางขวด 3 ม.ค. (24 ธ.ค. ~01:20)
+- STP ผ่าน (ชุดที่มีผู้หญิงใน shot 2); ขึ้น Drive 2-ready/2027-01-03-bottle-rack/ ; ยังไม่มีลิงก์ -V; ยังไม่โพสต์
+
+### Reel หมอนรองคอ 30 ธ.ค. (24 ธ.ค. ~00:55)
+- STP ผ่าน; ต่อคลิปแล้ว ขึ้น Drive 2-ready/2026-12-30-neck-pillow/ ; ยังไม่มีลิงก์ -V ใน caption-reel.txt; ยังไม่โพสต์
+
+### Reel กล่องแก้ว 29 ธ.ค. (24 ธ.ค. ~00:45)
+- STP ผ่าน; ต่อคลิปแล้ว ขึ้น Drive 2-ready/2026-12-29-glass-box/ (1-todo ชุดเดิมยังอยู่); ยังไม่มีลิงก์ -V ใน caption-reel.txt; ยังไม่โพสต์
+
+### Reels ขึ้น Drive แล้ว (24 ธ.ค. ~00:32)
+- https://drive.google.com/drive/folders/1Nprb3WBinMLAz0kETONT9KlLEmOHU-q- : 2-ready/ 28 ธ.ค. (คลิป+caption), 1-todo/ 29 ธ.ค.-4 ม.ค. (รูป+prompt); 29 ไฟล์ rclone check ตรง
+- ต้นทาง output/reels-drive/ (gitignored); copy เท่านั้น ไม่ sync/ลบ
+- ถัดไป: STP gen คลิปจาก 1-todo; final.mp4 28 ธ.ค. ยังไม่มีใครดู/ฟังตัวที่ต่อใหม่
+### ภาพ Reels พรมเช็ดเท้า + ผ้าขนหนู (24 ธ.ค. ~00:30) - เสร็จ รอ coordinator ตรวจ
+- output/reels/door-mat/mat-shot1.png, mat-shot2.png (ชุดมุมมองตัวเองเก็บที่ work/mat-shot{1,2}-pov.png)
+- output/reels/towel/towel-shot1.png, towel-shot2.png (สีเบจ)
+- อ้างอิงรูป listing รูปเดียวต่อสินค้า ยังไม่มีรูปผู้ซื้อ ไม่รู้ขนาดพรมจริง
+### ภาพ Reels ไม้กวาด + หมอนรองคอ (24 ธ.ค. ~00:10) - เสร็จ; หมอน coordinator อนุมัติแล้ว, ไม้กวาด v4 รอตรวจ
+- ไม้กวาด: broom-shot1.png + broom-shot2-v4.png (เอาแขนออกแล้ว; STP ว่า v3 แขนยาว ไม่ใช้)
+- หมอน: neck-pillow/pillow-shot1-v2.png (รอบ 2) + pillow-shot2-v2.png (รอบ 1); จุดอ่อน: shot1 หัวตกไม่ถึง 25-30 องศา ท้ายทอยยังพิง headrest
+### ภาพตั้งต้น Reels 3 ตัว (23 ธ.ค. ~00:00) - ต้องทำต่อ: หมอนรองคอ
+- ขวดน้ำ: output/reels/bottle-rack/bottle-shot1.png, bottle-shot2.png (coordinator อนุมัติแล้ว ไม่ต้องแตะ)
+- ไม้กวาด: output/reels/broom-holder/broom-shot1.png ผ่านการตรวจเอง; broom-shot2.png = รอบ 1 (แขนปกติ แต่ด้ามยังไม่จ่อคลิป และคลิปเกิน 4) รอบ 2 อยู่ work/shot2-v2.png (คลิปถูก แต่แขนลอดหลังที่โกยผง ใช้ไม่ได้); ครบ 2 ครั้งแล้ว รอ coordinator ตัดสิน
+- หมอนรองคอ: ชุดใน output/reels/neck-pillow/ ไม่ผ่าน ให้ทำใหม่ทั้ง 2 ภาพ (สูงสุดภาพละ 2 ครั้ง; ถ้าหมอนยังผิด หยุดแล้วบอก coordinator จะเปลี่ยนสินค้า)
+  - มุม: จากที่นั่งฝั่งตรงข้ามทางเดิน เยื้องหลังนิดหน่อย ในรถทัวร์ เบาะพนักสูงมี headrest; หันหน้าเข้าหน้าต่างเล็กน้อย เห็นแค่หู ขอบแก้ม ท้ายทอย; ลำตัวบนกับ headrest อยู่ในเฟรมครบ
+  - shot 1: หลับตาสัปหงก หัวตกไปทางหน้าต่าง 25-30 องศา ไม่มีอะไรรอง มือข้างหนึ่งแตะข้างคอ
+  - shot 2: คน เบาะ เสื้อ หน้าต่างเดิม; หัวตรงพิง headrest หมอนรอบคอ ปีกข้างนูนแตะกราม ขนาดจริง มือวางบนตัก
+  - หมอนเป็นทรง U ปีกข้างสูงกว่าด้านหลัง (ไม่ใช่วงแหวนแบน) เปิดด้านหน้า; ref: output/reels/neck-pillow/work/listing.jpg
+  - คนเป็นผู้ใหญ่ ของใช้แล้วแต่สะอาด ไม่ชำรุด ภาพมือถือธรรมดา ไม่มีตัวหนังสือ/แบรนด์
+- วิธี gen: `bash output/reels/gen.sh <dir> <name> <prompt.txt> [refs...]` (codex exec, ออก <dir>/<name>.png 1080x1920); side-by-side: `.venv/bin/python output/reels/sbs.py <dir> pillow`
+- ราคา/สต็อกวันนี้ยังไม่เช็ค (หน้า Shopee บล็อกถ้าไม่ login), มีรูป listing ตัวละ 1 รูป ไม่บอกขนาด
+- ไม่ gen คลิป ไม่แตะ Facebook ไม่ commit/push
+
+### Reels ถึง 4 ม.ค. (23 ธ.ค. ~23:25)
+- รอ STP เลือก 3 ตัวจาก output/reels/theme-pick-reels-2026-12-23.png (7 ตัว; thread แนะนำ 1,2,3 / coordinator แนะนำ 1,4,7 และจะถาม STP ใน project chat)
+- พอ STP เลือก: เช็คราคา+สต็อกวันนี้ก่อน (ข้อมูลในใบมาจาก scrape 11-23 ธ.ค.) แล้วค่อยดึงลิงก์
+- เลข: 1=43652961507 2=3272170418 3=24047772933 4=56006157540 5=44326195068 6=23445901970 7=22746484709
+- กล่องแก้ว Reel: output/reels/glass-box-27/shot1-start.png (final), shot2-start.png (แก้แขนแล้ว) รอ coordinator ตรวจ; ยังไม่ gen คลิป
+
+### Reel 28 ธ.ค. ย้ายไปใช้ที่แขวนหลังประตู (23 ธ.ค. ~21:50)
+- คลิปไม้ปัดฝุ่นเพี้ยนทั้ง Flow และ Meta; coordinator ย้ายไปที่แขวนประตู (STP ยังไม่ได้ยืนยัน)
+- ภาพ 9:16: output/reels/door-hook-28/{start,end,shot2}.png รอ STP approve ก่อน gen คลิป
+- STP ไม่เอาภาพนิ่งตัดต่อกัน
+- START ทำใหม่ ~21:36 (กระเป๋าอยู่บนกองผ้า ขนาดเท่า END); รอ STP ดู; ไฟล์ทำงาน/สคริปต์อยู่ output/reels/door-hook-28/work/
+- คลิปที่แขวนประตูเสร็จแล้ว (Meta 2 คลิปต่อกัน 14.6 วิ); ลิงก์ Reel -V เก็บใน pack แล้ว https://s.shopee.co.th/6AnaeJf8lP (ตรวจปลายทางแล้ว)
+
+### Reel ไม้ปัดฝุ่นขนแกะ 28 ธ.ค. (23 ธ.ค. ~19:55)
+- ภาพ END 9:16 รอ STP เลือก: output/reels/duster-28/end-v3d.png (แนะนำ) หรือ end-v4d.png; ใบก่อนหน้าไม่ใช้
+- STP: ด้ามต้องตรงแนวเดียวกับขน ด้ามไม้ไผ่สีอ่อน+ห่วงหนัง; ขนยาวฟูไม่เป็นระเบียบ
+- ทำ START แล้ว: output/reels/duster-28/start.png จาก end-v3d (เลือกไปก่อนโดย coordinator, STP ยังไม่ได้ยืนยัน); ถัดไปรอ STP ดูคู่ START/END แล้วค่อย gen คลิป; แผน: plans/reels-trial-draft.md ในไฟล์โปรเจกต์
+- มีคู่ปัดขวาไปซ้ายด้วย: start-rl.png / end-rl.png (โต๊ะ END เงากว่าใบอื่น); รอ STP เลือกคู่ (คู่ซ้ายไปขวา = start.png / end-v3d.png)
+- ใช้คู่ขวาไปซ้าย (coordinator): START = start-rl4.png, END = end-rl4.png; คู่อื่นเก็บไว้เฉยๆ
+- รูปรีวิวผู้ซื้อใช้อ้างอิงเท่านั้น ห้าม commit
 
 ### สถานะ 23 ธ.ค. ~16:15
 - คิว FB 26-27 ธ.ค. 4 โพสต์ อ่านกลับตรง (เวลา, รูป 4, caption, ลิงก์), pack อยู่ output/scheduled/ (id ขึ้นต้น 1396554406882557)
