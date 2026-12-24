@@ -38,7 +38,21 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "output" / "logs" / "auto_gen.jsonl"
 AI_MODEL = os.environ.get("AUTO_GEN_MODEL", "sonnet")
 AI_TIMEOUT_S = int(os.environ.get("AUTO_GEN_AI_TIMEOUT_S", "1500"))
-AI_TOOLS = "Read Edit Write Bash(python3:*) Bash(ls:*) Bash(cat:*)"
+# จำกัด Bash เฉพาะ script ที่ prompt สั่งใช้จริง (กัน prompt injection จากข้อความสินค้าที่ scrape มา
+# รัน python3 อะไรก็ได้ / cat .env); ไม่มี cat เพราะ Read ครอบคลุมแล้ว
+AI_TOOLS = " ".join([
+    "Read", "Edit", "Write",
+    "Bash(python3 scripts/pipeline.py:*)",
+    "Bash(python3 scripts/overlay.py:*)",
+    "Bash(python3 scripts/callout_lint.py:*)",
+    "Bash(python3 scripts/callout_sets.py:*)",
+    "Bash(python3 scripts/combined_preview.py:*)",
+    "Bash(python3 scripts/pre_qa.py:*)",
+    "Bash(ls:*)",
+])
+# ห้ามอ่าน/เขียนไฟล์ secret (FB token ใน .env, cookie Shopee) แม้ prompt ถูกแทรกคำสั่ง
+AI_DENY = " ".join(f"{t}({f})" for f in ("./.env", "./.env.*", "./.shopee_session.json", "./config/local.toml")
+                   for t in ("Read", "Edit", "Write"))
 # โหลดเฉพาะ tool ที่ stage ใช้ (ไม่มี skill/agent list): context ตอนเริ่ม ~46k -> ~12k
 # กลับแบบเดิม: ใส่ AUTO_GEN_FULL_TOOLS=1 ใน .env หรือ env จริง
 AI_TOOLSET = "Bash,Read,Edit,Write"
@@ -92,7 +106,7 @@ def log_event(stage: str, **fields) -> None:
 def run_claude(prompt: str, label: str, *, timeout: int | None = None) -> dict:
     """headless claude session ใหม่ 1 ครั้ง (Sonnet) — คืน {ok, seconds, usage, result}; ไม่ raise"""
     argv = ["claude", "-p", prompt, "--model", AI_MODEL, "--permission-mode", "acceptEdits",
-            "--allowedTools", AI_TOOLS, "--output-format", "json"]
+            "--allowedTools", AI_TOOLS, "--disallowedTools", AI_DENY, "--output-format", "json"]
     if load_env_value("AUTO_GEN_FULL_TOOLS", ROOT / ".env") != "1":
         argv += ["--tools", AI_TOOLSET]
     t0 = time.time()
