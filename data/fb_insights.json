@@ -110,15 +110,27 @@
   "views_metric": "post_media_view"
  },
  "1396554406882557_122110898079572380": {
-  "fetched": "2026-12-23T08:00:09+07:00",
+  "fetched": "2026-12-24T08:00:05+07:00",
   "fb_link_clicks": 0,
-  "views": 18,
+  "views": 40,
   "views_metric": "post_media_view"
  },
  "1396554406882557_122110902801572380": {
-  "fetched": "2026-12-23T08:00:10+07:00",
+  "fetched": "2026-12-24T08:00:06+07:00",
   "fb_link_clicks": 0,
-  "views": 14,
+  "views": 51,
+  "views_metric": "post_media_view"
+ },
+ "1396554406882557_122111371449572380": {
+  "fetched": "2026-12-24T08:00:08+07:00",
+  "fb_link_clicks": 1,
+  "views": 47,
+  "views_metric": "post_media_view"
+ },
+ "1396554406882557_122111829375572380": {
+  "fetched": "2026-12-24T08:00:09+07:00",
+  "fb_link_clicks": 1,
+  "views": 16,
   "views_metric": "post_media_view"
  }
 }
