@@ -45,6 +45,13 @@ a49d53c docs: record the four-line callout standard and the realistic photo meth
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### อัปเดต 24 ธ.ค. (merge เข้า feat/ba-brief-v2 แล้ว: STP เลือก "merge ทั้งหมด" 24 ธ.ค. 15:52; main ยังไม่แตะ)
+- Reels folder (จาก claude/project-thread-fprr4y) merge แล้ว: โฟลเดอร์ Drive แบบ 1-todo / 2-ready / _done, `flow/` + `meta/`, watcher 15 นาที (`drive_sync --watch`). ยังต้องรัน `install_launchd.sh` + `drive-sync --migrate` (ดูรายการก่อน `--apply`) บน Mac
+- ตัดต่อ Reel `scripts/reel_edit.py` (branch feat/reel-edit): ต่อช็อต + ตัดหัวท้ายรอบเสียงพูดอัตโนมัติ + ปรับเสียง (loudnorm 2 รอบ -15 LUFS) + โลโก้ฟ้ามุมซ้ายบน 110 px (45% ปกติ, 60% ถ้ามุมรก วัดเอง) ; `reel_final.py` ใช้ตัวนี้ให้ final.mp4 อัตโนมัติ. โฟลเดอร์ที่มีไฟล์ shot1, shot2... ต่อทุกช็อต (ตัวใหม่สุดต่อเลข), ไม่งั้นใช้คลิปล่าสุดตัวเดียวเหมือนเดิม. ทับค่าได้ด้วย `edit.txt` ในโฟลเดอร์ (`shot1.mp4 0.9:7.4`, `opacity 0.60`). `--music` มีแต่ปิดไว้ (เพลง CC0 ยังไม่เลือก; STP ใส่เพลงเองในแอป FB). เทียบกับตัวทำมือ: ท้ายช็อตสุดท้ายยาวกว่า 1-3 วิ
+- ตั้งเวลา Reel `scripts/schedule_reels.py` (claude/project-thread-8skaj5): ตั้ง Reel พร้อมป้าย AI; ลอง dry-run ผ่าน 5 คลิป ยังไม่เคยยิงจริง ไม่รู้ว่าตะกร้า Shopee ขึ้นเองไหม
+- `auto_gen.py` จำกัดเครื่องมือ (fix/auto-gen-tool-limits) ปิดช่องโหว่ให้ `claude -p` อ่าน token ไม่ได้
+- ผลตรวจเสียง Reel ที่ทำมือ: ตะขอประตูมีเสียงหาย 3.45-4.0 วิ (ต้นเหตุจากคลิป Meta); แก้เติม room tone แล้ว รอ STP ดู ยังไม่แทนที่ใน Drive
+
 ### สถานะ 23 ธ.ค. ~16:15
 - คิว FB 26-27 ธ.ค. 4 โพสต์ อ่านกลับตรง (เวลา, รูป 4, caption, ลิงก์), pack อยู่ output/scheduled/ (id ขึ้นต้น 1396554406882557)
   - 26/12 12:00 ถุงสุญญากาศ ..._122111814165572380
@@ -62,7 +69,7 @@ a49d53c docs: record the four-line callout standard and the realistic photo meth
   - 25/12 19:30 เสื่อโยคะ ..._122111830743572380
   - 25/12 12:00 มู่ลี่ PVC ..._122111856621572380 (สลับ 18:46 หลัง STP ยืนยัน; อ่านกลับตรง; โพสต์เก่าลบแล้ว)
   - คิวรวม 9 โพสต์ (23-27 ธ.ค.) ไม่ซ้ำ; STP เช็คตะกร้า+ป้าย AI 5 โพสต์นี้ด้วย
-- NEXT 2: Reels: merge claude/project-thread-fprr4y (ยังไม่ได้ approve merge) > login Google Drive > ไม้ปัดฝุ่นขนแกะ 28 ธ.ค. (ต้องมีรูปรีวิวผู้ซื้อ + ความยาวจาก STP)
+- NEXT 2: Reels: merge เข้า feat/ba-brief-v2 แล้ว (24 ธ.ค.) > login Google Drive > ติดตั้ง launchd บน Mac
 - STP เช็ค: ตะกร้า Shopee + ป้าย AI ของ 4 โพสต์ 26-27 ธ.ค.
 
 ### งานค้าง
