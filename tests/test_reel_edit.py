@@ -1,0 +1,74 @@
+"""reel_edit: ตรวจ trim, ffmpeg graph และ error (ไม่เรียก ffmpeg จริง)"""
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from scripts import reel_edit
+
+
+def test_parse_trim_variants():
+    assert reel_edit.parse_trim(None, 8.0) == (0.0, 8.0)
+    assert reel_edit.parse_trim("0.8:7.0", 8.0) == (0.8, 7.0)
+    assert reel_edit.parse_trim("0.8:", 8.0) == (0.8, 8.0)
+    assert reel_edit.parse_trim(":7.0", 8.0) == (0.0, 7.0)
+    assert reel_edit.parse_trim("1:99", 8.0) == (1.0, 8.0)   # เกินความยาว = ตัดที่ท้ายคลิป
+
+
+@pytest.mark.parametrize("spec", ["abc", "1:2:3", "5:5.1", "9:", "-1:3"])
+def test_parse_trim_rejects(spec):
+    with pytest.raises(ValueError):
+        reel_edit.parse_trim(spec, 8.0)
+
+
+def _segs(audio=True):
+    return [
+        {"path": Path("s.png"), "still": True, "start": 0.0, "end": 2.0, "has_audio": False},
+        {"path": Path("a.mp4"), "still": False, "start": 0.5, "end": 3.5, "has_audio": audio},
+    ]
+
+
+def test_build_argv_with_logo_and_audio():
+    argv = reel_edit.build_argv(_segs(), Path("o.mp4"), logo=Path("l.png"), opacity=0.6)
+    graph = argv[argv.index("-filter_complex") + 1]
+    assert "concat=n=2:v=1:a=1" in graph
+    assert "colorchannelmixer=aa=0.6" in graph and "overlay=x=24:y=24" in graph
+    assert "loudnorm" in graph and "atrim=0.5:3.5" in graph
+    assert argv.count("-i") == 3 and argv[-1] == "o.mp4"
+
+
+def test_build_argv_no_logo_silent():
+    argv = reel_edit.build_argv(_segs(audio=False), Path("o.mp4"), logo=None, opacity=0.45)
+    graph = argv[argv.index("-filter_complex") + 1]
+    assert "overlay" not in graph and "loudnorm" not in graph and "anullsrc" in graph
+
+
+def test_edit_validates_before_running(tmp_path):
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        reel_edit.edit([], tmp_path / "o.mp4")
+    with pytest.raises(ValueError):
+        reel_edit.edit([clip], tmp_path / "o.mp4", opacity=2)
+    with pytest.raises(ValueError):
+        reel_edit.edit([clip], tmp_path / "o.mp4", trims=["0:1", "0:1"])
+    with pytest.raises(RuntimeError):
+        reel_edit.edit([tmp_path / "missing.mp4"], tmp_path / "o.mp4", runner=lambda *a, **k: None)
+
+
+def test_edit_runs_ffmpeg_and_reports_failure(tmp_path):
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"x")
+    calls = []
+
+    def runner(argv, **kw):
+        calls.append(argv)
+        if argv[0] == "ffprobe":
+            return SimpleNamespace(returncode=0, stdout="4.0\n" if "format=duration" in argv[-3] + argv[-4] else "0\n", stderr="")
+        return SimpleNamespace(returncode=1, stdout="", stderr="boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        reel_edit.edit([clip], tmp_path / "o.mp4", runner=runner)
+    assert calls[-1][0] == "ffmpeg"
