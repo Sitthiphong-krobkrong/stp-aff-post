@@ -60,7 +60,7 @@ class LegacyDriveSyncTest(unittest.TestCase):
         self.assertEqual(r["uploaded"][:4], list(LEGACY))
         self.assertEqual([c[0:2] for c in first4], [["rclone", "copyto"]] * 4)
         self.assertEqual([c[2].replace(str(pack), "<P>") for c in first4], [f"<P>/generated/{n}" for n in LEGACY])
-        self.assertEqual([c[3] for c in first4], [f"gd:f/2026-12-20_1200-golden/{n}" for n in LEGACY])
+        self.assertEqual([c[3] for c in first4], [f"gd:f/1-todo/2026-12-20_1200-golden/{n}" for n in LEGACY])
         self.assertTrue(all(c[-1] == "--dry-run" for c in calls))
 
     def test_missing_image_error_message(self):

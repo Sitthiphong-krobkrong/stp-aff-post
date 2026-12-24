@@ -1250,6 +1250,9 @@ def run_veto(args) -> int:
 def run_auto_prepare(args) -> int:
     """prepare เฉพาะ primaries ของ shortlist ที่พ้น veto_deadline (ไม่ถูก veto) — ข้ามวันที่ prepare ไปแล้ว"""
     from scripts import auto_pick
+    if getattr(args, "gen", False) and not args.dry_run:  # รอบ 19:35: จัดโฟลเดอร์ Reel บน Drive แม้ไม่มีงาน prepare (fail-soft)
+        from scripts import drive_sync
+        print(json.dumps({"drive": drive_sync.housekeeping()}, ensure_ascii=False))
     files = auto_pick.due_files(HANDOFF_DIR)
     if not files:
         print(json.dumps({"skipped": "nothing_due"}))
@@ -1497,6 +1500,10 @@ def main():
     dsy.add_argument("--package", nargs="+", help="package dir(s)")
     dsy.add_argument("--all-pending", action="store_true", help="ทุก pack ใน ready-to-post/scheduled ที่ยังไม่ถึงวันโพสต์")
     dsy.add_argument("--days", type=int, default=7)
+    dsy.add_argument("--housekeeping", action="store_true", help="มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done")
+    dsy.add_argument("--watch", action="store_true", help="ต่อคลิปใหม่ + ย้าย 2-ready")
+    dsy.add_argument("--migrate", action="store_true", help="list โฟลเดอร์แบบเก่าที่จะย้ายเข้าโครงใหม่")
+    dsy.add_argument("--apply", action="store_true", help="ใช้กับ --migrate: ย้ายจริง")
     dsy.add_argument("--dry-run", action="store_true")
     dsy.add_argument("--check", action="store_true", help="ทดสอบ rclone + remote")
 
@@ -1626,7 +1633,8 @@ def main():
     if args.command == "drive-sync":
         from scripts import drive_sync
         argv_ = ["--days", str(args.days)] + (["--package", *args.package] if args.package else [])
-        argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check)) if on]
+        argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check),
+                                    ("--housekeeping", args.housekeeping), ("--migrate", args.migrate), ("--watch", args.watch), ("--apply", args.apply)) if on]
         raise SystemExit(drive_sync.main(argv_))
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow

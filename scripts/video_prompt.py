@@ -228,6 +228,43 @@ def build_ba(pack: Path) -> tuple[str, str, str]:
     return md, a, b
 
 
+def build_drive_prompts(pack: Path) -> dict[str, str]:
+    """prompt ที่ขึ้น Drive ไว้ copy จากมือถือ (pack ba-v1): การขยับมือ 1 อย่างจาก brief.json
+    flow/prompt.txt = Start + End, ไม่มีเสียง ; meta/prompt.txt = Start รูปเดียว + voice (บรรทัดสุดท้าย ลบได้)
+    meta/voice.txt มีเฉพาะเมื่อ STP OK คำ 4 บรรทัดแล้ว (ใช้บรรทัดปัญหา + ผลลัพธ์ ตามคำเดิม ไม่แต่งเพิ่ม)"""
+    from scripts.release_gate import approved_words
+    pack = Path(pack)
+    brief = json.loads((pack / "brief.json").read_text(encoding="utf-8")) if (pack / "brief.json").exists() else {}
+
+    def field(group: str, key: str) -> str:
+        return str((brief.get(group) or {}).get(key) or "").strip().rstrip(".")
+
+    action = field("shots", "in_use") or field("changes", "in_use") or "one hand uses the product"
+    direction = str(brief.get("action_direction") or "").strip().rstrip(".")
+    move = [f"One hand does one action, slowly, in one motion: {action}."]
+    if direction:
+        move.append(f"Direction: {direction}. Never reverse it.")
+    flow = "\n".join([
+        "Begin exactly on the start image and finish exactly on the end image.",
+        *move,
+        "Same room, same light, same framing. Keep the exact product.",
+        "No text, no music, no voice, no new objects, no cuts.",
+    ])
+    meta = "\n".join([
+        *move,
+        "Then the hand lets go. Everything else stays completely still.",
+        "Same framing and light. Keep the exact product. No text, no new objects.",
+    ])
+    out = {"flow/prompt.txt": flow + "\n"}
+    words = approved_words(pack)
+    if words:
+        voice = f"{words[0].strip()} {words[-1].strip()}"
+        meta += f'\nVoice-over in Thai, calm and natural: "{voice}"'
+        out["meta/voice.txt"] = voice + "\n"
+    out["meta/prompt.txt"] = meta + "\n"
+    return out
+
+
 def write(pack: Path) -> dict:
     pack = Path(pack)
     from scripts.pack_layout import BA_V1, layout_of
