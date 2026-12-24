@@ -93,3 +93,11 @@ def test_parse_overrides():
         reel_edit.parse_overrides("shot1.mp4")
     with pytest.raises(ValueError):
         reel_edit.parse_overrides("opacity high")
+
+
+def test_build_argv_with_music_ducks_under_voice():
+    argv = reel_edit.build_argv(_segs(), Path("o.mp4"), logo=Path("l.png"), opacity=0.45, music=Path("m.mp3"))
+    graph = argv[argv.index("-filter_complex") + 1]
+    assert "sidechaincompress" in graph and "amix=inputs=2" in graph and "normalize=0" in graph
+    assert "[3:a]atrim=0:5.000" in graph and "afade=t=out:st=3.500" in graph   # เพลง = input ที่ 3 (หลังช็อต 2 + โลโก้)
+    assert argv[argv.index("-stream_loop") + 3] == "m.mp3"

@@ -11,6 +11,7 @@ Usage:
         [--trim 0.8:7.0 --trim 0.1:8.8]      # ต่อช็อต ตามลำดับ (START:END วินาที; ปล่อยว่างได้ เช่น 0.8: หรือ :7.0)
         [--start START.png] [--end END.png]  # รูปนิ่งหัว/ท้าย 2 วิ
         [--opacity 0.60] [--no-logo] [--no-auto-trim]
+        [--music TRACK.mp3]   # เพลงคลอเบาๆ ใต้เสียงพูด ใช้เฉพาะเพลงที่ license ใช้เชิงพาณิชย์ได้ (CC0)
     หลายช็อต + ไม่ใส่ --trim = ตัดเวลาว่างรอบเสียงพูดเอง ; ไม่ใส่ --opacity = เลือก 0.45/0.60 จากความรกของมุมโลโก้
 """
 from __future__ import annotations
@@ -35,6 +36,8 @@ LOGO_OPACITY_BUSY = 0.60
 LEAD_FIRST_S, LEAD_NEXT_S, TAIL_S = 0.5, 1.5, 0.3   # เผื่อก่อน/หลังเสียงพูด ; ช็อตหลังเริ่มกลางแอ็กชัน เผื่อหัวมากกว่า
 _SHOT_RE = re.compile(r"^shot[-_ ]?(\d+)(?:[-_ ]*[v(]?(\d+)\)?)?\.[A-Za-z0-9]+$", re.IGNORECASE)
 OVERRIDE_FILE = "edit.txt"          # ไม่บังคับ: บรรทัด "shot1.mp4 0.9:7.4" และ "opacity 0.60"
+MUSIC_LUFS = -24                    # เพลงพื้นหลังเมื่อไม่มีใครพูด (เสียงพูด -16) ; ตอนพูดถูกกดลงอีก ~8-10 dB
+MUSIC_FADE_OUT_S = 1.5
 AUDIO_RATE = 48000
 FADE_S = 0.05                       # fade ที่รอยต่อ กันเสียงป๊อป
 LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.89:level=false"
@@ -112,7 +115,8 @@ def auto_opacity(shots: list[Path]) -> float:
     return LOGO_OPACITY_BUSY if vals and max(vals) >= reel_analyze.BUSY_GRAD else LOGO_OPACITY
 
 
-def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: float) -> list[str]:
+def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: float,
+               music: Path | None = None) -> list[str]:
     """segments: {path, still: bool, start, end, has_audio} ตามลำดับเล่น"""
     argv = ["ffmpeg", "-y", "-v", "error"]
     for s in segments:
@@ -142,7 +146,21 @@ def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: f
         graph.append(f"[vc][lg]overlay=x={LOGO_MARGIN}:y={LOGO_MARGIN}[v]")
     else:
         graph.append("[vc]null[v]")
-    graph.append(f"[ac]{LOUDNORM}[a]" if any_audio else "[ac]anull[a]")
+    voice = LOUDNORM if any_audio else "anull"
+    if music is None:
+        graph.append(f"[ac]{voice}[a]")
+    else:
+        # เพลงวนจนครบความยาว คุมเสียงเท่ากัน fade เข้า/ออก ; sidechain: เสียงพูดกดเพลงลง ช่วงเงียบเพลงดังขึ้นเอง
+        total = sum(sg["end"] - sg["start"] for sg in segments)
+        mi = n + (1 if logo is not None else 0)
+        argv += ["-stream_loop", "-1", "-i", str(music)]
+        fade_at = max(total - MUSIC_FADE_OUT_S, 0)
+        graph.append(f"[ac]{voice},asplit=2[vo][vk]")
+        graph.append(f"[{mi}:a]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,aresample={AUDIO_RATE},"
+                     f"aformat=sample_fmts=fltp:channel_layouts=stereo,loudnorm=I={MUSIC_LUFS}:TP=-2:LRA=7,"
+                     f"afade=t=in:d=1,afade=t=out:st={fade_at:.3f}:d={MUSIC_FADE_OUT_S}[mu]")
+        graph.append("[mu][vk]sidechaincompress=threshold=0.03:ratio=6:attack=30:release=500[md]")
+        graph.append("[vo][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
     return argv + ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
                    "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-ar", str(AUDIO_RATE), "-b:a", "192k", "-movflags", "+faststart", str(out)]
@@ -150,7 +168,7 @@ def build_argv(segments: list[dict], out: Path, *, logo: Path | None, opacity: f
 
 def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None, start: Path | None = None,
          end: Path | None = None, logo: bool = True, opacity: float | None = None, auto_trim: bool = False,
-         runner=subprocess.run) -> None:
+         music: Path | None = None, runner=subprocess.run) -> None:
     """สร้าง out ; ล้มเหลว = RuntimeError / ValueError
     opacity None = เลือกเองจากความรกของมุมซ้ายบน ; auto_trim = ตัดรอบเสียงพูด เฉพาะช็อตที่ไม่ได้ระบุ trim"""
     if not shots:
@@ -165,7 +183,7 @@ def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None,
         raise RuntimeError(f"ไม่พบไฟล์โลโก้ {LOGO}")
     if runner is subprocess.run and not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         raise RuntimeError("ไม่พบ ffmpeg (brew install ffmpeg)")
-    for p in (*shots, *(x for x in (start, end) if x)):
+    for p in (*shots, *(x for x in (start, end, music) if x)):
         if not Path(p).exists():
             raise RuntimeError(f"ไม่พบไฟล์ {p}")
     segments: list[dict] = []
@@ -184,7 +202,7 @@ def edit(shots: list[Path], out: Path, *, trims: list[str | None] | None = None,
         segments.append({"path": end, "still": True, "start": 0.0, "end": HOLD_S, "has_audio": False})
     if logo and opacity is None:
         opacity = auto_opacity(list(shots))
-    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity or LOGO_OPACITY),
+    proc = runner(build_argv(segments, out, logo=LOGO if logo else None, opacity=opacity or LOGO_OPACITY, music=music),
                   capture_output=True, text=True, timeout=TIMEOUT_S)
     if proc.returncode != 0:
         raise RuntimeError("ffmpeg: " + (proc.stderr or "").strip()[-300:])
@@ -199,11 +217,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--end", type=Path, help="รูปนิ่งท้ายคลิป 2 วิ")
     ap.add_argument("--opacity", type=float, default=None, help="ความทึบโลโก้ (ไม่ใส่ = เลือกเอง 0.45 / 0.60 ฉากรก)")
     ap.add_argument("--no-auto-trim", action="store_true", help="ไม่ตัดรอบเสียงพูดเอง (ช็อตที่ไม่มี --trim เก็บเต็ม)")
+    ap.add_argument("--music", type=Path, help="เพลงพื้นหลัง (วนอัตโนมัติ, เสียงพูดดังเท่าเดิม, เพลงเบาลงตอนพูด, fade ท้าย)")
     ap.add_argument("--no-logo", action="store_true")
     a = ap.parse_args(argv)
     try:
         edit(a.shots, a.out, trims=a.trim, start=a.start, end=a.end, logo=not a.no_logo, opacity=a.opacity,
-             auto_trim=len(a.shots) > 1 and not a.no_auto_trim)
+             auto_trim=len(a.shots) > 1 and not a.no_auto_trim, music=a.music)
     except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"ผิดพลาด: {exc}", file=sys.stderr)
         return 1
