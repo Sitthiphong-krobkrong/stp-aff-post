@@ -270,6 +270,16 @@ class FinalClipTest(unittest.TestCase):
         self.assertEqual(targets, ["gd:f/1-todo/a/meta/final.mp4", "gd:f/2-ready/c/flow/final.mp4"])
         self.assertEqual(moves(calls), [])
 
+    def test_two_shots_are_joined_without_stills(self):
+        runner, calls = fake_drive("1-todo/a/\n1-todo/a/meta/shot2.mp4\n1-todo/a/meta/shot1.mp4\n")
+        seen = []
+        out = drive_sync.build_finals(runner=runner, base="gd:f",
+                                      stitch_fn=lambda *a, **k: seen.append(k.get("shots")))
+        self.assertEqual(out["built"], ["a/meta"])
+        sources = [c[2] for c in calls if c[1] == "copyto" and not c[2].startswith("/")]
+        self.assertEqual(sources, ["gd:f/1-todo/a/meta/shot1.mp4", "gd:f/1-todo/a/meta/shot2.mp4"])
+        self.assertEqual(len(seen[0]), 2)
+
     def test_failed_stitch_stays_in_todo_with_reason(self):
         runner, calls = fake_drive("1-todo/a/\n1-todo/a/flow/clip.mp4\n")
 

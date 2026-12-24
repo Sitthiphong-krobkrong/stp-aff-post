@@ -1,12 +1,13 @@
 """
-reel_final — ต่อคลิป Reel เป็น final.mp4: รูป Start 2 วิ + คลิป + รูป End 2 วิ (9:16)
+reel_final — ต่อคลิป Reel เป็น final.mp4 ผ่าน reel_edit (ใส่โลโก้ + ปรับเสียง -16 LUFS)
+คลิปเดียว: รูป Start 2 วิ + คลิป + รูป End 2 วิ (9:16) ; 2 ช็อตขึ้นไป (shots=): ต่อช็อตตรงๆ
 เสียงของคลิปเก็บไว้ (Meta มีพากย์) ช่วงภาพนิ่งเป็นเสียงเงียบ ; ไฟล์ต้นฉบับไม่ถูกแก้ ; ต้องมี ffmpeg
 
 Usage: python3 scripts/reel_final.py START.png CLIP.mp4 END.png OUT.mp4
+       (หลายช็อต/trim/ความทึบโลโก้ ใช้ scripts/reel_edit.py)
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -26,34 +27,16 @@ def _ffprobe(video: Path, *args: str, runner) -> str:
     return (proc.stdout or "").strip()
 
 
-def build_argv(start: Path, clip: Path, end: Path, out: Path, *, duration: float, has_audio: bool) -> list[str]:
-    total = duration + 2 * HOLD_S
-    still = ["-loop", "1", "-framerate", str(FPS), "-t", f"{HOLD_S}"]
-    argv = ["ffmpeg", "-y", "-v", "error", *still, "-i", str(start), "-i", str(clip), *still, "-i", str(end)]
-    graph = [f"[{i}:v]{_FIT}[v{i}]" for i in range(3)] + ["[v0][v1][v2]concat=n=3:v=1:a=0[v]"]
-    if has_audio:
-        ms = int(HOLD_S * 1000)
-        graph.append(f"[1:a]atrim=0:{duration},aresample=48000,adelay={ms}:all=1,apad,atrim=0:{total}[a]")
+def stitch(start: Path, clip: Path, end: Path, out: Path, *, runner=subprocess.run,
+           shots: list[Path] | None = None) -> None:
+    """สร้าง out ผ่าน reel_edit (ต่อ + ปรับเสียง + โลโก้) ; ล้มเหลว = raise RuntimeError
+    คลิปเดียว = รูป Start 2 วิ + คลิป + รูป End 2 วิ ; shots 2 ช็อตขึ้นไป = ต่อช็อตตรงๆ ไม่ใส่รูปนิ่ง
+    (แต่ละช็อตเป็นภาพจริงอยู่แล้ว)"""
+    from scripts import reel_edit   # import ตอนเรียก: reel_edit เองก็ import ค่าคงที่จากไฟล์นี้
+    if shots and len(shots) > 1:
+        reel_edit.edit(list(shots), out, runner=runner)
     else:
-        argv += ["-f", "lavfi", "-t", f"{total}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
-        graph.append("[3:a]anull[a]")
-    return argv + ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
-                   "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "128k",
-                   "-movflags", "+faststart", "-t", f"{total}", str(out)]
-
-
-def stitch(start: Path, clip: Path, end: Path, out: Path, *, runner=subprocess.run) -> None:
-    """สร้าง out ; ล้มเหลว = raise RuntimeError"""
-    if runner is subprocess.run and not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
-        raise RuntimeError("ไม่พบ ffmpeg (brew install ffmpeg)")
-    duration = float(_ffprobe(clip, "-show_entries", "format=duration", runner=runner) or 0)
-    if duration <= 0:
-        raise RuntimeError("คลิปไม่มีความยาว")
-    has_audio = bool(_ffprobe(clip, "-select_streams", "a", "-show_entries", "stream=index", runner=runner))
-    proc = runner(build_argv(start, clip, end, out, duration=duration, has_audio=has_audio),
-                  capture_output=True, text=True, timeout=TIMEOUT_S)
-    if proc.returncode != 0:
-        raise RuntimeError("ffmpeg: " + (proc.stderr or "").strip()[-200:])
+        reel_edit.edit([clip], out, start=start, end=end, runner=runner)
 
 
 if __name__ == "__main__":

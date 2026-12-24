@@ -235,20 +235,28 @@ def _save_bad(root: Path, keys: set[str]) -> None:
     path.write_text(json.dumps(sorted(keys), ensure_ascii=False), encoding="utf-8")
 
 
-def _stitch_remote(remote_pack: str, sub: str, clip: str, *, runner, stitch_fn) -> tuple[str, bool]:
-    """โหลดคลิป + รูป Start/End (จาก flow/) -> ต่อ -> อัป final.mp4 ข้างคลิป
+def _stitch_remote(remote_pack: str, sub: str, clips: list[str], *, runner, stitch_fn) -> tuple[str, bool]:
+    """โหลดคลิป (+ รูป Start/End จาก flow/ เมื่อมีคลิปเดียว) -> ต่อ -> อัป final.mp4 ข้างคลิป
+    หลายคลิป = ต่อตามชื่อไฟล์ (shot1, shot2 ...) ไม่ใช้รูปนิ่ง
     คืน (error, คลิปมีปัญหาเอง) ; error ว่าง = สำเร็จ ; โหลด/อัปพลาด = ชั่วคราว ลองใหม่ได้"""
     folder = f"{remote_pack}/{sub}" if sub else remote_pack
+    multi = len(clips) > 1
     with tempfile.TemporaryDirectory() as td:
         t = Path(td)
-        start, end, src, out = t / "start.png", t / "end.png", t / f"clip{Path(clip).suffix}", t / FINAL_NAME
-        for remote, local in ((f"{remote_pack}/flow/1-start.png", start), (f"{remote_pack}/flow/2-end.png", end),
-                              (f"{folder}/{clip}", src)):
+        start, end, out = t / "start.png", t / "end.png", t / FINAL_NAME
+        srcs = [t / f"clip{i}{Path(c).suffix}" for i, c in enumerate(clips)]
+        wanted = [(f"{folder}/{c}", s) for c, s in zip(clips, srcs)]
+        if not multi:
+            wanted = [(f"{remote_pack}/flow/1-start.png", start), (f"{remote_pack}/flow/2-end.png", end), *wanted]
+        for remote, local in wanted:
             proc = runner(["rclone", "copyto", remote, str(local)], capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
             if proc.returncode != 0:
                 return f"โหลด {remote.rsplit('/', 1)[-1]} ไม่ได้: " + (proc.stderr or "").strip()[-120:], False
         try:
-            stitch_fn(start, src, end, out, runner=runner)
+            if multi:
+                stitch_fn(start, srcs[0], end, out, runner=runner, shots=srcs)
+            else:
+                stitch_fn(start, srcs[0], end, out, runner=runner)
         except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
             return str(exc)[:200], True
         proc = runner(["rclone", "copyto", str(out), f"{folder}/{FINAL_NAME}"], capture_output=True, text=True,
@@ -274,13 +282,13 @@ def build_finals(*, runner=subprocess.run, base: str | None = None, dry_run: boo
             if not clips or len(clips) != len(files):   # ไม่มีคลิป หรือมี final แล้ว
                 continue
             label = f"{name}/{sub}" if sub else name
-            key = f"{name}/{sub}/{clips[-1]}"
+            key = f"{name}/{sub}/{'|'.join(clips)}"
             if key in skip:
                 continue
             if dry_run:
                 out["built"].append(label)
                 continue
-            err, bad_clip = _stitch_remote(f"{base}/{where[name]}/{name}", sub, clips[-1],
+            err, bad_clip = _stitch_remote(f"{base}/{where[name]}/{name}", sub, clips,
                                            runner=runner, stitch_fn=stitch_fn)
             if not err:
                 out["built"].append(label)
