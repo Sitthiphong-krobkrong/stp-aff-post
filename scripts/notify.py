@@ -7,14 +7,19 @@ Env (.env git-ignored หรือ env จริง): NTFY_TOPIC (ชื่อ�
 from __future__ import annotations
 
 import os
+import json
 import re
 import secrets
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
+# ปิดแจ้งเตือนทั้งหมดไว้ก่อน (STP สั่งพัก 2026-12-22) เปิดกลับ: ใส่ NOTIFY_ENABLED=1 ใน .env หรือ env จริง
+# ปิดอยู่ = ไม่ส่ง ntfy และไม่ส่ง macOS notification; ข้อความลง output/notify_log.jsonl แทน (job ทำงานเหมือนเดิม)
+LOG_PATH = Path("output/notify_log.jsonl")
 DEFAULT_SERVER = "https://ntfy.sh"
 MAX_ATTACH = 15 * 1024 * 1024  # ntfy.sh จำกัด 15 MB
 _OSASCRIPT = 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run'
@@ -89,9 +94,28 @@ def notify_mac(title: str, message: str) -> None:
         pass
 
 
+def enabled() -> bool:
+    return load_env_value("NOTIFY_ENABLED").lower() in ("1", "true", "on", "yes")
+
+
+def log_suppressed(title: str, message: str, log_path: Path | None = None) -> None:
+    """เก็บข้อความที่ไม่ได้ส่งลง log ในเครื่อง (scrub แล้ว) — ไม่ raise"""
+    path = log_path or LOG_PATH
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rec = {"ts": datetime.now().isoformat(timespec="seconds"), "title": scrub(title), "message": scrub(message)}
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def notify(title: str, message: str, *, tags: str = "", click: str = "", priority: str = "",
            image: str | Path | None = None) -> None:
-    """ntfy ก่อน; ถ้าไม่ได้ตั้งค่า/ส่งไม่ผ่าน fallback macOS — ไม่ raise"""
+    """ntfy ก่อน; ถ้าไม่ได้ตั้งค่า/ส่งไม่ผ่าน fallback macOS — ไม่ raise; ปิดสวิตช์ = log อย่างเดียว"""
+    if not enabled():
+        log_suppressed(title, message)
+        return
     if not send_ntfy(title, message, tags=tags, click=click, priority=priority, image=image):
         notify_mac(scrub(title), scrub(message))
 

@@ -58,3 +58,23 @@ def test_packs_for_date(tmp_path):
     assert vp.packs_for_date("2026-12-14", [tmp_path]) == []
     (p / "video-candidate.md").write_text("x")
     assert vp.packs_for_date("2026-12-14", [tmp_path]) == [p]
+
+
+def test_ba_reel_prompt_uses_text_free_start_end_and_direction(tmp_path, monkeypatch):
+    import json
+    from PIL import Image
+    from scripts import video_prompt as vp
+    monkeypatch.setattr(vp, "HANDOFF", tmp_path / "handoff")
+    pk = tmp_path / "2026-12-25_1200-blind"
+    (pk / "images").mkdir(parents=True)
+    for n in ("1-problem", "2-product", "3-in-use", "4-result"):
+        Image.new("RGB", (64, 64), (120, 120, 120)).save(pk / "images" / f"{n}.png")
+    (pk / "product.json").write_text(json.dumps({"layout": "ba-v1"}))
+    (pk / "brief.json").write_text(json.dumps({
+        "product": "white PVC blind", "action_direction": "the blind descends DOWNWARD only",
+        "shots": {"problem": "sunny window no blind", "in_use": "a hand pulls the chain", "result": "window fully covered"}}))
+    out = vp.write(pk)
+    text = out["md"].read_text(encoding="utf-8")
+    assert out["md"].name == "reel-prompt.md"
+    assert "DOWNWARD only" in text and "Start = 1-problem.png" in text
+    assert "Do not demonstrate functionality" not in text and "annotated/ ห้าม" in text

@@ -60,7 +60,7 @@ class LegacyDriveSyncTest(unittest.TestCase):
         self.assertEqual(r["uploaded"][:4], list(LEGACY))
         self.assertEqual([c[0:2] for c in first4], [["rclone", "copyto"]] * 4)
         self.assertEqual([c[2].replace(str(pack), "<P>") for c in first4], [f"<P>/generated/{n}" for n in LEGACY])
-        self.assertEqual([c[3] for c in first4], [f"gd:f/2026-12-20_1200-golden/{n}" for n in LEGACY])
+        self.assertEqual([c[3] for c in first4], [f"gd:f/1-todo/2026-12-20_1200-golden/{n}" for n in LEGACY])
         self.assertTrue(all(c[-1] == "--dry-run" for c in calls))
 
     def test_missing_image_error_message(self):
@@ -159,13 +159,14 @@ class LegacyOverlayTest(unittest.TestCase):
 
 class LegacyGenImagesPathsTest(unittest.TestCase):
     def test_output_paths_under_generated(self):
-        from offer_fixture import valid_product
+        from offer_fixture import ok_words, valid_product
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "pack"
             out.mkdir()
             body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in LEGACY)
             (out / "image-generation.md").write_text("# Brief\n\n## Final prompts\n\n" + body, encoding="utf-8")
             (out / "product.json").write_text(json.dumps(valid_product("111")), encoding="utf-8")
+            ok_words(out)
             handoff = {"products": [{"item_id": "111", "name": "n", "category": "c", "shop_name": "s",
                                      "affiliate_link": "l", "reference_images": [], "output_dir": str(out)}]}
             prompts = gen_images.build_all_prompts(handoff)

@@ -32,7 +32,7 @@
     ["jacket", ["แจ็คเก็ต", "jacket"]],
     ["luggage", ["กระเป๋าเดินทาง", "luggage"]],
     ["wallet", ["กระเป๋าใส่บัตร", "ที่ใส่บัตร", "wallet", "card holder"]],
-    ["bag", ["กระเป๋า", "tote", "bag"]],
+    ["vacuum_storage_bag", ["ถุงสูญญากาศ", "ถุงเก็บเดินทาง", "ถุงอัดสูญญากาศ", "vacuum storage", "vacuum_storage_bag"]], ["bag", ["กระเป๋า", "tote", "bag"]],
     ["running_shoes", ["รองเท้าวิ่ง", "running shoe"]],
     ["lint_remover", ["ลูกกลิ้ง", "ขุยผ้า", "lint"]],
     ["led_mirror", ["กระจก", "mirror"]],

@@ -28,7 +28,9 @@ from scripts.product_type import type_key
 from scripts.sub_id import sub_id_problem
 
 TZ = ZoneInfo("Asia/Bangkok")
-POST_TIMES = ("12:00", "21:00")  # image posts สูงสุด 2/วัน (Reels 22:00 แยก)
+POST_TIMES = ("12:00", "19:30")  # image posts สูงสุด 2/วัน (Reel 20:30 แยก)
+LEGACY_EVENING = "21:00"         # slot เย็นเดิม: ยอมเฉพาะ pack ที่ตั้งเวลาบน FB ไปแล้ว ห้ามตั้งใหม่
+EVENING_ALIASES = {"19:30": ("19:30", "21:00")}   # pack เก่า _2100 นับเป็น slot เย็น
 REPOST_DAYS = 14
 COOKIE_WARN_DAYS = 5
 HEARTBEAT_MAX_HOURS = 26
@@ -113,8 +115,8 @@ def _load_packs(root: Path) -> tuple[list[_Pack], list[Finding]]:
 def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Finding]:
     """ตรวจกฎทั้งคิว (ready + scheduled) — คืนเฉพาะ FAIL/WARN; ว่าง = ผ่านหมด
 
-    กฎ: เวลา 12:00/21:00, <=2 image posts/วัน, Sub ID ต้องมี item ID ตรง pack, caption มี affiliate link,
-    ห้าม item ซ้ำ/caption ซ้ำใน 14 วัน (รวม published), ห้าม product_type ซ้ำในคิว, A/B อย่างละ 1 ต่อวัน
+    กฎ: เวลา 12:00/19:30 (21:00 เฉพาะที่อยู่บน FB แล้ว), <=2 image posts/วัน, Sub ID ต้องมี item ID ตรง pack, caption มี affiliate link,
+    ห้าม item ซ้ำ/caption ซ้ำใน 14 วัน (รวม published), ห้าม product_type ซ้ำในคิว (เลิกบังคับ A/B 1 คู่ต่อวัน ตั้งแต่ 18 ธ.ค.)
     """
     today = today or datetime.now(TZ).date()
     packs, out = _load_packs(root)
@@ -126,7 +128,8 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
     active = [p for p in queue if p.day >= today]
 
     for p in active:
-        if p.hhmm not in POST_TIMES:
+        on_fb = bool((p.post.get("fb_scheduled") or {}).get("photos"))
+        if p.hhmm not in POST_TIMES and not (p.hhmm == LEGACY_EVENING and on_fb):
             out.append(Finding(FAIL, "queue", f"{p.name}: เวลา {p.hhmm} ต้องเป็น {'/'.join(POST_TIMES)}"))
         if not p.item_id:
             out.append(Finding(FAIL, "queue", f"{p.name}: ไม่มี item_id"))
@@ -142,6 +145,10 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
                 out.append(Finding(FAIL, "video", f"{p.name}: Reels Sub ID {vproblem}"))
             elif not p.product.get("video_affiliate_link"):
                 out.append(Finding(FAIL, "video", f"{p.name}: มี video_sub_id แต่ไม่มี video_affiliate_link"))
+        from scripts.reel_caption import reel_link_problem   # pack ที่ตั้งใจทำ Reel ต้องไม่ค้าง {LINK_V} / ลิงก์ -V ว่าง
+        reel_problem = reel_link_problem(p.path, p.product)
+        if reel_problem:
+            out.append(Finding(FAIL, "video", f"{p.name}: {reel_problem}"))
         link = p.post.get("affiliate_link") or p.product.get("affiliate_link")
         if not link:
             out.append(Finding(FAIL, "queue", f"{p.name}: ไม่มี affiliate_link"))
@@ -159,12 +166,6 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
         dup_slot = sorted({s for s in slots if slots.count(s) > 1})
         if dup_slot:
             out.append(Finding(FAIL, "queue", f"{d}: slot ซ้ำ {', '.join(dup_slot)}"))
-        if len(ps) == 2:
-            variants = [parse_variant(str(p.product.get("sub_id", ""))) for p in ps]
-            if None in variants:
-                out.append(Finding(WARN, "ab", f"{d}: Sub ID ไม่มี variant -A/-B (ข้ามการเช็ค A/B)"))
-            elif sorted(variants) != ["A", "B"]:
-                out.append(Finding(FAIL, "ab", f"{d}: ต้องมี A 1 + B 1 ต่อวัน (ได้ {variants[0]}/{variants[1]})"))
 
     # repost ใน 14 วัน: item ซ้ำ + caption ซ้ำ เทียบ queue กับ queue/published (pack ที่ active เท่านั้นเป็นฝั่งซ้าย)
     reported: set[frozenset] = set()
@@ -302,14 +303,14 @@ def check_launchd(root: Path, platform: str | None = None, labels_fn=_launchctl_
 
 
 def check_horizon(root: Path, days: int, today: date | None = None) -> list[Finding]:
-    """ทุก slot (12:00/21:00) ของ N วันข้างหน้าต้องมี pack — วัน +1/+2 ขาด = FAIL, ไกลกว่านั้น = WARN"""
+    """ทุก slot (12:00/19:30) ของ N วันข้างหน้าต้องมี pack — วัน +1/+2 ขาด = FAIL, ไกลกว่านั้น = WARN"""
     today = today or datetime.now(TZ).date()
     names = [p.name for sub in ("ready-to-post", "scheduled") for p in ((root / "output" / sub).iterdir() if (root / "output" / sub).is_dir() else [])]
     out: list[Finding] = []
     for offset in range(1, days + 1):
         d = (today + timedelta(days=offset)).isoformat()
         for t in POST_TIMES:
-            if not any(n.startswith(f"{d}_{t.replace(':', '')}-") for n in names):
+            if not any(n.startswith(f"{d}_{a.replace(':', '')}-") for n in names for a in EVENING_ALIASES.get(t, (t,))):
                 out.append(Finding(FAIL if offset <= 2 else WARN, "horizon", f"ไม่มี pack {d} {t}"))
     if not out:
         out.append(Finding(OK, "horizon", f"คิวครบ {days} วันข้างหน้า"))

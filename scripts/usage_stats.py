@@ -33,7 +33,7 @@ _STAGES = (
     ("prepare", ("shortlist", "prepare", "video-pick", "check-candidate", "import-reports", "offer-verify", "lint-caption", "render-brief")),
     ("gen", ("gen_images",)),
     ("qa", ("qa", "assemble")),
-    ("schedule", ("fb_post", "mark-scheduled", "mark-published", "check-ready")),
+    ("schedule", ("fb_post", "schedule_batch", "schedule-batch", "mark-scheduled", "mark-published", "check-ready")),
 )
 
 

@@ -14,6 +14,10 @@
   const KEYWORDS = CFG.keywords;
   const FOOD = /อาหาร|ขนม|น้ำพริก|ซอส|เครื่องปรุง|เครื่องดื่ม|กาแฟ|ชา |วิตามิน|อาหารเสริม/;
   const PAGE_LIMIT = 50;
+  // ชื่อสินค้าที่ต้องตัดออก (ประเภทที่เพิ่งโพสต์/veto); คำอังกฤษเทียบทั้งคำ
+  const BANNED = (CFG.exclude_names || []).map((k) => /^[a-z0-9 ]+$/.test(k)
+    ? new RegExp(`(^|[^a-z0-9])${k}($|[^a-z0-9])`) : k);
+  const banned = (name) => { const n = name.toLowerCase(); return BANNED.some((k) => (typeof k === "string" ? n.includes(k) : k.test(n))); };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // หา key แบบ recursive (กันโครงสร้าง response ต่างจากที่คาด)
@@ -108,7 +112,7 @@
           for (const it of res.list) {
             if (!debug.sample) debug.sample = JSON.stringify(it).slice(0, 4000);
             const p = parse(it, kw);
-            if (!p || FOOD.test(p.name) || products[p.item_id]) continue;
+            if (!p || FOOD.test(p.name) || banned(p.name) || products[p.item_id]) continue;
             products[p.item_id] = p; slugOf[p.item_id] = slug; count++; fresh++;
           }
           if (res.err || res.list.length < PAGE_LIMIT || !fresh) break;

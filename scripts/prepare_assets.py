@@ -15,10 +15,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.brief import BRIEF_TEMPLATE, validate_brief
+from scripts.brief import BA_EDIT1_TEMPLATE, BRIEF_TEMPLATE, brief_layout, validate_brief
 from scripts.caption_lint import lint_caption
 from scripts.offer_evidence import link_problem
-from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
+from scripts.pack_layout import LEGACY_IMAGE_NAMES, default_layout, gen_dir, image_names
 
 REF_MAX = 512
 REF_NAME = "ref-512.webp"
@@ -112,6 +112,11 @@ def find_probe_item(roots: list[Path]) -> tuple[str, str] | None:
 def write_skeleton(pkg: Path, pd: dict) -> None:
     """เขียน product.json / post.json / brief.json — ไม่ทับ caption/brief ที่ AI เขียนแล้ว"""
     product = dict(pd)
+    try:   # pack ที่มี layout อยู่แล้วต้องไม่ถูกเปลี่ยน; pack ใหม่ใช้ default จาก config
+        existing_layout = json.loads((pkg / "product.json").read_text(encoding="utf-8")).get("layout")
+    except (OSError, ValueError):
+        existing_layout = None
+    product["layout"] = existing_layout or product.get("layout") or default_layout()
     product.setdefault("product_name", pd.get("name", ""))
     product.setdefault("target_post_slot", pd.get("target_post_time", ""))
     if (pkg / "original" / REF_NAME).exists():
@@ -142,7 +147,7 @@ def write_skeleton(pkg: Path, pd: dict) -> None:
     brief_path = pkg / "brief.json"
     if not brief_path.exists():
         from scripts.room_plates import room_for_type
-        template = dict(BRIEF_TEMPLATE, room=room_for_type(product.get("product_type", "")))  # AI แก้ได้ถ้า mapping ไม่เหมาะ
+        template = dict(BA_EDIT1_TEMPLATE if product["layout"] == "ba-v1" else BRIEF_TEMPLATE, room=room_for_type(product.get("product_type", "")))  # AI แก้ได้ถ้า mapping ไม่เหมาะ
         brief_path.write_text(json.dumps(template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -199,7 +204,7 @@ def queue_state(pkg: Path) -> dict:
         "ref_512": (pkg / "original" / REF_NAME).exists(),
         "sub_id_link": product.get("affiliate_link_status") == "sub_id_link_ok" and link_problem(product) is None,
         "caption": caption_ok,
-        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", "")),
+        "brief": (pkg / "image-generation.md").exists() and bool(brief) and not validate_brief(brief, product.get("product_type", ""), brief_layout(brief, product)),
         "offer_live": offer_live_ok(product) or all((gen / n).exists() for n in names),
         "images": all((gen / n).exists() for n in names),
     }

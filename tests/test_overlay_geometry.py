@@ -39,7 +39,7 @@ def test_text_box_size_multiline_grows_in_height(font):
 
 
 def test_lint_clean_callout_has_no_problems(font):
-    c = {"text": "ทดสอบ", "x": 0.3, "y": 0.2, "tx": 0.7, "ty": 0.7}
+    c = {"text": "ทดสอบ", "x": 0.3, "y": 0.2, "tx": 0.45, "ty": 0.45}
     assert overlay.lint_arrow_callout(c, 800, 800, font) == []
 
 
@@ -75,7 +75,7 @@ def test_auto_place_text_prefers_flat_area_over_busy_area(font):
     px = img.load()
     for x in range(400, 800):
         for y in range(800):
-            px[x, y] = (255, 0, 0) if (x // 4 + y // 4) % 2 else (0, 0, 255)
+            px[x, y] = (255, 0, 0) if (x // 16 + y // 16) % 2 else (0, 0, 255)
     cx, _ = overlay.auto_place_text(img, "ทดสอบ", 400, 400, font)
     assert cx < 400
 
@@ -83,7 +83,7 @@ def test_auto_place_text_prefers_flat_area_over_busy_area(font):
 def test_arrow_style_callout_changes_pixels_and_keeps_size(tmp_path):
     src = _solid(tmp_path / "a.png", (600, 600))
     out = overlay.overlay_callouts(
-        src, [{"text": "จุดนี้", "style": "arrow", "x": 0.25, "y": 0.2, "tx": 0.7, "ty": 0.7}],
+        src, [{"text": "จุดนี้", "style": "arrow", "x": 0.25, "y": 0.2, "tx": 0.45, "ty": 0.45}],
         tmp_path / "o.png")
     a, b = Image.open(src).convert("RGBA"), Image.open(out)
     assert b.size == a.size

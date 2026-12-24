@@ -114,3 +114,25 @@ def test_arm_rows_p_best_and_missing_views():
     rows = {r["arm"]: r for r in ds._arm_rows(ds._arms(posts, "variant"))}
     assert rows["A"]["p_best"] > 0.9 and rows["B"]["views"] == 1000 and rows["B"]["clicks"] == 2
     assert rows["B"]["clicks_all"] == 7 and rows["B"]["posts_with_views"] == 1
+
+
+def test_uncovered_posts_have_no_click_data_not_zero(tmp_path):
+    _setup(tmp_path)  # click report มีถึง 10 ธ.ค.
+    _pkg(tmp_path, "", "2026-12-12_1200-lamp", "33333333", "stp-33333333-fb-B", "published", fb="999_333")
+    (tmp_path / "data" / "fb_insights.json").write_text(json.dumps({"999_111": {"views": 120}, "999_333": {"views": 500}}))
+    snap = ds.build_snapshot(tmp_path, datetime(2026, 12, 13, 8, 0, tzinfo=TZ))
+    posts = {p["item_id"]: p for p in snap["posts"]}
+    assert posts["11111111"]["clicks_real"] == 1
+    assert posts["33333333"]["clicks_real"] is None and posts["33333333"]["clicks_total"] is None
+    ab = {r["arm"]: r for r in snap["insights"]["ab"]}
+    assert ab["B"]["clicks"] is None and ab["B"]["views"] == 0 and ab["B"]["per_1k"] is None
+    assert ab["A"]["clicks"] == 1 and ab["A"]["views"] == 120
+    assert snap["click_kinds"]["real"] == 1  # ยังมีข้อมูลบางส่วน
+
+
+def test_no_click_report_at_all_gives_no_totals(tmp_path):
+    _setup(tmp_path)
+    (tmp_path / "click-reports" / "r.csv").unlink()
+    snap = ds.build_snapshot(tmp_path, NOW)
+    assert snap["click_kinds"] is None
+    assert all(p["clicks_real"] is None for p in snap["posts"])

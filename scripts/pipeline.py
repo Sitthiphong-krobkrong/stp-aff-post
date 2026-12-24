@@ -60,7 +60,7 @@ SCHEDULED_DIR = Path("output/scheduled")
 PUBLISHED_DIR = Path("output/published")
 ARCHIVE_DIR = Path("output/research/00-archive")
 PUBLISHED_INDEX = Path("output/published_index.json")
-POST_TIMES = ["12:00", "21:00"]
+POST_TIMES = ["12:00", "19:30"]
 COOKIE_FILE = Path(".shopee_session.json")  # gitignored; export จาก Affiliate Portal
 ALBUM_SIZE = 4
 
@@ -369,7 +369,7 @@ OVERRIDE_PATH = Path("config/gate_override.json")
 
 
 def _load_override(section: str) -> set[str]:
-    """item_id ที่ STP สั่งให้ข้าม gate รายตัว (section: commission / name_similar) มีเหตุผลกำกับในไฟล์"""
+    """item_id ที่ STP สั่งให้ข้าม gate รายตัว (section: commission / name_similar / image_gen_risk) มีเหตุผลกำกับในไฟล์"""
     if not OVERRIDE_PATH.exists():
         return set()
     return set(map(str, json.loads(OVERRIDE_PATH.read_text(encoding="utf-8")).get(section, {})))
@@ -424,6 +424,7 @@ def shortlist(
     veto_ids, veto_keywords = _load_veto()
     commission_override = _load_commission_override()
     name_override = _load_override("name_similar")
+    risk_override = _load_override("image_gen_risk")
 
     target = datetime.strptime(target_date, "%Y-%m-%d").date() if target_date else datetime.now(ZoneInfo("Asia/Bangkok")).date()  # noqa: F841
 
@@ -465,7 +466,7 @@ def shortlist(
                 _skip(reason); continue
         # image_gen_risk
         risk_level, _risk_reason = image_gen_risk_screen(p)
-        if risk_level == "red":
+        if risk_level == "red" and str(p.item_id) not in risk_override:
             _skip("image_gen_risk_red"); continue
         eligible.append(p)
 
@@ -904,9 +905,9 @@ def status():
     else:
         print("  (none)")
 
-    # Reels 22:00 (เฉพาะ pack ที่เป็น video candidate)
+    # Reel 20:30 (เฉพาะ pack ที่เป็น video candidate)
     from scripts.video_ingest import stage as video_stage
-    print("\n=== Reels 22:00 ===")
+    print("\n=== Reel 20:30 ===")
     reel_rows = [(p.name, video_stage(p)) for d in (READY_DIR, SCHEDULED_DIR) if d.exists()
                  for p in sorted(d.iterdir()) if p.is_dir() and video_stage(p) != "none"]
     for name, st in reel_rows:
@@ -1078,7 +1079,7 @@ def run_lifecycle(args) -> int:
 
     if args.command == "check-ready":
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
-        # video candidate (Reels 22:00) — เตือนอย่างเดียว ไม่ทำให้ ok=false
+        # video candidate (Reel 20:30) — เตือนอย่างเดียว ไม่ทำให้ ok=false
         from scripts.vss import video_candidate_for
         rep["video"] = {d: video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
         rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
@@ -1249,6 +1250,9 @@ def run_veto(args) -> int:
 def run_auto_prepare(args) -> int:
     """prepare เฉพาะ primaries ของ shortlist ที่พ้น veto_deadline (ไม่ถูก veto) — ข้ามวันที่ prepare ไปแล้ว"""
     from scripts import auto_pick
+    if getattr(args, "gen", False) and not args.dry_run:  # รอบ 19:35: จัดโฟลเดอร์ Reel บน Drive แม้ไม่มีงาน prepare (fail-soft)
+        from scripts import drive_sync
+        print(json.dumps({"drive": drive_sync.housekeeping()}, ensure_ascii=False))
     files = auto_pick.due_files(HANDOFF_DIR)
     if not files:
         print(json.dumps({"skipped": "nothing_due"}))
@@ -1306,6 +1310,19 @@ def run_ai_helpers(args) -> int:
         from scripts.archive_pack import main as archive_main
         return archive_main((["--duplicates"] if args.duplicates else []) + list(args.packs)
                             + (["--reason", args.reason] if args.reason else []) + (["--apply"] if args.apply else []))
+    if args.command in ("approve-words", "approve-images"):
+        from scripts import release_gate
+        try:
+            if args.command == "approve-words":
+                release_gate.approve_words(Path(args.package), args.line)
+                print(f"บันทึก STP OK คำ: {args.package}")
+            else:
+                for p in args.packs:
+                    print(f"บันทึก STP OK รูป {release_gate.approve_images(Path(p))} ใบ: {p}")
+        except (ValueError, OSError) as exc:
+            print(f"ไม่สำเร็จ: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args.command == "queue":
         states = [queue_state(p) for p in _queue_packages(args.date)]
         print(json.dumps(states, ensure_ascii=False, indent=2))
@@ -1361,6 +1378,18 @@ def main():
     dr.add_argument("--json", action="store_true")
     vq = sub.add_parser("validate-queue", help="ตรวจกฎทั้งคิว ready+scheduled รอบเดียวก่อนตั้งเวลา (read-only; exit 1 ถ้ามี FAIL)")
     vq.add_argument("--json", action="store_true")
+
+    sub.add_parser("build-pack", add_help=False,
+                   help="หลังได้ brief: gen > pre-QA > callout > lint > dry-run > preview (ไม่ยิง FB; ดู build-pack --help)")
+
+    sub.add_parser("schedule-batch", add_help=False,
+                   help="หลัง STP OK รูป: ตั้งเวลา FB + ป้าย AI + verify ทุก pack (dry-run default; ดู schedule-batch --help)")
+
+    aw = sub.add_parser("approve-words", help="บันทึกว่า STP OK คำ 4 บรรทัดของ pack (ก่อน gen รูป)")
+    aw.add_argument("--package", required=True)
+    aw.add_argument("--line", action="append", required=True, help="ใส่ 4 ครั้ง ตามลำดับรูป")
+    ai_ = sub.add_parser("approve-images", help="บันทึกว่า STP OK รูปที่จะโพสต์ (ก่อน schedule-batch --live)")
+    ai_.add_argument("packs", nargs="+")
 
     # check-candidate — ตรวจ item_id + product_type ก่อนสร้าง candidate folder
     chk = sub.add_parser("check-candidate", help="ตรวจ item_id + product_type ว่าซ้ำหรือไม่")
@@ -1455,12 +1484,6 @@ def main():
     cp = sub.add_parser("check-pack", help="lint caption + validate brief ในคำสั่งเดียว (อ่านอย่างเดียว ไม่ sync)")
     cp.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
-    pw = sub.add_parser("prewrite", help="เขียน caption+brief ล่วงหน้า (cloud): export request -> AI เขียน result.json -> apply")
-    pw.add_argument("action", choices=["export", "status", "apply"])
-    pw.add_argument("--out", default="output/.handoff/prewrite", help="export: โฟลเดอร์ bundle ปลายทาง")
-    pw.add_argument("--bundle", default="output/.handoff/prewrite", help="status/apply: โฟลเดอร์ bundle ที่มี request/result")
-    pw.add_argument("--force", action="store_true", help="apply: ทับ caption/brief ที่มีอยู่")
-
     rb = sub.add_parser("render-brief", help="render image-generation.md จาก brief.json")
     rb.add_argument("--package", required=True, nargs="+", help="package dir(s)")
 
@@ -1477,6 +1500,10 @@ def main():
     dsy.add_argument("--package", nargs="+", help="package dir(s)")
     dsy.add_argument("--all-pending", action="store_true", help="ทุก pack ใน ready-to-post/scheduled ที่ยังไม่ถึงวันโพสต์")
     dsy.add_argument("--days", type=int, default=7)
+    dsy.add_argument("--housekeeping", action="store_true", help="มีคลิป -> 2-ready, Reel ขึ้น FB แล้ว -> _done")
+    dsy.add_argument("--watch", action="store_true", help="ต่อคลิปใหม่ + ย้าย 2-ready")
+    dsy.add_argument("--migrate", action="store_true", help="list โฟลเดอร์แบบเก่าที่จะย้ายเข้าโครงใหม่")
+    dsy.add_argument("--apply", action="store_true", help="ใช้กับ --migrate: ย้ายจริง")
     dsy.add_argument("--dry-run", action="store_true")
     dsy.add_argument("--check", action="store_true", help="ทดสอบ rclone + remote")
 
@@ -1525,6 +1552,12 @@ def main():
     tn = sub.add_parser("tune", help="auto-tune hook mix + slot: show | propose | apply | revert (apply ต้อง STP สั่งเอง)")
     tn.add_argument("action", nargs="?", default="show", choices=["show", "propose", "apply", "revert"])
 
+    if sys.argv[1:2] == ["build-pack"]:  # option ของ build-pack อยู่ใน scripts/build_pack.py
+        from scripts.build_pack import main as build_pack_main
+        raise SystemExit(build_pack_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["schedule-batch"]:  # option อยู่ใน scripts/schedule_batch.py
+        from scripts.schedule_batch import main as schedule_batch_main
+        raise SystemExit(schedule_batch_main(sys.argv[2:]))
     args = parser.parse_args()
 
     if args.command == "tune":
@@ -1557,9 +1590,6 @@ def main():
         results = {pkg: check_package(Path(pkg)) for pkg in args.package}
         print(json.dumps(results, ensure_ascii=False, indent=2))
         raise SystemExit(0 if all(r["ok"] for r in results.values()) else 1)
-    if args.command == "prewrite":
-        from scripts import prewrite
-        raise SystemExit(prewrite.run(args))
     if args.command == "video-pick":
         raise SystemExit(run_video_pick(args))
     if args.command == "veto":
@@ -1582,7 +1612,7 @@ def main():
         results = [stage_rules.check_pack(Path(p)) for p in args.package]
         print(json.dumps(results, ensure_ascii=False, indent=2))
         raise SystemExit(0 if all(r["ok"] for r in results) else 1)
-    if args.command in ("queue", "archive-pack", "lint-caption", "render-brief"):
+    if args.command in ("queue", "archive-pack", "lint-caption", "render-brief", "approve-words", "approve-images"):
         raise SystemExit(run_ai_helpers(args))
     if args.command == "ab-report":
         ab_print_report()
@@ -1603,7 +1633,8 @@ def main():
     if args.command == "drive-sync":
         from scripts import drive_sync
         argv_ = ["--days", str(args.days)] + (["--package", *args.package] if args.package else [])
-        argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check)) if on]
+        argv_ += [f for f, on in (("--all-pending", args.all_pending), ("--dry-run", args.dry_run), ("--check", args.check),
+                                    ("--housekeeping", args.housekeeping), ("--migrate", args.migrate), ("--watch", args.watch), ("--apply", args.apply)) if on]
         raise SystemExit(drive_sync.main(argv_))
     if args.command == "video-flow":
         from scripts.video_flow import write as write_video_flow

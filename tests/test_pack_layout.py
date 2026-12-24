@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import pack_layout as pl
 from scripts import drive_sync, review_sheet, video_flow
-from scripts.brief import BRIEF_TEMPLATE, render_markdown
+from scripts.brief import BA_BRIEF_TEMPLATE, BRIEF_TEMPLATE, render_markdown
 
 BA = ("1-problem.png", "2-product.png", "3-in-use.png", "4-result.png")
 LEGACY = ("01-hero.png", "02-close-up.png", "03-wide-angle.png", "04-context.png")
@@ -96,8 +96,12 @@ class BaV1ConsumersTest(unittest.TestCase):
             pack = self._ba_pack(Path(t))
             r = drive_sync.sync_pack(pack, runner=runner, base="gd:f")
             self.assertTrue(r["ok"])
-            self.assertEqual(r["uploaded"][:4], list(BA))
-            self.assertTrue(all("/images/" in c[2] for c in calls[:4]))
+            # layout Drive ของ ba-v1 (23 ธ.ค.): ชุด flow/ + meta/ + extra/ ; ไม่ส่ง annotated/
+            self.assertEqual(r["uploaded"][:5], ["flow/1-start.png", "flow/2-end.png", "meta/1-start.png",
+                                                 "extra/2-product.png", "extra/3-in-use.png"])
+            self.assertTrue(all("/images/" in c[2] for c in calls[:5]))
+            self.assertIn("PHONE.txt", r["uploaded"])
+            self.assertFalse(any("annotated" in c[2] for c in calls))
 
     def test_review_sheet_reads_images_dir(self):
         with tempfile.TemporaryDirectory() as t:
@@ -127,8 +131,12 @@ class BriefProvenanceTest(unittest.TestCase):
         self.assertIn("| generated/01-hero.png |", md)
 
     def test_ba_layout_provenance_uses_images(self):
-        md = render_markdown(dict(self.BRIEF), {"product_type": "x", "layout": "ba-v1"}, today="2026-12-16")
-        self.assertIn("| images/01-hero.png |", md)
+        brief = {**BA_BRIEF_TEMPLATE, "product": "a pan", "scene": "on a counter", "grounding": "wooden counter",
+                 "shots": {"problem": "p", "product": "m", "in_use": "hand holds it", "result": "r"},
+                 "changes": {"problem": "add mess", "result": "clean"}}
+        md = render_markdown(brief, {"product_type": "x", "layout": "ba-v1"}, today="2026-12-16")
+        self.assertIn("| images/2-product.png |", md)
+        self.assertIn("| images/1-problem.png |", md)
 
 
 if __name__ == "__main__":

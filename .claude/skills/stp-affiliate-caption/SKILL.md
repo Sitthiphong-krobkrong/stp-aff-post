@@ -17,40 +17,23 @@ Caption ภาษาไทยสำหรับ Facebook Affiliate ที่อ�
 2. เลือกมุมขาย (ไม่บังคับ Pain Point ทุกสินค้า):
    Problem–Solution (ของใช้บ้าน ทำความสะอาด แกดเจ็ต) / Lifestyle (แฟชั่น แก้วน้ำ แต่งบ้าน) /
    Feature–Benefit (สเปกต่างชัด) / Convenience (ลดขั้นตอน)
-3. เขียนตาม Default Template V1 ด้านล่าง; ตัวอย่างเต็มอยู่ที่ `examples.md` (อ่านเมื่อจำเป็นเท่านั้น)
+3. เขียนตามโครงด้านล่าง; hook = `brief.json hook` (ล็อกแล้ว ใช้เป็นบรรทัดแรกตรงๆ); ไฟล์ที่ต้องมี/ลิงก์/lint ของแต่ละช่องทางอยู่ที่ `rules/caption.md`
 4. ให้คะแนนตาม rubric ต้อง ≥ 8.0
-5. Save `caption.txt` แล้วรัน `python3 scripts/pipeline.py lint-caption --package <dir> --sync`
-   **format ไม่ต้องตรวจเอง** (CTA, hashtag, banned phrase, emoji, bullet) — แก้เฉพาะ error ที่ lint แจ้ง
+5. Save ไฟล์แล้วรัน lint ตาม `rules/caption.md` — **format ไม่ต้องตรวจเอง** แก้เฉพาะ error ที่ lint แจ้ง
 
 ## Style rules
 - ภาษาไทยธรรมชาติ กระชับ ย่อหน้าสั้น อ่านบนมือถือ; ฟังเหมือนคนพิมพ์จริง ไม่ใช่ announcement
-- ค่าเริ่มต้นใช้ emoji เพียง ✨ ในหัวข้อ; bullet ใช้ `•`
-- รักษาโครง Template V1 แต่สลับ Hook/ถ้อยคำให้เหมาะกับสินค้า ไม่ซ้ำทั้งชุด
+- ไม่มี emoji ไม่มี bullet (layout ba-v1); เนื้อหาเป็นย่อหน้าสั้นเล่าต่อจาก hook
+- ถ้อยคำเปลี่ยนตามสินค้า ไม่ซ้ำกันทั้งชุด
 - เลี่ยงคำฝืน (“ลมพกได้”, “ไม่ต้องพับตัว”, “หาเจอทุกครั้ง”) และคำขายเกินจริง (ดีที่สุด ต้องมี หายขาด เห็นผลแน่นอน สต็อกปลอม)
 - ไม่ใช้ “ลองใช้แล้ว”, “เปลี่ยนมาใช้แล้ว”, “ใช้จริง” ถ้าไม่มีหลักฐาน; ไม่อ้างว่าภาพ AI เป็นภาพรีวิวจริง
 - ไม่เพิ่มคุณสมบัติที่อนุมานไม่ได้ (กันน้ำ เก็บความเย็น วัสดุ รับประกัน แบตเตอรี่)
 - สเปกที่ยังไม่ยืนยันให้ใส่ verification_notes; เสี่ยงสูงให้ตัดออก
 - เปิดเผย Affiliate (#ShopeeAffiliate) ก่อนบรรทัดพิกัด
 
-## Default Template V1 (required)
-
-```text
-[Hook: ปัญหาหรือสถานการณ์ที่เป็นธรรมชาติ — เลือกแบบจาก rules/caption-hooks.md]
-
-[ชื่อสินค้า + ประโยชน์หลัก]
-
-✨ จุดเด่น
-• [ประโยชน์ที่มีข้อมูลรองรับ] (2–4 ข้อ ไม่เติมให้ครบ)
-
-[Use Case: ตัวอย่างการใช้งานที่เห็นภาพ]
-
-[Closing: ประโยคบอกต่อ ไม่ฝืน ไม่ซ้ำ Hook]
-
-[Hashtags]
-
-พิกัดสินค้า: [Affiliate URL]
-```
-Use Case และ Closing เป็นย่อหน้าปกติ ไม่ใส่ชื่อหัวข้อ; ข้อมูลน้อยให้สั้นลง ไม่เติมซ้ำ
+## โครง caption.txt
+hook (บรรทัดแรก) > เนื้อหา 2-3 ย่อหน้าสั้น (สินค้าไว้ทำอะไร + ผลที่เห็น + ประโยคบอกต่อ ไม่ซ้ำ hook) > hashtag บรรทัดเดียว > `พิกัดสินค้า: <URL>`
+reel-caption / shopee-caption สร้างร่างจาก caption.txt ด้วย `scripts/reel_caption.py build <pack>` แล้วแก้ถ้อยคำให้เข้า
 
 ## Scoring rubric (0–10, ถ่วงน้ำหนัก)
 Hook 20% · Audience relevance 15% · Benefit 20% · Natural tone 15% · Readability 10% · CTA 10% · Accuracy/Trust 10%

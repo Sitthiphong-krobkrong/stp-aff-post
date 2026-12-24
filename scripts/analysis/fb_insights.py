@@ -11,9 +11,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import requests
 
 from scripts.fb_post import load_env, resolve_page_token
+from scripts.weekly_report import lifetime_value
 
 METRICS = ["post_media_view", "post_total_media_view_unique", "post_clicks_by_type", "post_reactions_by_type_total"]
 OUT = Path("output/research/post_insights.json")
+
+
+def build_row(p: dict, vals: dict, resp: dict) -> dict:
+    """metric ที่ FB ไม่คืน = None (ไม่มีข้อมูล) ไม่ใช่ 0"""
+    clicks, reacts = vals.get("post_clicks_by_type"), vals.get("post_reactions_by_type_total")
+    by_type = (lambda k: clicks.get(k, 0)) if isinstance(clicks, dict) else (lambda k: None)
+    return {
+        "id": p["id"], "created_time": p["created_time"],
+        "title": (p.get("message") or "").splitlines()[0][:60] if p.get("message") else "",
+        "views": vals.get("post_media_view"), "reach": vals.get("post_total_media_view_unique"),
+        "link_clicks": by_type("link clicks"), "other_clicks": by_type("other clicks"),
+        "photo_clicks": by_type("photo view"),
+        "reactions": sum(reacts.values()) if isinstance(reacts, dict) else None,
+        "error": resp.get("error", {}).get("message", "")[:80] if "error" in resp else "",
+    }
 
 
 def main() -> int:
@@ -28,17 +44,8 @@ def main() -> int:
     for p in posts:
         r = s.get(f"{base}/{p['id']}/insights", params={"metric": ",".join(METRICS), "access_token": pt},
                   timeout=30).json()
-        vals = {d["name"]: (d.get("values") or [{}])[0].get("value") for d in r.get("data", [])}
-        clicks = vals.get("post_clicks_by_type") or {}
-        reacts = vals.get("post_reactions_by_type_total") or {}
-        rows.append({
-            "id": p["id"], "created_time": p["created_time"],
-            "title": (p.get("message") or "").splitlines()[0][:60] if p.get("message") else "",
-            "views": vals.get("post_media_view"), "reach": vals.get("post_total_media_view_unique"),
-            "link_clicks": clicks.get("link clicks", 0), "other_clicks": clicks.get("other clicks", 0),
-            "photo_clicks": clicks.get("photo view", 0), "reactions": sum(reacts.values()) if reacts else 0,
-            "error": r.get("error", {}).get("message", "")[:80] if "error" in r else "",
-        })
+        vals = {m: lifetime_value(r, m) for m in METRICS}
+        rows.append(build_row(p, vals, r))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"posts": len(rows), "out": str(OUT)}))

@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # stage -> ไฟล์ที่ต้องอ่านเพิ่มจาก rules/core.md (แก้ที่นี่ที่เดียว; RULES.md อ้างถึง)
 STAGES: dict[str, tuple[str, ...]] = {
     "select": ("rules/select.md",),
-    "caption": ("rules/caption.md", "rules/caption-hooks.md", ".claude/skills/stp-affiliate-caption/SKILL.md"),
-    "brief": ("rules/image.md", ".claude/skills/stp-image-brief/SKILL.md"),
-    "qa": ("rules/qa-package.md", ".claude/skills/stp-qa-review/SKILL.md"),
+    "caption": ("rules/caption.md", "rules/caption-hooks.md", "rules/hook-callout-guide.md", ".claude/skills/stp-affiliate-caption/SKILL.md"),
+    "brief": ("rules/image.md", "rules/hook-callout-guide.md", "rules/hook-callout-examples.md", ".claude/skills/stp-image-brief/SKILL.md"),
+    "qa": ("rules/qa-package.md", "rules/hook-callout-guide.md", "rules/hook-callout-examples.md", ".claude/skills/stp-qa-review/SKILL.md"),
     "schedule": ("rules/lifecycle.md",),
     "video": ("rules/video.md",),
     "files": ("rules/files.md",),
@@ -93,15 +93,23 @@ def brief_context(pkg: Path) -> dict:
 
 def check_pack(pkg: Path) -> dict:
     """ตรวจ caption (ไม่ sync) + brief (validate) ในคำสั่งเดียว; อ่านอย่างเดียว ใช้ฟังก์ชันเดียวกับ gate เดิม"""
-    from scripts.brief import validate_brief
+    from scripts.brief import brief_layout, validate_brief
     from scripts.caption_lint import lint_package
     result: dict = {"package": str(pkg), "caption": lint_package(pkg, sync=False)}
     brief_path = pkg / "brief.json"
     if brief_path.exists():
         product = json.loads((pkg / "product.json").read_text(encoding="utf-8"))
-        errs = validate_brief(json.loads(brief_path.read_text(encoding="utf-8")), product.get("product_type", ""))
+        brief = json.loads(brief_path.read_text(encoding="utf-8"))
+        errs = validate_brief(brief, product.get("product_type", ""), brief_layout(brief, product))
         result["brief"] = {"ok": not errs, "errors": errs}
     else:
         result["brief"] = {"ok": False, "errors": ["ไม่พบ brief.json"]}
     result["ok"] = result["caption"]["ok"] and result["brief"]["ok"]
+    from scripts.pack_layout import BA_V1, layout_of
+    if layout_of(pkg) == BA_V1 and ((pkg / "post.json").exists() or (pkg / "callouts.json").exists()):
+        from scripts.callout_lint import lint_package as lint_callouts
+        co = lint_callouts(pkg)
+        if co["errors"] != ["ไม่พบ callouts (post.json image_callouts / callouts.json)"]:
+            result["callouts"] = co
+            result["ok"] = result["ok"] and co["ok"]
     return result

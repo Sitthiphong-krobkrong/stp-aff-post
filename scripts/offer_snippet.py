@@ -131,7 +131,7 @@ def video_packs_needing_link(root: Path = Path("output"), within_days: int | Non
                              today: date | None = None) -> list[list[str]]:
     """pack ที่ vss เลือกเป็น video candidate (video_recommended) หรือมีคลิปจริงแล้ว (reel_planned, reel_watch.py ตั้ง)
     แต่ยังไม่มี Sub ID -V → force spec (V)
-    วันของ Sub ID = วันโพสต์ของ pack (Reels 22:00 วันเดียวกับรูป)"""
+    วันของ Sub ID = วันโพสต์ของ pack (Reel 20:30 วันเดียวกับรูป)"""
     out, seen = [], set()
     lo = today or date.today()
     hi = lo + timedelta(days=within_days) if within_days is not None else None

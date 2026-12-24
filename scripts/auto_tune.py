@@ -40,7 +40,7 @@ MIN_LIFT = 0.25      # rate ต้องสูงกว่าอันดับ�
 MAX_STEP = 0.10      # weight ขยับได้ไม่เกิน 10 จุดต่อรอบ
 EXPLORE_FLOOR = 0.10  # ทุก arm ต้องเหลือ weight อย่างน้อย 10%
 DRAWS = 4000
-SLOTS = ("12:00", "21:00")
+SLOTS = ("12:00", "19:30")
 
 
 def _read(p: Path) -> dict:
@@ -72,6 +72,9 @@ def collect(root: Path = ROOT, now: datetime | None = None, days: int = 60) -> l
     clicks = wr.load_clicks(root / "click-reports", now - timedelta(days=days))
     self_ranges = _read(root / "data" / "self_clicks.json").get("ranges", [])
     when = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
+    coverage = wr.click_coverage(root / "click-reports")
+    # โพสต์ที่ไม่มี click report ครอบคลุม = ไม่รู้ยอดคลิก ห้ามนับเป็น 0
+    posts = [p for p in posts if wr.is_covered(p["when"], coverage)]
     for c in clicks:
         c["kind"] = wr.classify_click(c, when.get(c["item_id"]), self_ranges)
     ins = _read(root / "data" / "fb_insights.json")
@@ -236,7 +239,7 @@ def revert(active_path: Path = ACTIVE, history: Path = HISTORY) -> tuple[bool, s
 
 
 def hook_plan(n: int, day_ordinal: int, active: dict | None = None) -> list[str]:
-    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 21:00)
+    """hook type เป้าหมายของ n โพสต์ในวันหนึ่ง (เรียงตาม slot 12:00, 19:30)
     สุ่มแบบถ่วง weight ด้วย seed=วัน (ซ้ำได้) — ทุก arm ที่ weight>0 มีโอกาสออก = exploration; ว่าง = ไม่มี config"""
     active = active if active is not None else current_active()
     mix = active.get("hook_mix") or {}

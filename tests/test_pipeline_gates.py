@@ -70,7 +70,7 @@ class PipelineGateTests(unittest.TestCase):
                 pipeline.assemble(str(handoff))
 
     def test_post_times_match_daily_cadence(self):
-        self.assertEqual(pipeline.POST_TIMES, ["12:00", "21:00"])
+        self.assertEqual(pipeline.POST_TIMES, ["12:00", "19:30"])
 
     def test_prepare_keeps_unverified_lead_outside_candidates(self):
         product = Product(

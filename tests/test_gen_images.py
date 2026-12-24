@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from unittest.mock import MagicMock, patch
 
-from offer_fixture import valid_product
+from offer_fixture import ok_words, valid_product
 from scripts import gen_images
 from scripts.gen_images import ALBUM_SIZE, CANONICAL_NAMES, build_all_prompts
 
@@ -22,6 +22,7 @@ def _write_brief(output_dir: str, item_id: str = "111222333") -> None:
     """เขียน image-generation.md แบบ render แล้ว (prompt ละ 1 บรรทัด)"""
     body = "".join(f"### {n}\n\n```text\nprompt for {n}\n```\n\n" for n in CANONICAL_NAMES)
     Path(output_dir, "image-generation.md").write_text("# Brief\n\n## Final prompts\n\n" + body, encoding="utf-8")
+    ok_words(output_dir)
     if not Path(output_dir, "product.json").exists():  # gen ต้องมีหลักฐาน offer ครบก่อน
         Path(output_dir, "product.json").write_text(json.dumps(valid_product(item_id)), encoding="utf-8")
 
@@ -193,7 +194,7 @@ class BriefSourceTests(unittest.TestCase):
     def test_prompt_comes_from_brief_and_ref_512(self):
         with tempfile.TemporaryDirectory() as d:
             prompts = build_all_prompts(_make_handoff(d))
-        self.assertEqual(prompts[1]["prompt"], "prompt for 02-close-up.png")
+        self.assertTrue(prompts[1]["prompt"].startswith("prompt for 02-close-up.png MEANING:"))
         self.assertTrue(prompts[0]["reference_image"].endswith("original/ref-512.webp"))
 
     def test_missing_brief_is_error_not_default_prompt(self):
@@ -234,9 +235,9 @@ class BriefSourceTests(unittest.TestCase):
             prompts = build_all_prompts(_make_handoff(d))[:1]
             runner = MagicMock(side_effect=subprocess.TimeoutExpired("x", 1))
             results = gen_images.run_codex(prompts, runner=runner, timeout=1, retries=2)
-        self.assertEqual(runner.call_count, 3)
+        self.assertEqual(runner.call_count, 2)  # ค้างครบ MAX_HANGS (2) = หยุด ไม่ retry ครั้งที่ 3
         self.assertFalse(results[0]["exists"])
-        self.assertEqual(results[0]["codex_exit"], "TimeoutExpired")
+        self.assertEqual(results[0]["codex_exit"], "aborted_hangs")
 
     def test_codex_command_and_run(self):
         with tempfile.TemporaryDirectory() as d:
@@ -250,6 +251,113 @@ class BriefSourceTests(unittest.TestCase):
         self.assertEqual(runner.call_count, ALBUM_SIZE)
         self.assertEqual(len(results), ALBUM_SIZE)
         self.assertFalse(any(r["exists"] for r in results))
+
+
+class FailureReasonTest(unittest.TestCase):
+    """call ต้องบอก codex ว่า gen ทันที + pack path; ล้มต้อง log เหตุผลจริง (ไม่มี token/link); เหตุผลเดิมซ้ำ 2 ครั้งหยุด"""
+
+    def _prompts(self, d, n=1):
+        return build_all_prompts(_make_handoff(d))[:n]
+
+    def test_command_says_generate_now_and_gives_pack_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            item = self._prompts(d)[0]
+            argv = gen_images.codex_command(Path(d), [item])
+            text = argv[-1]
+            self.assertIn("generate immediately", text)
+            self.assertIn("Do NOT read AGENTS.md", text)
+            self.assertIn("COPY the file image_gen produced to OUTPUT", text)
+            self.assertIn("never pass image data or base64", text)
+            self.assertIn(f"Pack folder: {d}", text)
+            self.assertIn(f"OUTPUT: {item['output_path']}", text)
+            self.assertIn("PROMPT:\nprompt for 01-hero.png", text)
+
+    def test_single_item_call_uses_its_own_last_message_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = self._prompts(d, 2)
+            a = gen_images.codex_command(Path(d), [prompts[0]])
+            b = gen_images.codex_command(Path(d), [prompts[1]])
+            fa, fb = a[a.index("-o") + 1], b[b.index("-o") + 1]
+            self.assertNotEqual(fa, fb)
+            self.assertTrue(fa.endswith("codex-last-01-hero.txt"))
+            both = gen_images.codex_command(Path(d), prompts)
+            self.assertTrue(both[both.index("-o") + 1].endswith("codex-last-message.txt"))
+
+    def test_redact_strips_links_and_tokens(self):
+        t = gen_images.redact("see https://shp.ee/abc?x=1 key sk-abcdef1234567890 Bearer abc.def " + "A" * 40)
+        self.assertNotIn("shp.ee", t)
+        self.assertNotIn("sk-abcdef", t)
+        self.assertNotIn("abc.def", t)
+        self.assertNotIn("A" * 40, t)
+
+    def test_failure_logs_last_message_and_stderr_without_secrets(self):
+        with tempfile.TemporaryDirectory() as d:
+            item = self._prompts(d)[0]
+            last = gen_images.gen_dir(Path(d)) / "codex-last-01-hero.txt"
+
+            def runner(argv, **kw):
+                last.parent.mkdir(parents=True, exist_ok=True)
+                last.write_text("FAIL: quota exceeded see https://x.example/y", encoding="utf-8")
+                return MagicMock(returncode=1, stdout="", stderr="boom token sk-abcdef1234567890")
+
+            with patch("sys.stderr") as err:
+                res = gen_images.run_codex([item], runner=runner, retries=0)
+            logged = "".join(str(c.args[0]) for c in err.write.call_args_list)
+        self.assertIn("quota exceeded", logged)
+        self.assertIn("boom token", logged)
+        self.assertNotIn("x.example", logged)
+        self.assertNotIn("sk-abcdef", logged)
+        self.assertIn("quota exceeded", res[0]["reason"])
+        self.assertNotIn("x.example", res[0]["reason"])
+
+    def test_timeout_logs_partial_output(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            item = self._prompts(d)[0]
+            runner = MagicMock(side_effect=subprocess.TimeoutExpired("x", 1, output=b"", stderr=b"stuck waiting on image_gen"))
+            with patch("sys.stderr") as err:
+                gen_images.run_codex([item], runner=runner, timeout=1, retries=0)
+            logged = "".join(str(c.args[0]) for c in err.write.call_args_list)
+        self.assertIn("stuck waiting on image_gen", logged)
+
+    def test_same_refusal_twice_stops_without_more_calls(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = self._prompts(d, 4)
+            calls = []
+
+            def runner(argv, **kw):
+                calls.append(argv)
+                out = next(i for i in items if i["output_path"] in argv[-1])
+                last = gen_images.gen_dir(Path(d)) / f"codex-last-{Path(out['output_path']).stem}.txt"
+                last.parent.mkdir(parents=True, exist_ok=True)
+                last.write_text(f"FAIL: image-generation.md not found ({Path(out['output_path']).name})", encoding="utf-8")
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            res = gen_images.run_codex(items, runner=runner, retries=2, parallel=1)
+        self.assertEqual(len(calls), 2)  # ครั้งที่ 2 ของเหตุผลเดิม = หยุด ที่เหลือไม่เรียก
+        self.assertTrue(all(not r["exists"] for r in res))
+        self.assertEqual({r["codex_exit"] for r in res}, {"aborted_refusal"})
+
+    def test_different_reasons_do_not_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = self._prompts(d, 2)
+            n = {"i": 0}
+
+            def runner(argv, **kw):
+                n["i"] += 1
+                last = gen_images.gen_dir(Path(d)) / ("codex-last-01-hero.txt" if "01-hero" in argv[-1] else "codex-last-02-close-up.txt")
+                last.parent.mkdir(parents=True, exist_ok=True)
+                last.write_text(f"FAIL: reason number {'a' * n['i']}", encoding="utf-8")
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            res = gen_images.run_codex(items, runner=runner, retries=0, parallel=1)
+        self.assertEqual(n["i"], 2)
+        self.assertNotIn("aborted_refusal", {r["codex_exit"] for r in res})
+
+    def test_refusal_key_ignores_paths_and_numbers(self):
+        a = gen_images.refusal_key("FAIL: /a/b/1-x.png: image-generation.md not found 3")
+        b = gen_images.refusal_key("FAIL: /c/d/2-y.png: image-generation.md not found 9")
+        self.assertEqual(a, b)
 
 
 class AlertFailuresTest(unittest.TestCase):
@@ -269,3 +377,20 @@ class AlertFailuresTest(unittest.TestCase):
         gen_images.alert_failures([{"output_path": "/x/p/generated/a.png", "exists": True, "attempts": 1}],
                                   retries=2, notify_fn=lambda *a, **k: sent.append(a))
         self.assertEqual(sent, [])
+
+
+class CalloutMeaningTests(unittest.TestCase):
+    """คำที่ STP OK ของรูปไหน เข้า prompt ของรูปนั้นเป็นความหมาย พร้อมห้ามเขียนตัวหนังสือ"""
+
+    def test_each_prompt_gets_its_own_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            prompts = build_all_prompts(_make_handoff(d))
+        lines = ["หนึ่ง สอง", "สาม สี่", "ห้า หก", "เจ็ด แปด"]
+        for p, line in zip(prompts, lines):
+            self.assertIn(f'"{line}"', p["prompt"])
+            self.assertIn("Do NOT write, draw or render", p["prompt"])
+            self.assertEqual([x for x in lines if x in p["prompt"]], [line])
+
+    def test_multiline_callout_is_joined(self):
+        self.assertIn('"บน ล่าง"', gen_images._with_meaning("p", "บน\nล่าง"))
+        self.assertEqual(gen_images._with_meaning("p", ""), "p")

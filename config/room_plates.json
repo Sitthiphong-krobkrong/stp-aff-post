@@ -214,6 +214,59 @@
         "second gate",
         "mirror"
       ]
+    },
+    "bedroom_door": {
+      "name_th": "ห้องนอน (มุมประตู)",
+      "layout": "bedroom corner facing the inside of the bedroom door, seen straight on from about 2 meters",
+      "walls_floor": "warm white walls, light oak laminate floor",
+      "furniture": [
+        "one flat light oak interior door with a simple metal lever handle, on the LEFT of the frame",
+        "one simple light oak chair standing right beside the door on the RIGHT"
+      ],
+      "windows_doors": "ONE closed interior door; no window in frame",
+      "props": [
+        "nothing else on the walls"
+      ],
+      "lighting": "soft daylight from the left window, warm lamp off",
+      "orientation_lock": "window and desk always on the LEFT, bed and nightstand on the right",
+      "zones": [
+        "bed surface",
+        "nightstand top beside the lamp",
+        "desk top in front of the monitor",
+        "floor beside the bed"
+      ],
+      "camera": "phone held at eye level about 1.4 m, 24 mm equivalent, slightly off-straight framing as a normal person would shoot it, from the foot-side corner",
+      "never": [
+        "second door",
+        "mirror",
+        "window"
+      ]
+    },
+    "fridge_shelf": {
+      "name_th": "ชั้นในตู้เย็น",
+      "layout": "close front view into an open refrigerator, one glass shelf filling the lower half of the frame",
+      "walls_floor": "white refrigerator interior walls with soft white interior light",
+      "furniture": [
+        "one clear glass fridge shelf with a thin white front trim"
+      ],
+      "windows_doors": "no windows; no doors in frame",
+      "props": [
+        "two plain unlabelled glass jars at the far back of the shelf"
+      ],
+      "lighting": "daylight from the small left window plus warm under-cabinet strip light",
+      "orientation_lock": "sink and window always on the LEFT, cooktop on the right",
+      "zones": [
+        "countertop between sink and cooktop (in front of the cutting board)",
+        "sink area",
+        "cooktop",
+        "floor in front of cabinets"
+      ],
+      "camera": "phone held at eye level about 1.4 m, 28 mm equivalent, slightly off-straight framing as a normal person would shoot it, slightly left of centre facing the counter",
+      "never": [
+        "brand",
+        "pump",
+        "freezer"
+      ]
     }
   },
   "type_room": {
@@ -246,6 +299,7 @@
     "powerbank": "bedroom",
     "curtain_rod": "bedroom",
     "storage_box": "bedroom",
+    "vacuum_storage_bag": "bedroom",
     "organizer": "bedroom",
     "pillow": "bedroom",
     "shirt": "bedroom",

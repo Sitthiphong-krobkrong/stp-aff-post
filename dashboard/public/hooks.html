@@ -38,6 +38,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const nf=v=>v==null?"-":Number(v).toLocaleString("en-US");
 const HOOK_TH={question:"คำถาม",wish_but:"อยากได้แต่...",contrast:"เทียบก่อน/หลัง",recurring:"เจอซ้ำ ๆ",moment:"ช่วงเวลา",season:"ฤดูกาล",audience:"กลุ่มคน",generic:"ทั่วไป (พิกัด/รีวิว)",other:"อื่น ๆ",unclassified:"ยังไม่จัดประเภท"};
 const th=k=>HOOK_TH[k]||k;
+const NA="ไม่มีข้อมูล"; // click report ไม่ครอบคลุม ไม่ใช่ 0
 const sec=t=>{const s=el("section");s.append(el("h2",null,t));return s};
 
 // การ์ดต่อ arm: แท่ง = คลิกต่อ 1,000 views เทียบ arm สูงสุด; ติดป้าย n เล็กถ้ายังไม่ถึงเกณฑ์ของ auto-tune
@@ -46,9 +47,9 @@ function armCards(rows,label,cls){
   return rows.map(r=>{
     const c=el("div","card"),t=el("div","top");
     const nm=el("b",cls&&cls(r.arm),label(r.arm));
-    t.append(nm,el("span",null,r.per_1k==null?"ยังไม่มี views":r.per_1k+" คลิก/1k views"));
+    t.append(nm,el("span",null,r.clicks==null?NA+"คลิก":r.per_1k==null?"ยังไม่มี views":r.per_1k+" คลิก/1k views"));
     const bar=el("div","bar"+(cls&&cls(r.arm)==="B"?" B":""));bar.style.width=Math.round((r.per_1k||0)/mx*100)+"%";
-    const meta=el("small","mu",r.posts+" โพสต์ ("+r.posts_with_views+" มี views) · "+nf(r.views)+" views · "+r.clicks+" คลิกจริง"+(r.p_best!=null?" · P(ดีสุด) "+Math.round(r.p_best*100)+"%":""));
+    const meta=el("small","mu",r.posts+" โพสต์ ("+r.posts_with_views+" มี views) · "+nf(r.views)+" views · "+(r.clicks==null?NA+"คลิก":r.clicks+" คลิกจริง")+(r.p_best!=null?" · P(ดีสุด) "+Math.round(r.p_best*100)+"%":""));
     c.append(t,bar,meta);
     if(!r.enough)c.append(el("div","wa","n เล็ก - ยังไม่พอสรุป"));
     return c});
@@ -96,7 +97,7 @@ function render(d){
   const sr=sec("โพสต์ล่าสุด"),t2=el("table"),hr=el("tr");
   ["วัน","v","hook","views","คลิก"].forEach(x=>hr.append(el("th",null,x)));t2.append(hr);
   (i.recent||[]).forEach(p=>{const tr=el("tr");
-    [[p.date.slice(5)+" "+p.slot,""],[p.variant,p.variant],[th(p.hook_type),""],[nf(p.views),""],[p.clicks,""]].forEach(([x,c])=>tr.append(el("td",c,x)));t2.append(tr)});
+    [[p.date.slice(5)+" "+p.slot,""],[p.variant,p.variant],[th(p.hook_type),""],[nf(p.views),""],[p.clicks==null?NA:p.clicks,""]].forEach(([x,c])=>tr.append(el("td",c,x)));t2.append(tr)});
   const w=el("div","scroll");w.append(t2);sr.append(w);
   if(!(i.recent||[]).length)sr.append(el("div","mu","ไม่มีข้อมูล"));m.append(sr);
 }

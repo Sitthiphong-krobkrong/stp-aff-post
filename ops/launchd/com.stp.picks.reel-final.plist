@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- template: scripts/install_launchd.sh แทน __REPO__ / __PYTHON__ แล้วติดตั้งที่ ~/Library/LaunchAgents -->
+<!-- ทุก 15 นาที: เจอคลิปใหม่บน Drive -> ต่อ final.mp4 -> ย้าย 1-todo ไป 2-ready (ไม่ใช้ AI token, ไม่เรียก FB)
+     Mac หลับ = ไม่รัน จะรันหลังตื่น -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stp.picks.reel-final</string>
+  <key>ProgramArguments</key><array>
+    <string>__PYTHON__</string><string>scripts/drive_sync.py</string><string>--watch</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>PYTHONIOENCODING</key><string>utf-8</string>
+  </dict>
+  <key>StartInterval</key><integer>900</integer>
+  <key>StandardOutPath</key><string>__REPO__/output/logs/com.stp.picks.reel-final.log</string>
+  <key>StandardErrorPath</key><string>__REPO__/output/logs/com.stp.picks.reel-final.log</string>
+</dict>
+</plist>

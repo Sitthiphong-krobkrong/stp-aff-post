@@ -32,11 +32,30 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.notify import load_env_value
+
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "output" / "logs" / "auto_gen.jsonl"
 AI_MODEL = os.environ.get("AUTO_GEN_MODEL", "sonnet")
 AI_TIMEOUT_S = int(os.environ.get("AUTO_GEN_AI_TIMEOUT_S", "1500"))
-AI_TOOLS = "Read Edit Write Bash(python3:*) Bash(ls:*) Bash(cat:*)"
+# จำกัด Bash เฉพาะ script ที่ prompt สั่งใช้จริง (กัน prompt injection จากข้อความสินค้าที่ scrape มา
+# รัน python3 อะไรก็ได้ / cat .env); ไม่มี cat เพราะ Read ครอบคลุมแล้ว
+AI_TOOLS = " ".join([
+    "Read", "Edit", "Write",
+    "Bash(python3 scripts/pipeline.py:*)",
+    "Bash(python3 scripts/overlay.py:*)",
+    "Bash(python3 scripts/callout_lint.py:*)",
+    "Bash(python3 scripts/callout_sets.py:*)",
+    "Bash(python3 scripts/combined_preview.py:*)",
+    "Bash(python3 scripts/pre_qa.py:*)",
+    "Bash(ls:*)",
+])
+# ห้ามอ่าน/เขียนไฟล์ secret (FB token ใน .env, cookie Shopee) แม้ prompt ถูกแทรกคำสั่ง
+AI_DENY = " ".join(f"{t}({f})" for f in ("./.env", "./.env.*", "./.shopee_session.json", "./config/local.toml")
+                   for t in ("Read", "Edit", "Write"))
+# โหลดเฉพาะ tool ที่ stage ใช้ (ไม่มี skill/agent list): context ตอนเริ่ม ~46k -> ~12k
+# กลับแบบเดิม: ใส่ AUTO_GEN_FULL_TOOLS=1 ใน .env หรือ env จริง
+AI_TOOLSET = "Bash,Read,Edit,Write"
 
 CAPTION_BRIEF_PROMPT = """เขียน caption + brief.json ให้ pack ต่อไปนี้ (ทุก pack ในรอบเดียว ทำทีละ stage: caption ทุก pack ก่อน แล้ว brief ทุก pack):
 {packs}
@@ -46,6 +65,10 @@ CAPTION_BRIEF_PROMPT = """เขียน caption + brief.json ให้ pack �
 2. ต่อ pack: `python3 scripts/pipeline.py brief-context --package <dir>` ดูข้อมูลสั้น ๆ
 3. เขียน <dir>/caption.txt แล้ว `python3 scripts/pipeline.py lint-caption --package <dir> --sync` จนผ่าน
 4. เติม <dir>/brief.json แล้ว `python3 scripts/pipeline.py render-brief --package <dir>` จนผ่าน
+   pack ที่ product.json layout = ba-v1: brief ใช้ shots problem/product/in_use/result + edit_base + changes + size_lock
+   (size_lock.product = ขนาดจริงจาก listing, size_lock.anchor = ของอ้างอิงในฉากพร้อมขนาดจริง ต้องมี cm/mm/m); กล้อง/ระยะเดียวกันทุกใบ
+   brief ใหม่ (gen_mode edit-from-1, ดู BA_EDIT1_TEMPLATE): shots.problem (ฉากใบ 1) + used_for (สินค้าใช้ทำอะไร) + hook (TH, rules/hook-callout-guide.md) +
+   changes.product/in_use/result (เฉพาะสิ่งที่เปลี่ยนจากใบ 1) + size_lock.relation/hand_scale (ความสัมพันธ์ในภาพ เช่น พอดีกรอบหน้าต่าง; ห้ามใช้ cm)
 ห้าม gen รูป ห้าม commit/push ห้ามตั้งเวลาโพสต์ ห้ามแก้ไฟล์นอก pack ด้านบน จบด้วยสรุป 1 บรรทัดต่อ pack (OK/FAIL)"""
 
 QA_PROMPT = """ทำ visual QA + callout ให้ pack ต่อไปนี้ (ผ่าน script pre-QA แล้ว; ทุก pack ในรอบเดียว):
@@ -54,9 +77,11 @@ QA_PROMPT = """ทำ visual QA + callout ให้ pack ต่อไปนี�
 ขั้นตอน:
 1. รัน `python3 scripts/pipeline.py rules qa` อ่านกฎ + checklist
 2. ต่อ pack: `python3 scripts/pipeline.py qa --source <dir> --check-only` ต้อง ok=true
-3. สร้างและดู combined-preview (scripts/combined_preview.py) 1 call; ใบ 04-context เปิดรูปเต็ม; ตรวจ logo/ของซ้ำ/จัดวาง
+3. สร้างและดู combined-preview (scripts/combined_preview.py) 1 call; ใบ in-use (04-context / 3-in-use) เปิดรูปเต็ม; ตรวจ logo/ของซ้ำ/จัดวาง
+   pack ba-v1: เทียบสัดส่วนสินค้ากับ size_lock ใน brief.json ทุกใบ + กล้อง/ระยะใบ 1-problem กับ 4-result ต้องเท่ากัน (pre-qa.json มี warnings scene_drift_warn = ดูเป็นพิเศษ)
 4. PASS -> เขียน image_callouts ใน post.json (สไตล์ arrow ตามกฎ) แล้ว `python3 scripts/overlay.py --package <dir>`
-5. REGEN -> เขียนไฟล์ <dir>/regen.json {{"images": ["01-hero.png", ...], "reason": "..."}} และไม่ทำ callout ให้ pack นั้น
+   CALLOUT RULE v2 (pack ba-v1): บรรยายสิ่งที่เห็นในรูปตรงๆ 4-7 คำ ห้ามคำเสริม ห้ามแต่งปัญหาที่ไม่มีในรูป ห้ามขึ้นต้น "เลย"; ตรวจด้วย `python3 scripts/callout_lint.py <dir>` ต้องผ่านก่อน overlay
+5. REGEN -> เขียนไฟล์ <dir>/regen.json {{"images": ["<ชื่อรูปตาม layout ของ pack>", ...], "reason": "..."}} และไม่ทำ callout ให้ pack นั้น
 ห้าม commit/push ห้ามตั้งเวลาโพสต์ จบด้วยสรุป 1 บรรทัดต่อ pack (PASS/REGEN + เหตุผลสั้น ๆ)"""
 
 
@@ -81,7 +106,9 @@ def log_event(stage: str, **fields) -> None:
 def run_claude(prompt: str, label: str, *, timeout: int | None = None) -> dict:
     """headless claude session ใหม่ 1 ครั้ง (Sonnet) — คืน {ok, seconds, usage, result}; ไม่ raise"""
     argv = ["claude", "-p", prompt, "--model", AI_MODEL, "--permission-mode", "acceptEdits",
-            "--allowedTools", AI_TOOLS, "--output-format", "json"]
+            "--allowedTools", AI_TOOLS, "--disallowedTools", AI_DENY, "--output-format", "json"]
+    if load_env_value("AUTO_GEN_FULL_TOOLS", ROOT / ".env") != "1":
+        argv += ["--tools", AI_TOOLSET]
     t0 = time.time()
     try:
         proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=timeout or AI_TIMEOUT_S)
@@ -126,6 +153,9 @@ def stage_gen(handoff: Path, runner=None) -> list[str]:
     from scripts import gen_images
     handoff_data = gen_images.load_handoff(handoff)
     prompts = gen_images.build_all_prompts(handoff_data, resume=True)
+    for it in prompts:
+        if "error" in it:
+            log_event("gen_skipped", pack=Path(it["output_dir"]).name, reason=it["error"])
     results = gen_images.run_codex(prompts, **({"runner": runner} if runner else {}))
     failed = gen_images.alert_failures(results)
     log_event("gen", images=len(results), failed=failed)

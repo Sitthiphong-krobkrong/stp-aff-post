@@ -20,7 +20,7 @@ description: Write image-generation.md brief for a product package. Use when giv
    | Field | ใส่อะไร |
    |---|---|
    | `product` | product truth: รูปร่าง สี วัสดุ แบรนด์ที่เห็นจริงใน ref |
-   | `room` | prepare เติมจาก product_type แล้ว (room library `config/room_plates.json`); แก้เฉพาะถ้า mapping ไม่เหมาะ |
+   | `room` | prepare เติมจาก product_type แล้ว (mapping ใน `config/room_plates.json`); แก้เฉพาะถ้า mapping ไม่เหมาะ |
    | `scene` | **ตำแหน่งสินค้าใน room เท่านั้น** (เลือกจาก zones ของห้อง) — ห้ามบรรยายห้อง/เฟอร์นิเจอร์/แสงใหม่ (lock แล้ว) |
    | `grounding` | สินค้าวางบนอะไร เช่น `a wooden kitchen counter` |
    | `is_electric` / `cord_exit` / `cord_route` | สินค้ามีสายปลั๊ก: true + สายออกจากไหน วิ่งไปตามอะไร |

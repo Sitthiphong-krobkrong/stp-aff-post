@@ -54,6 +54,7 @@ class AiLabelEntryPointTest(unittest.TestCase):
                 mock.patch.object(fb_post, "photo_plan", return_value=plan), \
                 mock.patch.object(fb_post, "check_posting_rules", return_value=[]), \
                 mock.patch.object(fb_post, "page_day_count", return_value=0), \
+                mock.patch("scripts.release_gate.live_blockers", return_value=[]), \
                 mock.patch.object(fb_post, "resolve_page_token", side_effect=lambda s, t, p, v: t), \
                 mock.patch("requests.Session", return_value=session), \
                 contextlib.redirect_stdout(out):

@@ -1,4 +1,4 @@
-"""reel_watch — คลิปที่ STP ลากลง folder -> FB Reel ตั้งเวลา 22:00 อัตโนมัติ (Google Flow ยังต้อง gen มือ: ไม่มี API)
+"""reel_watch — คลิปที่ STP ลากลง folder -> FB Reel ตั้งเวลา 20:30 อัตโนมัติ (Google Flow ยังต้อง gen มือ: ไม่มี API)
 
 Flow ต่อคลิป (idempotent; launchd เรียกซ้ำเมื่อ folder เปลี่ยน + ทุก 15 นาที):
   1. ข้ามไฟล์ที่ยังคัดลอกไม่เสร็จ (size/mtime ยังเปลี่ยน)
@@ -9,7 +9,7 @@ Flow ต่อคลิป (idempotent; launchd เรียกซ้ำเม�
      เขียน .shopee.txt เสมอ; ตั้ง product.json reel_planned=true (ให้ offer_snippet --week/--videos ใส่ลิงก์ -V)
   5. ไม่มีลิงก์ -V -> ห้ามโพสต์ แจ้ง STP พร้อมคำสั่ง copy-paste (สร้าง snippet ให้แล้ว); รอบถัดไปไปต่อเอง
   6. มี -V -> reel_caption (guard เดิมของ fb_post) + caption lint -> เขียน .facebook.txt
-  7. หา slot 22:00 ว่างถัดไป -> fb_post.py reel (dry-run เสมอ; --live เมื่อ REEL_AUTO_LIVE=1 ใน .env หรือ --live)
+  7. หา slot 20:30 ว่างถัดไป -> fb_post.py reel (dry-run เสมอ; --live เมื่อ REEL_AUTO_LIVE=1 ใน .env หรือ --live)
   8. ntfy แจ้งผล (ไม่ส่งลิงก์/token)
 
 Usage:
@@ -42,7 +42,7 @@ TZ = ZoneInfo("Asia/Bangkok")
 DEFAULT_DIR = Path.home() / "Desktop" / "Personal" / "video-aff"
 EXTS = {".mp4", ".mov", ".m4v"}
 STABLE_S = 45           # ไฟล์ต้องไม่ถูกแก้อย่างน้อยเท่านี้ (กันอ่านไฟล์ที่ยังคัดลอก/ดาวน์โหลดไม่เสร็จ)
-REEL_HHMM = "22:00"
+REEL_HHMM = "20:30"
 MIN_LEAD = timedelta(minutes=15)   # เผื่อกว่า fb_post (10 นาที)
 SEARCH_DAYS = 28
 MAX_ATTEMPTS = 3
@@ -166,7 +166,7 @@ def reel_days_taken(packs: list[Path]) -> set[date]:
 
 
 def next_free_slot(pack_day: date, taken: set[date], now: datetime | None = None) -> date | None:
-    """วัน 22:00 ว่างถัดไปที่ไม่ก่อนวัน pack, ยังไม่ผ่าน (เผื่อ lead) และไม่เกินหน้าต่าง FB 30 วัน"""
+    """วัน 20:30 ว่างถัดไปที่ไม่ก่อนวัน pack, ยังไม่ผ่าน (เผื่อ lead) และไม่เกินหน้าต่าง FB 30 วัน"""
     now = now or datetime.now(TZ)
     d = max(pack_day, now.date())
     for _ in range(SEARCH_DAYS):
@@ -188,14 +188,9 @@ def _pack_caption(pack: Path) -> str:
 
 
 def shopee_text(pack: Path, prod: dict) -> str:
-    """CAPTION สั้น (hook + hashtag, ไม่ใส่ลิงก์: Shopee Video ไม่ใช้ Sub ID) / SEARCH / LINK ตามรูปแบบไฟล์เดิม"""
-    lines = [l.strip() for l in _pack_caption(pack).splitlines() if l.strip()]
-    hook = lines[0] if lines else str(prod.get("product_name") or prod.get("name") or "")
-    tags = next((l for l in reversed(lines) if l.startswith("#")), "#STPPicks")
-    tags = " ".join(t for t in tags.split() if t.lower() != "#shopeeaffiliate") or "#STPPicks"
-    shop, item = str(prod.get("shop_id") or ""), str(prod.get("item_id") or "")
-    link = f"https://shopee.co.th/product/{shop}/{item}" if shop and item else ""
-    return f"CAPTION:\n{hook} {tags}\n\nSEARCH:\n{prod.get('name') or prod.get('product_name') or ''}\n\nLINK:\n{link}\n"
+    """CAPTION (hook + hashtag, ไม่ใส่ลิงก์) / SEARCH (ชื่อ listing) / LINK (URL สินค้า) — format อยู่ที่ scripts/reel_caption.py"""
+    from scripts.reel_caption import build_shopee_caption
+    return build_shopee_caption(_pack_caption(pack), prod)
 
 
 def facebook_text(pack: Path) -> tuple[str | None, str]:
@@ -351,7 +346,7 @@ def process(clip: Path, entry: dict, root: Path, live: bool, dry: bool, today: d
     day = next_free_slot(pd, taken, now)
     if day is None:
         entry["status"] = "blocked"
-        _notify_once(entry, "no_slot", "Reel: ไม่มี slot 22:00 ว่าง", f"{pack.name}: ใน {SEARCH_DAYS} วันข้างหน้าเต็ม", dry)
+        _notify_once(entry, "no_slot", "Reel: ไม่มี slot 20:30 ว่าง", f"{pack.name}: ใน {SEARCH_DAYS} วันข้างหน้าเต็ม", dry)
         return entry
 
     res = run_fb(pack, out, day, live)
@@ -367,7 +362,7 @@ def process(clip: Path, entry: dict, root: Path, live: bool, dry: bool, today: d
         cmd = (f"python3 scripts/fb_post.py reel --package {pack} --video {out} --time {REEL_HHMM} "
                f"--date {day.isoformat()} --live")
         _notify_once(entry, "ready", "Reel: พร้อมตั้งเวลา (dry-run ผ่าน)",
-                     f"{pack.name} -> {day} 22:00. ตั้งจริง: {cmd}  หรือใส่ REEL_AUTO_LIVE=1 ใน .env ให้ตั้งเองครั้งต่อไป", dry)
+                     f"{pack.name} -> {day} 20:30. ตั้งจริง: {cmd}  หรือใส่ REEL_AUTO_LIVE=1 ใน .env ให้ตั้งเองครั้งต่อไป", dry)
         return entry
 
     post = pack / "post.json"
@@ -376,7 +371,7 @@ def process(clip: Path, entry: dict, root: Path, live: bool, dry: bool, today: d
     _write(post, data)
     entry["status"] = "scheduled"
     _notify_once(entry, "scheduled", "Reel: ตั้งเวลาแล้ว",
-                 f"{pack.name} -> {day} 22:00. STP ทำเอง: ปักตะกร้า Shopee + ติดป้าย AI ใน Business Suite "
+                 f"{pack.name} -> {day} 20:30. STP ทำเอง: ปักตะกร้า Shopee + ติดป้าย AI ใน Business Suite "
                  f"แล้วรัน fb_post.py manual-done --package {pack}", dry)
     return entry
 

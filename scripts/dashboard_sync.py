@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.ab_variant import parse_variant  # noqa: E402
 from scripts.auto_tune import MIN_CLICKS, MIN_POSTS, MIN_VIEWS, classify_hook_type, p_best  # noqa: E402
-from scripts.weekly_report import classify_click, load_clicks  # noqa: E402
+from scripts.weekly_report import classify_click, click_coverage, is_covered, load_clicks  # noqa: E402
 
 TZ = ZoneInfo("Asia/Bangkok")
 PKG_DIRS = (("output/ready-to-post", "ready"), ("output/scheduled", "scheduled"), ("output/published", "published"))
@@ -54,7 +54,8 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: list[dict], self_ranges: list[dict]) -> list[dict]:
+def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: list[dict], self_ranges: list[dict],
+                  coverage: list | None = None) -> list[dict]:
     since = now - timedelta(days=days)
     posts = []
     for d, status in PKG_DIRS:
@@ -74,6 +75,8 @@ def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: 
             cs = [c for c in clicks if item and c["item_id"] == item and c.get("variant") != "V"]  # -V = Reels ไม่ปนโพสต์รูป
             for c in cs:
                 c["kind"] = classify_click(c, when, self_ranges)
+            # ไม่มี click report ครอบคลุมเวลาโพสต์ -> ไม่รู้ (None) ไม่ใช่ 0 (กฎเดียวกับ weekly_report)
+            known = bool(cs) or is_covered(when, coverage)
             caption = str(post.get("caption") or "")
             hook = next((l.strip() for l in caption.splitlines() if l.strip() and not l.startswith(("พิกัด", "http", "#"))), "")
             posts.append({
@@ -82,7 +85,8 @@ def collect_posts(root: Path, now: datetime, days: int, insights: dict, clicks: 
                 "item_id": scrub(item, 20), "name": scrub(prod.get("name"), 40),
                 "variant": parse_variant(sub) or "-", "sub_id": scrub(sub, 60), "hook": scrub(hook, 50),
                 "hook_type": scrub(classify_hook_type(hook), 20),
-                "clicks_real": sum(1 for c in cs if c["kind"] == "real"), "clicks_total": len(cs),
+                "clicks_real": sum(1 for c in cs if c["kind"] == "real") if known else None,
+                "clicks_total": len(cs) if known else None,
                 "views": _num(ins.get("views")), "reactions": _num(ins.get("reactions")), "comments": _num(ins.get("comments")),
             })
     return sorted(posts, key=lambda p: (p["date"], p["slot"]))
@@ -126,8 +130,11 @@ def _arms(posts: list[dict], key: str) -> dict[str, dict]:
     """รวมต่อ arm จากโพสต์ที่ publish แล้ว; views/rate นับเฉพาะโพสต์ที่รู้ views (ไม่เดา denominator)"""
     arms: dict[str, dict] = {}
     for p in posts:
-        a = arms.setdefault(p[key], {"posts": 0, "posts_with_views": 0, "views": 0, "clicks": 0, "clicks_all": 0})
+        a = arms.setdefault(p[key], {"posts": 0, "posts_with_clicks": 0, "posts_with_views": 0, "views": 0, "clicks": 0, "clicks_all": 0})
         a["posts"] += 1
+        if p["clicks_real"] is None:
+            continue  # ไม่รู้ยอดคลิก ห้ามเอา views ไปเป็นตัวหาร
+        a["posts_with_clicks"] += 1
         a["clicks_all"] += p["clicks_real"]
         if p["views"] is not None:
             a["posts_with_views"] += 1
@@ -141,8 +148,9 @@ def _arm_rows(arms: dict[str, dict]) -> list[dict]:
     pb = p_best(comparable) if len(comparable) >= 2 else {}
     rows = []
     for k, a in arms.items():
+        known = a["posts_with_clicks"] > 0
         rows.append({"arm": scrub(k, 20), "posts": a["posts"], "posts_with_views": a["posts_with_views"], "views": a["views"],
-                     "clicks": a["clicks"], "clicks_all": a["clicks_all"],
+                     "clicks": a["clicks"] if known else None, "clicks_all": a["clicks_all"] if known else None,
                      "per_1k": round(a["clicks"] / a["views"] * 1000, 2) if a["views"] else None,
                      "p_best": round(pb[k], 3) if k in pb else None,
                      "enough": a["posts_with_views"] >= MIN_POSTS and a["views"] >= MIN_VIEWS and a["clicks"] >= MIN_CLICKS})
@@ -183,14 +191,18 @@ def build_snapshot(root: Path = ROOT, now: datetime | None = None, days: int = 3
     clicks = load_clicks(root / "click-reports", now - timedelta(days=days))
     self_ranges = _read(root / "data" / "self_clicks.json").get("ranges", [])
     insights = _read(root / "data" / "fb_insights.json")
-    posts = collect_posts(root, now, days, insights, clicks, self_ranges)
+    coverage = click_coverage(root / "click-reports")
+    posts = collect_posts(root, now, days, insights, clicks, self_ranges, coverage)
+    # ทุกโพสต์ที่ถึงเวลาแล้วไม่มีข้อมูล และไม่มีคลิกเลย -> ยอดสรุปเป็น "ไม่มีข้อมูล"
+    due = [p for p in posts if datetime.fromisoformat(f"{p['date']}T{p['slot']}").replace(tzinfo=TZ) <= now]
+    no_data = not clicks and bool(due) and all(p["clicks_real"] is None for p in due)
     by_sub: dict[str, int] = {}
     for c in clicks:
         by_sub[scrub(c["sub"], 60)] = by_sub.get(scrub(c["sub"], 60), 0) + 1
     return {
         "generated_at": now.isoformat(timespec="seconds"),
         "posts": posts,
-        "click_kinds": click_kinds(clicks, posts, self_ranges),
+        "click_kinds": None if no_data else click_kinds(clicks, posts, self_ranges),
         "sub_clicks": [{"sub_id": k, "clicks": v} for k, v in sorted(by_sub.items(), key=lambda kv: -kv[1])[:30]],
         "insights": build_insights(root, posts),
         "usage": collect_usage(root, days),

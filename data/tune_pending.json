@@ -1,11 +1,14 @@
 {
   "base_rev": 0,
-  "created": "2026-12-14T09:00:09+07:00",
+  "created": "2026-12-21T09:00:19+07:00",
   "hook_mix": {
-    "moment": 0.25,
-    "other": 0.25,
-    "recurring": 0.25,
-    "wish_but": 0.25
+    "contrast": 0.1429,
+    "moment": 0.1429,
+    "other": 0.1429,
+    "question": 0.1429,
+    "recurring": 0.1429,
+    "season": 0.1429,
+    "wish_but": 0.1429
   },
   "slot_best": null,
   "changed": false,
@@ -15,29 +18,50 @@
       "reason": "มี arm ที่ข้อมูลพอ 0 (ต้อง >=2: โพสต์>=6, views>=1000, คลิก>=10)",
       "table": {
         "moment": {
-          "posts": 2,
-          "views": 70,
+          "posts": 3,
+          "views": 173,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "wish_but": {
-          "posts": 1,
-          "views": 52,
+          "posts": 2,
+          "views": 120,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "recurring": {
-          "posts": 1,
-          "views": 44,
+          "posts": 6,
+          "views": 319,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "other": {
-          "posts": 2,
-          "views": 60,
+          "posts": 5,
+          "views": 298,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "contrast": {
+          "posts": 1,
+          "views": 77,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "season": {
+          "posts": 1,
+          "views": 38,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "question": {
+          "posts": 1,
+          "views": 28,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
@@ -49,15 +73,22 @@
       "reason": "มี arm ที่ข้อมูลพอ 0 (ต้อง >=2: โพสต์>=6, views>=1000, คลิก>=10)",
       "table": {
         "12:00": {
-          "posts": 3,
-          "views": 136,
+          "posts": 9,
+          "views": 563,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
         },
         "21:00": {
-          "posts": 3,
-          "views": 90,
+          "posts": 8,
+          "views": 408,
+          "clicks": 0,
+          "rate": 0.0,
+          "eligible": false
+        },
+        "19:30": {
+          "posts": 2,
+          "views": 82,
           "clicks": 0,
           "rate": 0.0,
           "eligible": false
@@ -65,6 +96,6 @@
       }
     }
   },
-  "n_posts": 6,
-  "id": "2af796fa"
+  "n_posts": 19,
+  "id": "7d17f010"
 }

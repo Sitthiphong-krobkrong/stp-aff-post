@@ -113,3 +113,74 @@ class MopFamilyTest(unittest.TestCase):
         from scripts.product_type import infer_type_family as fam
         for name in ("SJEASYMOP ไม้ม๊อบพร้อมถังรีดน้ำ", "ไม้ถูพื้นม็อบผ้า1ผืน", "SJ ไม้ถูพืัน ถังปั่นม็อบ", "spin_mop"):
             self.assertEqual(fam(name), "mop", name)
+
+
+class SceneLockTests(unittest.TestCase):
+    def _img(self, path, shift=0, seed=1):
+        import random
+        from PIL import Image, ImageDraw
+        rnd = random.Random(seed)
+        im = Image.new("RGB", (256, 256), (200, 190, 180))
+        d = ImageDraw.Draw(im)
+        for _ in range(14):
+            x, y = rnd.randint(0, 220), rnd.randint(0, 220)
+            d.rectangle([x + shift, y, x + shift + 30, y + 30], fill=(rnd.randint(0, 255),) * 3)
+        im.save(path)
+
+    def test_same_camera_passes_and_different_scene_flags(self):
+        import tempfile
+        from pathlib import Path
+        from scripts.pre_qa import check_scene_lock
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            self._img(t / "a.png")
+            self._img(t / "b.png")
+            self._img(t / "c.png", seed=9)
+            ok = check_scene_lock({"1-problem.png": t / "a.png", "4-result.png": t / "b.png"})
+            self.assertEqual(ok, ([], []))
+            flags, warns = check_scene_lock({"1-problem.png": t / "a.png", "4-result.png": t / "c.png"})
+            self.assertTrue(flags or warns)
+
+
+class EditRegionTests(unittest.TestCase):
+    def _base(self, path):
+        img = Image.new("RGB", (640, 640), (120, 130, 140))
+        ImageDraw.Draw(img).rectangle((200, 100, 440, 400), outline=(250, 250, 250), width=6)
+        img.save(path)
+
+    def _edit(self, path, box):
+        self._base(path)
+        img = Image.open(path)
+        ImageDraw.Draw(img).rectangle(box, fill=(20, 20, 20))
+        img.save(path)
+
+    def test_change_inside_region_passes_and_outside_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "1-problem.png")
+            self._edit(d / "2-product.png", (210, 110, 430, 390))   # ในหน้าต่าง
+            self._edit(d / "4-result.png", (20, 450, 200, 620))     # นอกกรอบ
+            imgs = {n: d / n for n in ("1-problem.png", "2-product.png", "4-result.png")}
+            flags, _ = pre_qa.check_edit_region(imgs, [[0.28, 0.12, 0.72, 0.68]])
+        self.assertEqual([f["image"] for f in flags], ["4-result.png"])
+        self.assertEqual(flags[0]["code"], "edit_outside_region")
+
+    def test_no_region_warns_only_when_wide(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "1-problem.png")
+            self._edit(d / "2-product.png", (0, 0, 600, 600))
+            self._edit(d / "4-result.png", (210, 110, 430, 390))
+            imgs = {n: d / n for n in ("1-problem.png", "2-product.png", "4-result.png")}
+            flags, warns = pre_qa.check_edit_region(imgs, None)
+        self.assertEqual(flags, [])
+        self.assertEqual([w["image"] for w in warns], ["2-product.png"])
+
+    def test_near_duplicate_skipped_for_edit_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self._base(d / "a.png")
+            self._base(d / "b.png")
+            imgs = {"a.png": d / "a.png", "b.png": d / "b.png"}
+            self.assertTrue(any(f["code"] == "near_duplicate" for f in pre_qa.check_images(imgs)))
+            self.assertFalse(any(f["code"] == "near_duplicate" for f in pre_qa.check_images(imgs, skip_duplicate=True)))

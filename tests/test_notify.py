@@ -7,6 +7,22 @@ from scripts import notify as nt
 
 
 class NotifyTests(unittest.TestCase):
+    def setUp(self):
+        p = patch.object(nt, "enabled", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_disabled_logs_only(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(nt, "enabled", return_value=False), \
+                patch.object(nt, "LOG_PATH", Path(d) / "n.jsonl"), patch.object(nt, "send_ntfy") as ntfy, \
+                patch.object(nt, "notify_mac") as mac:
+            nt.notify("t", "m https://shp.ee/abc")
+            ntfy.assert_not_called()
+            mac.assert_not_called()
+            line = (Path(d) / "n.jsonl").read_text(encoding="utf-8")
+            self.assertIn('"title": "t"', line)
+            self.assertNotIn("shp.ee", line)
+
     def test_scrub_removes_token_and_link(self):
         t = nt.scrub("tok EAAB" + "x" * 30 + " link https://shope.ee/abc และ https://s.shopee.co.th/x")
         self.assertNotIn("EAAB", t)

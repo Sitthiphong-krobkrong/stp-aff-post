@@ -58,3 +58,11 @@ class StageRulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HookGuideLoadedTests(unittest.TestCase):
+    def test_caption_brief_qa_load_hook_guide_and_brief_qa_load_examples(self):
+        for stage in ("caption", "brief", "qa"):
+            self.assertIn("rules/hook-callout-guide.md", stage_rules.STAGES[stage])
+        for stage in ("brief", "qa"):
+            self.assertIn("rules/hook-callout-examples.md", stage_rules.STAGES[stage])
