@@ -1078,14 +1078,17 @@ def run_lifecycle(args) -> int:
         return 1 if res.skipped else 0
 
     if args.command == "check-ready":
-        rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
+        rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days,
+                                    image_end=lifecycle.IMAGE_POSTS_END)
         # คลิป Reel (2-ready หรือ video candidate เดิม) — เตือนอย่างเดียว ไม่ทำให้ ok=false
         from scripts.vss import video_candidate_for
         from scripts.reel_ready import check_reels
         reels = check_reels(list(rep["slots"]), rep["today"])
         rep["video"] = {d: reels["video"][d] or video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
         rep["shopee_caption_warnings"] = reels["warnings"]
-        rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
+        # ช่วงที่ยังมีโพสต์รูปไม่ต้องมี Reel ทุกวัน
+        rep["video_missing"] = [d for d, v in rep["video"].items()
+                                if v is None and d > lifecycle.IMAGE_POSTS_END.isoformat()]
         # โพสต์ที่ตั้งผ่าน API แต่ STP ยังไม่ปักตะกร้า / ใส่ป้าย AI — เตือนอย่างเดียว
         from scripts.fb_post import manual_pending
         rep["fb_manual_pending"] = manual_pending([READY_DIR, SCHEDULED_DIR])

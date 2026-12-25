@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from scripts import weekly_report as wr
+from scripts import lifecycle
 from scripts.caption_lint import lint_shopee_video
 from scripts.reel_ready import check_reels
 
@@ -113,3 +114,23 @@ def test_check_ready_imports_without_numpy():
     code = "import sys; sys.modules['numpy'] = None; import scripts.reel_ready, scripts.drive_sync"
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_no_image_slot_warning_after_image_posts_end(tmp_path):
+    rep = lifecycle.check_ready(tmp_path / "r", tmp_path / "s", ["12:00", "19:30"], today=date(2026, 12, 26),
+                                days=2, image_end=lifecycle.IMAGE_POSTS_END)
+    assert rep["missing"] == ["2026-12-27 12:00", "2026-12-27 19:30"]
+
+
+def test_hand_scheduled_reel_click_counts_as_real():
+    now = datetime(2026, 12, 29, 8, 0, tzinfo=wr.TZ)
+    times = wr.manual_reel_times({"published": {"11111111": "2026-12-28"}}, {})
+
+    def click(item, hour):
+        return {"t": datetime(2026, 12, 28, hour, 0, tzinfo=wr.TZ), "sub": "x-V", "item_id": item,
+                "variant": "V", "ref": "Facebook"}
+
+    clicks = [click("11111111", 13), click("11111111", 9), click("22222222", 13)]
+    md = wr.build([], clicks, {}, {}, {}, 2, now, reel_times=times)
+    assert [c["kind"] for c in clicks] == ["real", "pre", "other"]
+    assert "data/reels.json` — 22222222" in md

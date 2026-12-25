@@ -28,6 +28,7 @@ from scripts.product_type import normalize_product_type
 
 TZ = ZoneInfo("Asia/Bangkok")
 DEFAULT_GRACE_MINUTES = 10
+IMAGE_POSTS_END = date(2026, 12, 27)   # หลังจากนี้เหลือ Reel อย่างเดียว ไม่มีโพสต์รูป
 
 # ชื่อ folder มาตรฐาน: YYYY-MM-dd_HHmm-<product>
 _SLOT_DIR_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
@@ -209,6 +210,7 @@ def check_ready(
     post_times: list[str],
     today: date | None = None,
     days: int = 2,
+    image_end: date | None = None,
 ) -> dict:
     today = today or datetime.now(TZ).date()
     names = [p.name for p in _package_dirs(ready_dir) + _package_dirs(scheduled_dir)]
@@ -221,7 +223,7 @@ def check_ready(
             alts = ("19:30", "21:00") if t == "19:30" else (t,)   # pack เก่า _2100 นับเป็น slot เย็น
             found = [n for n in names if any(n.startswith(f"{d}_{a.replace(':', '')}-") for a in alts)]
             report[d][t] = found
-            if not found:
+            if not found and not (image_end and d > image_end.isoformat()):
                 missing.append(f"{d} {t}")
     return {"today": today.isoformat(), "slots": report, "missing": missing, "ok": not missing}
 
