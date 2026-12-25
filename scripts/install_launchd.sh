@@ -3,7 +3,7 @@
 # - แทน __REPO__ / __PYTHON__ แล้วเขียนลง ~/Library/LaunchAgents (macOS บังคับ path นี้)
 # - plist ต้องมี absolute path จึงใช้ไฟล์ที่ render แล้วแทน symlink; ต้นฉบับยังอยู่ใน repo
 # - รันซ้ำได้: unload ตัวเดิมก่อนแล้ว load ใหม่
-# Usage: scripts/install_launchd.sh [--dry-run]
+# Usage: scripts/install_launchd.sh [--dry-run] [label...]   # ระบุ label = ติดตั้งเฉพาะตัวนั้น
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +11,11 @@ PYTHON="${PYTHON:-$(command -v python3)}"
 AGENTS_DIR="$HOME/Library/LaunchAgents"
 DOMAIN="gui/$(id -u)"
 DRY_RUN=0
-[[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
+if [[ "${1:-}" == "--dry-run" ]]; then DRY_RUN=1; shift; fi
+ONLY=" $* "
+for label in "$@"; do
+  [[ -f "$REPO/ops/launchd/$label.plist" ]] || { echo "ERROR: ไม่มี job ชื่อ $label" >&2; exit 1; }
+done
 
 if [[ -z "$PYTHON" ]]; then
   echo "ERROR: ไม่พบ python3 (ตั้ง PYTHON=/path/to/python3 ได้)" >&2
@@ -23,6 +27,7 @@ mkdir -p "$REPO/output/logs"
 
 for src in "$REPO"/ops/launchd/*.plist; do
   label="$(basename "$src" .plist)"
+  [[ "$ONLY" == "  " || "$ONLY" == *" $label "* ]] || continue
   dest="$AGENTS_DIR/$label.plist"
   rendered="$(sed -e "s|__REPO__|$REPO|g" -e "s|__PYTHON__|$PYTHON|g" -e "s|__HOME__|$HOME|g" "$src")"
   if [[ $DRY_RUN -eq 1 ]]; then
