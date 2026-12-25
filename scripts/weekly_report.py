@@ -199,6 +199,16 @@ def fetch_reels(since: datetime, cache: Path = INSIGHTS_CACHE, session=None, env
     return found
 
 
+def manual_reel_times(mapping: dict, insights: dict) -> dict[str, datetime]:
+    """{item_id: เวลาเผยแพร่} จาก data/reels.json ; ใช้เวลาจริงจาก cache ของวันนั้นถ้ามี ไม่มี = 12:00"""
+    by_day = {r["published"][:10]: datetime.fromisoformat(r["published"])
+              for r in insights.values() if r.get("kind") == "reel"}
+    out = {}
+    for item_id, day in (mapping.get("published") or {}).items():
+        out[item_id] = by_day.get(day) or datetime.fromisoformat(f"{day}T12:00").replace(tzinfo=TZ)
+    return out
+
+
 def reel_section(insights: dict, since: datetime, now: datetime) -> list[str]:
     """ตาราง Reels บน Page จาก cache (ตัวเลข ณ เวลาที่ดึงล่าสุด)"""
     rows = sorted((datetime.fromisoformat(r["published"]), r) for r in insights.values()
@@ -280,7 +290,8 @@ def classify_click(c: dict, when: datetime | None, self_ranges: list[dict]) -> s
     return "real" if c["ref"].lower() == "facebook" else "other"
 
 
-def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, now: datetime, days: int) -> list[str]:
+def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, now: datetime, days: int,
+                   published_reels: int = 0) -> list[str]:
     """ช่องทาง: รูป A / รูป B / FB Reels (-V) แยกกัน + credit ต่อคลิก/ต่อ order
     Shopee Video (ติดสินค้าในแอป) ไม่มี Sub ID — ดูยอดใน Shopee เอง ไม่อยู่ในตารางนี้"""
     reels = [p for p in posts if p.get("reel")]
@@ -301,7 +312,7 @@ def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, n
         k = [p["clicks"] for p in g if p["clicks"] is not None]
         L.append(f"| รูป {v} | {len(g)} | {sum(k) if k or not g else '-'} | {ord_by[v]} |")
     vunknown = bool(reels) and not vall and all(p.get("video_clicks") is None for p in reels)
-    L.append(f"| FB Reels (-V) | {len(reels)} | {'-' if vunknown else f'{vclicks} (ทั้งหมด {vall})'} | {ord_by['V']} |")
+    L.append(f"| FB Reels (-V) | {max(len(reels), published_reels)} | {'-' if vunknown else f'{vclicks} (ทั้งหมด {vall})'} | {ord_by['V']} |")
     credits = sum(p["video_credits"] for p in reels)
     if reels:
         per_click = f"{credits / vclicks:,.0f}" if vclicks else "-"
@@ -321,9 +332,11 @@ def _n(v) -> str:
 
 def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exclusions: dict,
           days: int, now: datetime, title: str = "รายงานรายสัปดาห์", self_ranges: list[dict] | None = None,
-          orders: dict | None = None, coverage: list | None = None) -> str:
+          orders: dict | None = None, coverage: list | None = None,
+          reel_times: dict[str, datetime] | None = None) -> str:
     when_by_item = {p["item_id"]: p["when"] for p in posts if p["item_id"]}
-    video_when = {p["item_id"]: p["video_when"] for p in posts if p["item_id"] and p.get("reel")}
+    video_when = {**(reel_times or {}),
+                  **{p["item_id"]: p["video_when"] for p in posts if p["item_id"] and p.get("reel")}}
     for c in clicks:
         if c.get("variant") == "V":  # ช่อง Reels: เทียบเวลากับ 22:00 ของวิดีโอ ไม่ใช่เวลาโพสต์รูป
             c["kind"] = classify_click(c, video_when.get(c["item_id"]), self_ranges or [])
@@ -393,7 +406,13 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     if min(arm.values()) < _MIN_PER_ARM:
         L += ["", f"คลิกต่อ variant: A={arm['A']}, B={arm['B']} — ต่ำกว่า {_MIN_PER_ARM} ต่อฝั่ง ยังสรุปว่าฝั่งไหนดีกว่าไม่ได้ (ความต่างอาจเป็น noise / ผลของสินค้า+เวลา)"]
 
-    L += _video_section(posts, clicks, orders, now, days)
+    since = now - timedelta(days=days)
+    published_reels = sum(1 for r in insights.values()
+                          if r.get("kind") == "reel" and since <= datetime.fromisoformat(r["published"]) <= now)
+    L += _video_section(posts, clicks, orders, now, days, published_reels)
+    unmapped = sorted({c["item_id"] for c in clicks if c.get("variant") == "V" and c["item_id"] not in video_when})
+    if unmapped:
+        L.append(f"- คลิก -V ที่ไม่รู้เวลาโพสต์ (ยังไม่นับเป็นคนอื่น): เพิ่ม item ใน `data/reels.json` — {', '.join(unmapped)}")
     L += ["", "## 3. Shopee clicks ตาม Sub ID", "", "| Sub ID | คลิกทั้งหมด | คนอื่น (FB หลังโพสต์) |", "|---|---|---|"]
     by_sub: dict[str, list] = defaultdict(list)
     for c in clicks:
@@ -439,14 +458,16 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
             fetch_reels(now - timedelta(days=days), root / "data" / "fb_insights.json")
         except Exception as e:  # noqa: BLE001
             print(f"fetch reels ไม่สำเร็จ: {type(e).__name__}")
+    insights = _read(root / "data" / "fb_insights.json")
     md = build(posts, load_clicks(root / "click-reports", now - timedelta(days=days)),
-               _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
+               insights, _read(root / "data" / "performance.json"),
                _read(root / "data" / "report_exclusions.json"), days, now,
                self_ranges=_read(root / "data" / "self_clicks.json").get("ranges", []),
                orders=_read(root / "data" / "orders.json").get("orders") or None,
                coverage=click_coverage(root / "click-reports"),
+               reel_times=manual_reel_times(_read(root / "data" / "reels.json"), insights),
                title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
-    reels = "\n".join(reel_section(_read(root / "data" / "fb_insights.json"), now - timedelta(days=days), now))
+    reels = "\n".join(reel_section(insights, now - timedelta(days=days), now))
     if reels:
         md = md.replace("\n## 2. A/B", reels + "\n\n## 2. A/B", 1)
     if usage:
