@@ -38,6 +38,12 @@ e1550ad docs: handoff update after branch merges and Reels status
 ## MANUAL (Claude session ที่ปิดงานเป็นคนกรอก)
 
 <!-- MANUAL:START -->
+### ชุดแก้ code A/B/C (25 ธ.ค.)
+- A: เสร็จบน `claude/project-thread-wty6mn` (worktree `.claude/worktrees/set-a`, test 822 passed) รอ STP ตอบเรื่อง merge -> `feat/ba-brief-v2`, push, ติดตั้ง `reel-final`
+- B: FB token อยู่ใน Keychain (`stp-picks-fb` / `FB_PAGE_TOKEN`) แล้ว อ่านได้ทั้ง shell และ launchd; ยังไม่ลบออกจาก `.env` จนกว่า STP จะ OK
+- C: ยังไม่เริ่ม แยก `status()` ใน `scripts/pipeline.py` + เก็บ ruff (ยังไม่ได้ติดตั้ง ruff) ห้ามเปลี่ยน behaviour/output; branch แยกต่อจาก A, commit แยก
+- ถาม STP ก่อน push/merge ทุกครั้ง
+
 ### สถานะ (อัปเดต 25 ธ.ค.)
 - PR #3 merge `feat/ba-brief-v2` เข้า `main` แล้ว (21ce8db); บน Mac ทำงานต่อบน `feat/ba-brief-v2`
 - Flow ใหม่: Reel วันละ 1 ตัว 12:00, trial 28 ธ.ค. - 10 ม.ค.
