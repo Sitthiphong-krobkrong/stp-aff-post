@@ -828,84 +828,90 @@ def assemble(handoff_path: str):
     print(f"\nDone! Packages in {READY_DIR}/")
 
 
-def status():
-    """แสดง status ปัจจุบัน"""
-    today = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
-
+def _print_pack_plan() -> None:
     try:
         from scripts.pack_status import render as _render_plan
         print(_render_plan() + "\n")
     except Exception as exc:  # noqa: BLE001 - แผนล้มเหลวต้องไม่ทำให้ status เดิมพัง
         print(f"(pack plan unavailable: {exc})\n")
 
+
+def _print_stale_jobs() -> None:
     for j in stale_jobs():
         print(f"WARNING: launchd job ไม่รันเกิน {HEARTBEAT_MAX_HOURS} ชม.: {j}\n")
 
-    # Handoff files
-    print("=== Handoff Files ===")
-    if HANDOFF_DIR.exists():
-        for f in sorted(HANDOFF_DIR.glob("handoff-*.json")):
-            data = json.loads(f.read_text(encoding="utf-8"))
-            print(f"  {f.name}: {data['product_count']} products, status={data.get('status', '?')}")
-    else:
-        print("  (none)")
 
-    # Candidates
+def _print_handoffs() -> None:
+    print("=== Handoff Files ===")
+    if not HANDOFF_DIR.exists():
+        print("  (none)")
+        return
+    for f in sorted(HANDOFF_DIR.glob("handoff-*.json")):
+        data = json.loads(f.read_text(encoding="utf-8"))
+        print(f"  {f.name}: {data['product_count']} products, status={data.get('status', '?')}")
+
+
+def _print_candidates(today: str) -> None:
+    """นับ candidate รายวัน + แจ้ง stale (วันผ่านแล้ว) และ orphan (ไม่มี product.json)"""
     print(f"\n=== Candidates ===")
+    if not CANDIDATES_DIR.exists():
+        print("  (none)")
+        return
     stale: list[str] = []
     orphans: list[str] = []
-    if CANDIDATES_DIR.exists():
-        for day_dir in sorted(CANDIDATES_DIR.iterdir()):
-            if not day_dir.is_dir() or day_dir.name.startswith("."):
-                continue
-            items = [d for d in day_dir.iterdir() if d.is_dir()]
-            if not items:
-                continue
-            is_past = day_dir.name < today
-            tag = " [STALE — archive or reschedule]" if is_past else ""
-            print(f"  {day_dir.name}: {len(items)} candidates{tag}")
-            for item_dir in items:
-                if not (item_dir / "product.json").exists():
-                    orphans.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
-                elif is_past:
-                    stale.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
-        if stale:
-            print("  Stale:")
-            for s in stale:
-                print(f"    {s}")
-        if orphans:
-            print("  Orphan stubs (no product.json — safe to delete):")
-            for o in orphans:
-                print(f"    {o}")
-    else:
-        print("  (none)")
+    for day_dir in sorted(CANDIDATES_DIR.iterdir()):
+        if not day_dir.is_dir() or day_dir.name.startswith("."):
+            continue
+        items = [d for d in day_dir.iterdir() if d.is_dir()]
+        if not items:
+            continue
+        is_past = day_dir.name < today
+        tag = " [STALE — archive or reschedule]" if is_past else ""
+        print(f"  {day_dir.name}: {len(items)} candidates{tag}")
+        for item_dir in items:
+            if not (item_dir / "product.json").exists():
+                orphans.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
+            elif is_past:
+                stale.append(f"02-candidates/{day_dir.name}/{item_dir.name}")
+    if stale:
+        print("  Stale:")
+        for s in stale:
+            print(f"    {s}")
+    if orphans:
+        print("  Orphan stubs (no product.json — safe to delete):")
+        for o in orphans:
+            print(f"    {o}")
 
-    # Packages with remaining QA gates
+
+def _print_qa_pending() -> None:
     print("\n=== QA Pending ===")
     packages = sorted(p for p in QA_PENDING_DIR.iterdir() if p.is_dir()) if QA_PENDING_DIR.exists() else []
-    if packages:
-        for package in packages:
-            post_path = package / "post.json"
-            checks = json.loads(post_path.read_text(encoding="utf-8")).get("qa_pending_checks", []) if post_path.exists() else []
-            print(f"  {package.name}: {len(checks)} checks pending")
-    else:
+    if not packages:
         print("  (none)")
+        return
+    for package in packages:
+        post_path = package / "post.json"
+        checks = json.loads(post_path.read_text(encoding="utf-8")).get("qa_pending_checks", []) if post_path.exists() else []
+        print(f"  {package.name}: {len(checks)} checks pending")
 
-    # Ready to post
+
+def _print_ready() -> None:
     print(f"\n=== Ready to Post ===")
-    if READY_DIR.exists():
-        for pkg in sorted(READY_DIR.iterdir()):
-            if pkg.is_dir() and not pkg.name.startswith("."):
-                from scripts.pack_layout import gen_dir as _pack_gen_dir
-                _g = _pack_gen_dir(pkg)
-                has_images = _g.exists() and any(_g.iterdir())
-                has_caption = (pkg / "caption.txt").exists()
-                status_icon = "ready" if (has_images and has_caption) else "incomplete"
-                print(f"  {pkg.name}: {status_icon}")
-    else:
+    if not READY_DIR.exists():
         print("  (none)")
+        return
+    for pkg in sorted(READY_DIR.iterdir()):
+        if pkg.is_dir() and not pkg.name.startswith("."):
+            from scripts.pack_layout import gen_dir as _pack_gen_dir
+            _g = _pack_gen_dir(pkg)
+            has_images = _g.exists() and any(_g.iterdir())
+            has_caption = (pkg / "caption.txt").exists()
+            status_icon = "ready" if (has_images and has_caption) else "incomplete"
+            print(f"  {pkg.name}: {status_icon}")
 
-    # Reel 20:30 (เฉพาะ pack ที่เป็น video candidate)
+
+def _print_reels() -> None:
+    """Reel 20:30 (เฉพาะ pack ที่เป็น video candidate)"""
     from scripts.video_ingest import stage as video_stage
     print("\n=== Reel 20:30 ===")
     reel_rows = [(p.name, video_stage(p)) for d in (READY_DIR, SCHEDULED_DIR) if d.exists()
@@ -915,30 +921,33 @@ def status():
     if not reel_rows:
         print("  (none)")
 
-    # Scheduled
+
+def _print_scheduled(today: str) -> None:
     print(f"\n=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===")
-    if SCHEDULED_DIR.exists():
-        pkgs = sorted(p for p in SCHEDULED_DIR.iterdir() if p.is_dir() and not p.name.startswith("."))
-        if pkgs:
-            for pkg in pkgs:
-                is_past = pkg.name[:10] < today if len(pkg.name) >= 10 else False
-                tag = " [PAST — confirm published or move back]" if is_past else ""
-                print(f"  {pkg.name}{tag}")
-        else:
-            print("  (none)")
-    else:
+    pkgs = (
+        sorted(p for p in SCHEDULED_DIR.iterdir() if p.is_dir() and not p.name.startswith("."))
+        if SCHEDULED_DIR.exists() else []
+    )
+    if not pkgs:
         print("  (none)")
+        return
+    for pkg in pkgs:
+        is_past = pkg.name[:10] < today if len(pkg.name) >= 10 else False
+        tag = " [PAST — confirm published or move back]" if is_past else ""
+        print(f"  {pkg.name}{tag}")
 
-    # Published today
+
+def _print_published(limit: int = 6) -> None:
     print(f"\n=== Published (recent) ===")
-    if PUBLISHED_DIR.exists():
-        for pkg in sorted(PUBLISHED_DIR.iterdir())[-6:]:
-            if pkg.is_dir():
-                print(f"  {pkg.name}")
-    else:
+    if not PUBLISHED_DIR.exists():
         print("  (none)")
+        return
+    for pkg in sorted(PUBLISHED_DIR.iterdir())[-limit:]:
+        if pkg.is_dir():
+            print(f"  {pkg.name}")
 
-    # Pool stats
+
+def _print_pool() -> None:
     posted_ids = _get_in_use_item_ids()
     try:
         pool = _load_pool()
@@ -950,6 +959,22 @@ def status():
     except Exception:
         print(f"\n=== Pool ===")
         print(f"  DB not available")
+
+
+def status():
+    """แสดง status ปัจจุบัน"""
+    today = datetime.now(ZoneInfo("Asia/Bangkok")).date().isoformat()
+
+    _print_pack_plan()
+    _print_stale_jobs()
+    _print_handoffs()
+    _print_candidates(today)
+    _print_qa_pending()
+    _print_ready()
+    _print_reels()
+    _print_scheduled(today)
+    _print_published()
+    _print_pool()
 
 
 # ---------------------------------------------------------------------------
