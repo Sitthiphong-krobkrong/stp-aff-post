@@ -139,13 +139,87 @@ def lifetime_value(resp: dict, metric: str):
     return None
 
 
+def _session():
+    """GET ที่ retry เมื่อเน็ตยังไม่พร้อม (launchd รันตอน Mac เพิ่งตื่น) หรือ FB ตอบ 429/5xx"""
+    import requests
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+    retry = Retry(total=5, backoff_factor=5, status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=("GET",), raise_on_status=False)
+    s = requests.Session()
+    s.mount("https://", HTTPAdapter(max_retries=retry))
+    return s
+
+
+def fetch_reels(since: datetime, cache: Path = INSIGHTS_CACHE, session=None, env: dict | None = None) -> list[str]:
+    """เก็บตัวเลข Reels ที่เผยแพร่แล้วบน Page ลง cache (รวมตัวที่ STP ตั้งเวลาเองในแอป ไม่มี record ใน output/)
+    คืน video id ที่เผยแพร่ตั้งแต่ since ; GET เท่านั้น ; ตัวไหนอ่านเลขไม่ได้ = ไม่ใส่ key"""
+    from scripts.fb_post import GRAPH, load_env, resolve_page_token
+    env = env or load_env()
+    ver, pid = env.get("FB_GRAPH_VERSION", "v27.0"), env["FB_PAGE_ID"]
+    s = session or _session()
+    tok = resolve_page_token(s, env["FB_PAGE_TOKEN"], pid, ver)
+
+    def get(path: str, **params) -> dict:
+        return s.get(f"{GRAPH}/{ver}/{path}", timeout=30, params={**params, "access_token": tok}).json()
+
+    listing = get(f"{pid}/video_reels", fields="id,post_id,created_time,description", limit=25)
+    if "error" in listing or "data" not in listing:
+        raise RuntimeError("อ่าน video_reels ไม่ได้")
+    data, found = _read(cache), []
+    for reel in listing["data"]:
+        # เวลาเผยแพร่จริงอยู่ที่ post; created_time ของวิดีโออาจเป็นเวลาอัปโหลด
+        post = get(f"{pid}_{reel['post_id']}", fields="created_time,shares") if reel.get("post_id") else {}
+        stamp = post.get("created_time") or reel.get("created_time")
+        if not stamp:
+            continue
+        published = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z").astimezone(TZ)
+        if published < since:
+            continue
+        rec = {"kind": "reel", "fetched": datetime.now(TZ).isoformat(timespec="seconds"),
+               "published": published.isoformat(timespec="seconds"),
+               "hook": next((ln.strip() for ln in (reel.get("description") or "").splitlines() if ln.strip()), "")[:50]}
+        if "error" not in post and post:
+            rec["shares"] = (post.get("shares") or {}).get("count", 0)
+        node = get(reel["id"], fields="likes.summary(total_count).limit(0),comments.summary(total_count).limit(0)")
+        if "error" not in node:
+            rec["reactions"] = (node.get("likes") or {}).get("summary", {}).get("total_count")
+            rec["comments"] = (node.get("comments") or {}).get("summary", {}).get("total_count")
+        ins = get(f"{reel['id']}/video_insights")
+        if "error" not in ins:
+            vals = {d.get("name"): (d.get("values") or [{}])[0].get("value") for d in ins.get("data") or []}
+            if vals.get("blue_reels_play_count") is not None:
+                rec["views"], rec["views_metric"] = vals["blue_reels_play_count"], "blue_reels_play_count"
+            if vals.get("post_video_avg_time_watched") is not None:
+                rec["avg_watch_ms"] = vals["post_video_avg_time_watched"]
+        data[reel["id"]] = rec
+        found.append(reel["id"])
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return found
+
+
+def reel_section(insights: dict, since: datetime, now: datetime) -> list[str]:
+    """ตาราง Reels บน Page จาก cache (ตัวเลข ณ เวลาที่ดึงล่าสุด)"""
+    rows = sorted((datetime.fromisoformat(r["published"]), r) for r in insights.values()
+                  if r.get("kind") == "reel" and since <= datetime.fromisoformat(r["published"]) <= now)
+    if not rows:
+        return []
+    L = ["", "## 1b. Reels บน Page", "",
+         "| วัน/เวลา | views | reactions | comments | shares | ดูเฉลี่ย (วิ) | hook |", "|---|---|---|---|---|---|---|"]
+    for when, r in rows:
+        avg = r.get("avg_watch_ms")
+        L.append(f"| {when:%d/%m %H:%M} | {_n(r.get('views'))} | {_n(r.get('reactions'))} | {_n(r.get('comments'))} | "
+                 f"{_n(r.get('shares'))} | {'-' if avg is None else f'{avg / 1000:.1f}'} | {r.get('hook', '')} |")
+    return L
+
+
 def fetch_insights(posts: list[dict], cache: Path = INSIGHTS_CACHE, session=None, env: dict | None = None) -> dict:
     """GET insights ต่อโพสต์ -> cache; โพสต์ที่ fail ข้าม (ไม่เดา). คืน cache ทั้งก้อน"""
     from scripts.fb_post import GRAPH, load_env, resolve_page_token
-    import requests
     env = env or load_env()
     ver, pid = env.get("FB_GRAPH_VERSION", "v27.0"), env["FB_PAGE_ID"]
-    s = session or requests.Session()
+    s = session or _session()
     tok = resolve_page_token(s, env["FB_PAGE_TOKEN"], pid, ver)
     data = _read(cache)
     for p in posts:
@@ -361,6 +435,10 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
             fetch_insights(posts, root / "data" / "fb_insights.json")
         except Exception as e:  # noqa: BLE001 — ไม่ให้ report ตายเพราะ FB; ไม่ print token
             print(f"fetch insights ไม่สำเร็จ: {type(e).__name__}")
+        try:
+            fetch_reels(now - timedelta(days=days), root / "data" / "fb_insights.json")
+        except Exception as e:  # noqa: BLE001
+            print(f"fetch reels ไม่สำเร็จ: {type(e).__name__}")
     md = build(posts, load_clicks(root / "click-reports", now - timedelta(days=days)),
                _read(root / "data" / "fb_insights.json"), _read(root / "data" / "performance.json"),
                _read(root / "data" / "report_exclusions.json"), days, now,
@@ -368,6 +446,9 @@ def run(days: int = 7, fetch: bool = False, notify: bool = False, root: Path = R
                orders=_read(root / "data" / "orders.json").get("orders") or None,
                coverage=click_coverage(root / "click-reports"),
                title="สรุปรายวัน (เมื่อวาน-วันนี้)" if daily else "รายงานรายสัปดาห์")
+    reels = "\n".join(reel_section(_read(root / "data" / "fb_insights.json"), now - timedelta(days=days), now))
+    if reels:
+        md = md.replace("\n## 2. A/B", reels + "\n\n## 2. A/B", 1)
     if usage:
         try:
             from scripts.usage_stats import run as run_stats
