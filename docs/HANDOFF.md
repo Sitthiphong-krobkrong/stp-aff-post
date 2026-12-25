@@ -78,7 +78,7 @@ e1550ad docs: handoff update after branch merges and Reels status
 
 ### งานค้าง
 1. เช็คตะกร้า + ป้าย AI ของโพสต์รูป 6 ตัวข้างบน
-2. แก้ code: กำลังคุยใน project chat ยังไม่เริ่ม
+2. แก้ code: ชุด A, B เสร็จแล้ว เหลือ C (ดูหัวข้อบนสุด)
 3. `pre_qa` flag รูปที่ STP ผ่านแล้ว เกณฑ์ยังไม่ปรับ
 4. แผนลด token (`docs/plans/reduce-token-plan.md`) พักไว้; ทำบางส่วน ยังไม่พิสูจน์ผล (`AUTO_GEN_FULL_TOOLS=1` = แบบเดิม)
 5. แจ้งเตือนมือถือปิดอยู่ (เปิด = `NOTIFY_ENABLED=1` ใน .env); แบบวันละ 1 ข้อความ 08:00 ยังไม่อนุมัติ
