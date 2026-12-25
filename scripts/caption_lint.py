@@ -98,6 +98,20 @@ HOOK_TYPES: tuple[tuple[str, re.Pattern], ...] = (
 )
 
 
+SHOPEE_VIDEO_MAX = 150   # Shopee Video: นับเป็น code point รวม hashtag
+
+
+def lint_shopee_video(caption: str) -> list[str]:
+    """caption-shopee-video.txt ; คืนรายการปัญหา ([] = ผ่าน)"""
+    text = caption.replace("\r\n", "\n").strip()
+    problems = []
+    if len(text) > SHOPEE_VIDEO_MAX:
+        problems.append(f"ยาว {len(text)} ตัว (เกิน {SHOPEE_VIDEO_MAX})")
+    if not re.search(r"#STPPicks(?![\w])", text, re.IGNORECASE):
+        problems.append("ไม่มี #STPPicks")
+    return problems
+
+
 def classify_hook(hook: str) -> str:
     """คืนประเภท hook (question/wish_but/contrast/recurring/moment/season/audience/generic/other)"""
     h = (hook or "").strip()

@@ -1079,9 +1079,12 @@ def run_lifecycle(args) -> int:
 
     if args.command == "check-ready":
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days)
-        # video candidate (Reel 20:30) — เตือนอย่างเดียว ไม่ทำให้ ok=false
+        # คลิป Reel (2-ready หรือ video candidate เดิม) — เตือนอย่างเดียว ไม่ทำให้ ok=false
         from scripts.vss import video_candidate_for
-        rep["video"] = {d: video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
+        from scripts.reel_ready import check_reels
+        reels = check_reels(list(rep["slots"]), rep["today"])
+        rep["video"] = {d: reels["video"][d] or video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
+        rep["shopee_caption_warnings"] = reels["warnings"]
         rep["video_missing"] = [d for d, v in rep["video"].items() if v is None]
         # โพสต์ที่ตั้งผ่าน API แต่ STP ยังไม่ปักตะกร้า / ใส่ป้าย AI — เตือนอย่างเดียว
         from scripts.fb_post import manual_pending
@@ -1110,8 +1113,11 @@ def run_lifecycle(args) -> int:
                              f"เปิด Business Suite กด ปรับแต่ง รวดเดียว {len(rep['fb_manual_pending'])} โพสต์: "
                              + ", ".join(rep["fb_manual_pending"]))
         if args.notify and rep["video_missing"]:
-            lifecycle.notify("STP Picks: ยังไม่มี video candidate",
-                             "รัน pipeline.py video-pick --date " + ", ".join(rep["video_missing"]))
+            lifecycle.notify("STP Picks: ยังไม่มีคลิป Reel",
+                             "ไม่มี final.mp4 ใน 2-ready: " + ", ".join(rep["video_missing"]))
+        if args.notify and rep["shopee_caption_warnings"]:
+            lifecycle.notify("STP Picks: caption Shopee Video ต้องแก้",
+                             "; ".join(f"{k}: {', '.join(v)}" for k, v in rep["shopee_caption_warnings"].items())[:300])
         return 0 if rep["ok"] else 1
 
     if args.command == "import-reports":

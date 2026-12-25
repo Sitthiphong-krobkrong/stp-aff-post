@@ -35,7 +35,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.notify import load_env_value, notify
 from scripts.pack_layout import gen_dir, image_names
-from scripts.reel_edit import parse_overrides as _parse_overrides, pick_shots as _pick_shots
 
 DEFAULT_REMOTE = "gdrive"
 DEFAULT_FOLDER = "stp-picks-flow"
@@ -241,6 +240,8 @@ def _stitch_remote(remote_pack: str, sub: str, clips: list[str], *, runner, stit
     หลายคลิป (clips = ช็อตที่ pick_shots เลือกแล้ว) = ต่อตามลำดับช็อต ไม่ใช้รูปนิ่ง ตัดรอบเสียงพูดเอง
     ถ้ามี edit.txt ในโฟลเดอร์ (ไม่บังคับ) ใช้ trim/opacity ที่ระบุทับ
     คืน (error, คลิปมีปัญหาเอง) ; error ว่าง = สำเร็จ ; โหลด/อัปพลาด = ชั่วคราว ลองใหม่ได้"""
+    # import ตอนใช้: reel_edit ต้องมี numpy ซึ่ง python ของ launchd job อื่น (check-ready) ไม่มี
+    from scripts.reel_edit import parse_overrides as _parse_overrides
     folder = f"{remote_pack}/{sub}" if sub else remote_pack
     multi = len(clips) > 1
     with tempfile.TemporaryDirectory() as td:
@@ -272,8 +273,9 @@ def _stitch_remote(remote_pack: str, sub: str, clips: list[str], *, runner, stit
                 stitch_fn(start, srcs[0], end, out, runner=runner)
         except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
             return str(exc)[:200], True
-        proc = runner(["rclone", "copyto", str(out), f"{folder}/{FINAL_NAME}"], capture_output=True, text=True,
-                      timeout=FILE_TIMEOUT_S)
+        # --ignore-existing: ถ้ามีคนวาง final.mp4 ระหว่างที่ต่ออยู่ ห้ามเขียนทับ (ไฟล์สินค้าต้อง archive ก่อนแทนที่)
+        proc = runner(["rclone", "copyto", str(out), f"{folder}/{FINAL_NAME}", "--ignore-existing"],
+                      capture_output=True, text=True, timeout=FILE_TIMEOUT_S)
         if proc.returncode == 0:
             return "", False
         return "อัป final.mp4 ไม่ได้: " + (proc.stderr or "").strip()[-120:], False
@@ -287,6 +289,7 @@ def build_finals(*, runner=subprocess.run, base: str | None = None, dry_run: boo
     out: dict = {"built": [], "failed": {}, "bad": []}
     base = base or dest_base()
     where, videos = out["state"] = remote_state(runner=runner, base=base)
+    from scripts.reel_edit import pick_shots as _pick_shots
     for name in sorted(videos):
         if where[name] not in (TODO_DIR, READY_DIR):
             continue
