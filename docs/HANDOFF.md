@@ -39,9 +39,10 @@ e1550ad docs: handoff update after branch merges and Reels status
 
 <!-- MANUAL:START -->
 ### ชุดแก้ code A/B/C (25 ธ.ค.)
-- A: เสร็จบน `claude/project-thread-wty6mn` (worktree `.claude/worktrees/set-a`, test 822 passed) รอ STP ตอบเรื่อง merge -> `feat/ba-brief-v2`, push, ติดตั้ง `reel-final`
-- B: FB token อยู่ใน Keychain (`stp-picks-fb` / `FB_PAGE_TOKEN`) แล้ว อ่านได้ทั้ง shell และ launchd; ยังไม่ลบออกจาก `.env` จนกว่า STP จะ OK
-- C: ยังไม่เริ่ม แยก `status()` ใน `scripts/pipeline.py` + เก็บ ruff (ยังไม่ได้ติดตั้ง ruff) ห้ามเปลี่ยน behaviour/output; branch แยกต่อจาก A, commit แยก
+- A: merge เข้า `feat/ba-brief-v2` แล้ว + ติดตั้ง `reel-final` (python ใน `.venv`)
+- B: FB token อยู่ใน Keychain (`stp-picks-fb` / `FB_PAGE_TOKEN`) เอาออกจาก `.env` แล้ว
+- ตั้ง Reel ใหม่ด้วยมือ = เพิ่ม `item_id` + วันโพสต์ใน `data/reels.json` ไม่งั้นคลิก -V ไม่ถูกนับ
+- C: ยังไม่เริ่ม แยก `status()` ใน `scripts/pipeline.py` + เก็บ ruff (ยังไม่ได้ติดตั้ง ruff) ห้ามเปลี่ยน behaviour/output; branch แยกจาก `feat/ba-brief-v2`, commit แยก; ทำใน thread ใหม่
 - ถาม STP ก่อน push/merge ทุกครั้ง
 
 ### สถานะ (อัปเดต 25 ธ.ค.)
@@ -71,7 +72,7 @@ e1550ad docs: handoff update after branch merges and Reels status
 
 ### Automation บน Mac
 - พักอยู่ (ไม่ได้ load): `daily-shortlist`, `auto-prepare`, `dashboard-sync`
-- `reel-final` ยังไม่ติดตั้ง รอ STP; รัน `install_launchd.sh` ตรง ๆ จะ load job ที่พักไว้ด้วย
+- `reel-final` ติดตั้งแล้ว; รัน `install_launchd.sh` แบบไม่ระบุชื่อ job จะ load job ที่พักไว้ด้วย
 - `com.stp.shopee-clip` exit status ล่าสุด = 2 (ยังไม่ได้ดูสาเหตุ)
 - `scripts/schedule_reels.py` เคยแค่ dry-run ยังไม่เคยยิงจริง ไม่รู้ว่าตะกร้า Shopee ขึ้นเองไหม
 
