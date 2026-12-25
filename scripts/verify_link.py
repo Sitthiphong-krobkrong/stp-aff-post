@@ -13,13 +13,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
-
+from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Bangkok")
 
@@ -73,13 +72,13 @@ class LinkCheckResult:
 
 def _is_login_challenge(url: str) -> bool:
     """ตรวจว่า final URL เป็นหน้า login/passport (session หมดอายุหรือ blocked)"""
-    return bool(re.search(r"[/.]shopee\.co\.th/(login|passport)", url, re.I))
+    return bool(re.search(r"[/.]shopee\.co\.th/(login|passport)", url, re.IGNORECASE))
 
 
 # pattern ที่ Shopee ใช้ใน URL สินค้า
 ITEM_ID_PATTERNS = [
     re.compile(r"i\.(\d+)\.(\d+)"),          # /i.shopid.itemid
-    re.compile(r"[?&]itemid=(\d+)", re.I),    # ?itemid=xxx
+    re.compile(r"[?&]itemid=(\d+)", re.IGNORECASE),    # ?itemid=xxx
     re.compile(r"/product/(\d+)/(\d+)"),       # /product/shopid/itemid
     re.compile(r"/opaanlp/(\d+)/(\d+)(?:[/?#]|$)"),  # affiliate landing path
 ]
@@ -102,7 +101,7 @@ _USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """ไม่ follow redirect อัตโนมัติ — 3xx จะถูก raise เป็น HTTPError ให้อ่าน Location เอง"""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 

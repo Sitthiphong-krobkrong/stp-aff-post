@@ -1,11 +1,14 @@
 """ดึงรายการโพสต์ของ Page (id, created_time, message) แบบ read-only (GET เท่านั้น) -> output/research/fb_posts_list.json
 token ปัจจุบันไม่มี read_insights / pages_read_user_content จึงไม่มี reach, reactions, comments
 ห้าม print token. ใช้: python3 scripts/analysis/fb_pull_posts.py"""
-import json, sys
+import json
+import sys
 from pathlib import Path
+
 import requests
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fb_post import load_env, resolve_page_token, GRAPH
+from fb_post import GRAPH, load_env, resolve_page_token
 
 env = load_env(); ver = env.get("FB_GRAPH_VERSION", "v27.0"); pid = env["FB_PAGE_ID"]
 s = requests.Session(); tok = resolve_page_token(s, env["FB_PAGE_TOKEN"], pid, ver)

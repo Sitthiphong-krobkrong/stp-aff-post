@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # รันตรงด้วย python3 scripts/overlay.py ได้
 
-from scripts.pack_layout import gen_dir as _pack_gen_dir  # noqa: E402
+from scripts.pack_layout import gen_dir as _pack_gen_dir
 
 # ---------------------------------------------------------------------------
 # Font

@@ -5,7 +5,6 @@ pack_status — ต่อ pack: อยู่ขั้นไหน, ใครต�
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from scripts.archive_pack import duplicate_prepare_copies

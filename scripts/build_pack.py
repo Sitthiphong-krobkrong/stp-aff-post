@@ -23,7 +23,16 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import auto_gen, callout_lint, callout_sets, caption_lint, fb_post, gen_images, overlay, review_sheet
+from scripts import (
+    auto_gen,
+    callout_lint,
+    callout_sets,
+    caption_lint,
+    fb_post,
+    gen_images,
+    overlay,
+    review_sheet,
+)
 from scripts.pack_layout import gen_dir, image_names
 
 TZ = ZoneInfo("Asia/Bangkok")

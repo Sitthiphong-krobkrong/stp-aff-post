@@ -28,7 +28,7 @@ MANUAL_CHECKS = (
 
 
 # ห้ามระบุราคาเป๊ะ (STP 21 ธ.ค.): ตัวเลข + บาท/฿ หรือ ราคา + ตัวเลข; ใช้ช่วงคร่าวๆ เช่น "หลักร้อย"
-PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.I)
+PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.IGNORECASE)
 HOOK_MIN_CHARS = 12
 
 

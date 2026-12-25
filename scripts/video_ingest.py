@@ -12,11 +12,11 @@ import argparse
 import json
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 from scripts.pack_layout import image_stems
-from scripts.video_flow import master_prompt, write as write_flow
+from scripts.video_flow import master_prompt
+from scripts.video_flow import write as write_flow
 
 ROOT = Path(__file__).resolve().parent.parent
 HANDOFF = ROOT / "output" / ".handoff"

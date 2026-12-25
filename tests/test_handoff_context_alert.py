@@ -3,8 +3,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from scripts import context_alert as ca
 from scripts import handoff as ho
 
@@ -50,7 +48,7 @@ def _hook(payload, env_tokens, tmp_path):
     import os
     env = {**os.environ, "STP_CONTEXT_ALERT_TOKENS": env_tokens, "TMPDIR": str(tmp_path)}
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "context_alert.py")],
-                          input=payload, capture_output=True, text=True, env=env)
+                          input=payload, capture_output=True, text=True, env=env, check=False)
 
 
 def test_hook_end_to_end(tmp_path):

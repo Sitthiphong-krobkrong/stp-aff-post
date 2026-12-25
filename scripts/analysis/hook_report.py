@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.caption_lint import caption_hook, classify_hook  # noqa: E402
+from scripts.caption_lint import caption_hook, classify_hook
 
 ITEM_RE = re.compile(r"(\d{8,})")
 

@@ -35,8 +35,8 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.caption_lint import lint_caption  # noqa: E402
-from scripts.video_ingest import check, probe  # noqa: E402
+from scripts.caption_lint import lint_caption
+from scripts.video_ingest import check, probe
 
 TZ = ZoneInfo("Asia/Bangkok")
 DEFAULT_DIR = Path.home() / "Desktop" / "Personal" / "video-aff"
@@ -227,7 +227,7 @@ def transcode(src: Path, dst: Path) -> None:
 def run_fb(pack: Path, video: Path, day: date, live: bool) -> dict:
     cmd = [sys.executable, "scripts/fb_post.py", "reel", "--package", str(pack), "--video", str(video),
            "--time", REEL_HHMM, "--date", day.isoformat()] + (["--live"] if live else [])
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800)
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800, check=False)
     out = r.stdout
     try:
         return json.loads(out[out.index("{"):])
@@ -238,7 +238,7 @@ def run_fb(pack: Path, video: Path, day: date, live: bool) -> dict:
 def make_link_snippet() -> str:
     """รัน offer_snippet --videos (เขียนไฟล์ local เท่านั้น ไม่ยิงเน็ต) คืนคำสั่ง pbcopy ที่พิมพ์ออกมา"""
     r = subprocess.run([sys.executable, "scripts/offer_snippet.py", "--videos", "30"],
-                       cwd=ROOT, capture_output=True, text=True, timeout=120)
+                       cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
     line = next((l for l in r.stdout.splitlines() if l.startswith("pbcopy <")), "")
     return line or "python3 scripts/offer_snippet.py --videos 30"
 

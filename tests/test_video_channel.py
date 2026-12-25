@@ -6,7 +6,8 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scripts import auto_tune, browser_link, offer_snippet, weekly_report as wr
+from scripts import auto_tune, browser_link, offer_snippet
+from scripts import weekly_report as wr
 from scripts.ab_variant import parse_variant, video_sub_id
 from scripts.sub_id import sub_id_problem
 

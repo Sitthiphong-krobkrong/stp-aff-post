@@ -1,8 +1,8 @@
 """Build Shopee Sub IDs for one Facebook post — 4-field advanced format."""
 
 import re
-from zoneinfo import ZoneInfo
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 
 def _pascal(product_type: str) -> str:

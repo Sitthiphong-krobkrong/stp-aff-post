@@ -434,6 +434,7 @@ def _hook(text: str) -> str:
 def fb_reel_hooks() -> set[str]:
     """hook ของ Reels ที่อยู่บน Page แล้ว (เผยแพร่แล้ว + ตั้งเวลาไว้) จาก Graph API แบบ read-only; ล้มเหลว = raise"""
     import requests
+
     from scripts.fb_post import GRAPH, load_env, resolve_page_token
     env = load_env()
     page, ver = env["FB_PAGE_ID"], env.get("FB_GRAPH_VERSION", "v21.0")

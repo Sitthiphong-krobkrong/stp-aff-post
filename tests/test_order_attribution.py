@@ -4,7 +4,6 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
 
 from scripts import order_attribution as oa
 from scripts import weekly_report as wr

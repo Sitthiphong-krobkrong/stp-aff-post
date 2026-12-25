@@ -11,7 +11,10 @@ from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 from scripts.product_select import (
-    FIRST_SALE_FILTERS, MIN_COMMISSION_THB, MIN_COMMISSION_THB_FIRST_SALE, NORMAL_FILTERS,
+    FIRST_SALE_FILTERS,
+    MIN_COMMISSION_THB,
+    MIN_COMMISSION_THB_FIRST_SALE,
+    NORMAL_FILTERS,
 )
 
 TZ = ZoneInfo("Asia/Bangkok")

@@ -2,6 +2,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from PIL import Image, ImageDraw
 
@@ -77,7 +78,7 @@ class PreQaTest(unittest.TestCase):
 
 
 class BriefLockTest(unittest.TestCase):
-    BRIEF = {"product": "p", "scene": "s", "grounding": "g", "shots": {k: "x" for k in ("hero", "close_up", "wide_angle", "context")}}
+    BRIEF: ClassVar[dict] = {"product": "p", "scene": "s", "grounding": "g", "shots": {k: "x" for k in ("hero", "close_up", "wide_angle", "context")}}
 
     def test_default_locks(self):
         hero = build_prompt(self.BRIEF, "hero")
@@ -118,6 +119,7 @@ class MopFamilyTest(unittest.TestCase):
 class SceneLockTests(unittest.TestCase):
     def _img(self, path, shift=0, seed=1):
         import random
+
         from PIL import Image, ImageDraw
         rnd = random.Random(seed)
         im = Image.new("RGB", (256, 256), (200, 190, 180))
@@ -130,6 +132,7 @@ class SceneLockTests(unittest.TestCase):
     def test_same_camera_passes_and_different_scene_flags(self):
         import tempfile
         from pathlib import Path
+
         from scripts.pre_qa import check_scene_lock
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)

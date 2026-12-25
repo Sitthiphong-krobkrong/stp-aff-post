@@ -47,9 +47,8 @@ class FbPostTest(unittest.TestCase):
     def test_window(self):
         with self.assertRaises(ValueError):
             fb_post.check_window(NOW, now=NOW)
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(ValueError):
-                fb_post.photo_plan(_pkg(Path(d), "2027-02-14_1200-x"), "1", "v27.0", now=NOW)
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            fb_post.photo_plan(_pkg(Path(d), "2027-02-14_1200-x"), "1", "v27.0", now=NOW)
 
     def test_reel_plan_time_override(self):
         with tempfile.TemporaryDirectory() as d:

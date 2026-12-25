@@ -6,8 +6,8 @@ Env (.env git-ignored หรือ env จริง): NTFY_TOPIC (ชื่อ�
 """
 from __future__ import annotations
 
-import os
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -24,7 +24,7 @@ DEFAULT_SERVER = "https://ntfy.sh"
 MAX_ATTACH = 15 * 1024 * 1024  # ntfy.sh จำกัด 15 MB
 _OSASCRIPT = 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run'
 # กันหลุด: token / affiliate link / Shopee short-link
-_SECRET_RE = re.compile(r"(EAA[A-Za-z0-9]{20,}|https?://\S*(?:shopee|shp\.ee|s\.shopee)\S*|an_redir\S*)", re.I)
+_SECRET_RE = re.compile(r"(EAA[A-Za-z0-9]{20,}|https?://\S*(?:shopee|shp\.ee|s\.shopee)\S*|an_redir\S*)", re.IGNORECASE)
 
 
 def load_env_value(key: str, env_path: Path = Path(".env")) -> str:
@@ -78,7 +78,7 @@ def send_ntfy(title: str, message: str, *, tags: str = "", click: str = "", prio
         img = None
     try:
         req = build_request(topic, title, message, server=server, tags=tags, click=click, priority=priority, image=img)
-        with urllib.request.urlopen(req, timeout=15) as r:  # noqa: S310 (https เท่านั้น)
+        with urllib.request.urlopen(req, timeout=15) as r:  # https เท่านั้น
             return 200 <= r.status < 300
     except Exception:  # noqa: BLE001 - ห้ามบล็อก job
         return False

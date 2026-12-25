@@ -2,11 +2,19 @@
 import json
 from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 from scripts import doctor
 from scripts.reel_caption import (
-    LINK_V_PLACEHOLDER, build_reel_caption, build_shopee_caption, is_reel_pack, lint_pack,
-    lint_reel_caption, lint_shopee_caption, parse_shopee_caption, reel_link_problem,
+    LINK_V_PLACEHOLDER,
+    build_reel_caption,
+    build_shopee_caption,
+    is_reel_pack,
+    lint_pack,
+    lint_reel_caption,
+    lint_shopee_caption,
+    parse_shopee_caption,
+    reel_link_problem,
 )
 
 HOOK = "เปิดก็แดด ปิดก็มืด บ้านใครเป็นแบบนี้บ้าง"
@@ -87,7 +95,7 @@ def _make_pack(root: Path, name: str, product: dict, kit: dict | None = None) ->
 
 
 class TestReelGate:
-    BASE = {**PRODUCT, "sub_id": "STPPicks-Blind-29462731626-FB20261225-A"}
+    BASE: ClassVar[dict] = {**PRODUCT, "sub_id": "STPPicks-Blind-29462731626-FB20261225-A"}
 
     def test_non_reel_pack_unaffected(self, tmp_path):
         pack = _make_pack(tmp_path, "2026-12-25_1200-x", self.BASE)

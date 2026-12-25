@@ -60,7 +60,7 @@ class NotifyTests(unittest.TestCase):
     def test_success_skips_mac(self):
         resp = MagicMock(status=200)
         resp.__enter__.return_value = resp
-        env = lambda k, *a: "topic" if k == "NTFY_TOPIC" else ""  # noqa: E731
+        env = lambda k, *a: "topic" if k == "NTFY_TOPIC" else ""
         with patch.object(nt, "load_env_value", side_effect=env), \
                 patch.object(nt.urllib.request, "urlopen", return_value=resp), patch.object(nt, "notify_mac") as mac:
             nt.notify("t", "m")

@@ -30,7 +30,6 @@ Usage:
 import json
 import os
 import re
-import shutil
 import sys
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -39,17 +38,28 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.scrape import Product, download_images
-from scripts.product_type import infer_type_family, type_key
-from scripts.product_select import (
-    commission_gate_pass, first_sale_gate_pass, image_gen_risk_screen, normal_gate_pass, rank_products,
+from scripts.ab_variant import assign_variant
+from scripts.ab_variant import print_report as ab_print_report
+from scripts.prepare_assets import (
+    REF_NAME,
+    generate_sub_id_link,
+    make_ref_512,
+    queue_state,
+    shop_id_from_url,
+    write_skeleton,
 )
-from scripts.ab_variant import assign_variant, print_report as ab_print_report
+from scripts.product_select import (
+    ScoredProduct,
+    commission_gate_pass,
+    first_sale_gate_pass,
+    image_gen_risk_screen,
+    normal_gate_pass,
+    rank_products,
+)
+from scripts.product_type import infer_type_family, type_key
+from scripts.scrape import Product, download_images
 from scripts.sub_id import generate_sub_id_fields
 from scripts.verify_link import check_links_parallel
-from scripts.prepare_assets import (
-    REF_NAME, generate_sub_id_link, make_ref_512, queue_state, shop_id_from_url, write_skeleton,
-)
 
 HANDOFF_DIR = Path("output/.handoff")
 CANDIDATES_DIR = Path("output/research/02-candidates")
@@ -478,7 +488,7 @@ def shortlist(
     for p in eligible:
         p_family = infer_type_family(p.name)
 
-        def _similar(pn: str, pn_family: str) -> bool:
+        def _similar(pn: str, pn_family: str, p: Product = p, p_family: str = p_family) -> bool:
             # ทั้งคู่รู้ family และต่างกัน → ไม่ซ้ำ (กัน false positive เช่น "รองหม้อทอด" vs "หม้อไฟฟ้า")
             if p_family and pn_family and p_family != pn_family:
                 return False
@@ -493,7 +503,7 @@ def shortlist(
 
     now_dt = datetime.now(ZoneInfo("Asia/Bangkok"))
 
-    def _to_entry(sp: "ScoredProduct", rank: int) -> ShortlistEntry:  # type: ignore[name-defined]
+    def _to_entry(sp: ScoredProduct, rank: int) -> ShortlistEntry:
         scraped_at_str = str(getattr(sp.product, "scraped_at", "") or "")
         try:
             st = datetime.fromisoformat(scraped_at_str)
@@ -598,7 +608,7 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
     # Phase 2 (live): verify affiliate links — primaries first, then spare fallback
     t0 = _time.monotonic()
     primary_items = [(e.product, e.item_id) for e in sl.primaries]
-    spare_items = list((e.product, e.item_id) for e in sl.spares)
+    spare_items = [(e.product, e.item_id) for e in sl.spares]
 
     # ตรวจ primaries พร้อมกัน
     primary_links = [(p.affiliate_link, iid) for p, iid in primary_items]
@@ -686,7 +696,9 @@ def prepare(target_date: str, count: int = 2, mode: str = "normal", items: list[
         print(f"WARNING: only {verified_count} candidates verified (need {count})")
 
     # Phase 3: generate caption + sub_id สำหรับทุก entry
-    from scripts.auto_tune import hook_plan  # config/tune_active.json (ว่าง = ไม่มี target); ไม่กระทบการเลือกสินค้า
+    from scripts.auto_tune import (
+        hook_plan,  # config/tune_active.json (ว่าง = ไม่มี target); ไม่กระทบการเลือกสินค้า
+    )
     hook_targets = hook_plan(len(selected_entries), target.toordinal())
     products_data = []
     for i, (product, _iid, _result) in enumerate(selected_entries):
@@ -796,7 +808,8 @@ def assemble(handoff_path: str):
 
     for pd in handoff["products"]:
         output_dir = Path(pd["output_dir"])
-        from scripts.pack_layout import gen_dir as _pack_gen_dir, image_names as _pack_image_names
+        from scripts.pack_layout import gen_dir as _pack_gen_dir
+        from scripts.pack_layout import image_names as _pack_image_names
         gen_dir = _pack_gen_dir(output_dir)
 
         # หารูปที่ gen แล้ว — ใช้ canonical names ตาม T09-G
@@ -853,7 +866,7 @@ def _print_handoffs() -> None:
 
 def _print_candidates(today: str) -> None:
     """นับ candidate รายวัน + แจ้ง stale (วันผ่านแล้ว) และ orphan (ไม่มี product.json)"""
-    print(f"\n=== Candidates ===")
+    print("\n=== Candidates ===")
     if not CANDIDATES_DIR.exists():
         print("  (none)")
         return
@@ -896,7 +909,7 @@ def _print_qa_pending() -> None:
 
 
 def _print_ready() -> None:
-    print(f"\n=== Ready to Post ===")
+    print("\n=== Ready to Post ===")
     if not READY_DIR.exists():
         print("  (none)")
         return
@@ -923,7 +936,7 @@ def _print_reels() -> None:
 
 
 def _print_scheduled(today: str) -> None:
-    print(f"\n=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===")
+    print("\n=== Scheduled (ตั้งเวลาแล้ว รอโพสต์) ===")
     pkgs = (
         sorted(p for p in SCHEDULED_DIR.iterdir() if p.is_dir() and not p.name.startswith("."))
         if SCHEDULED_DIR.exists() else []
@@ -938,7 +951,7 @@ def _print_scheduled(today: str) -> None:
 
 
 def _print_published(limit: int = 6) -> None:
-    print(f"\n=== Published (recent) ===")
+    print("\n=== Published (recent) ===")
     if not PUBLISHED_DIR.exists():
         print("  (none)")
         return
@@ -952,13 +965,13 @@ def _print_pool() -> None:
     try:
         pool = _load_pool()
         available = [p for p in pool if p.item_id and p.item_id not in posted_ids]
-        print(f"\n=== Pool ===")
+        print("\n=== Pool ===")
         print(f"  Total in DB: {len(pool)}")
         print(f"  Already used: {len(posted_ids)}")
         print(f"  Available: {len(available)}")
     except Exception:
-        print(f"\n=== Pool ===")
-        print(f"  DB not available")
+        print("\n=== Pool ===")
+        print("  DB not available")
 
 
 def status():
@@ -997,7 +1010,7 @@ def run_qa(
     import json
     from pathlib import Path as _Path
 
-    from scripts.qa_assemble import DHASH_DEFAULT_THRESHOLD, run as qa_run
+    from scripts.qa_assemble import run as qa_run
 
     result, code = qa_run(
         _Path(source),
@@ -1106,8 +1119,8 @@ def run_lifecycle(args) -> int:
         rep = lifecycle.check_ready(READY_DIR, SCHEDULED_DIR, POST_TIMES, days=args.days,
                                     image_end=lifecycle.IMAGE_POSTS_END)
         # คลิป Reel (2-ready หรือ video candidate เดิม) — เตือนอย่างเดียว ไม่ทำให้ ok=false
-        from scripts.vss import video_candidate_for
         from scripts.reel_ready import check_reels
+        from scripts.vss import video_candidate_for
         reels = check_reels(list(rep["slots"]), rep["today"])
         rep["video"] = {d: reels["video"][d] or video_candidate_for(d, [READY_DIR, SCHEDULED_DIR]) for d in rep["slots"]}
         rep["shopee_caption_warnings"] = reels["warnings"]
@@ -1197,6 +1210,7 @@ def run_daily_shortlist(args) -> int:
     """shortlist ทุกวันที่ยังว่างใน today+1 .. today+days_ahead → shortlist-<date>.json + notify ให้ STP veto
     สินค้า/ประเภทไม่ซ้ำข้ามวัน; วันที่มี shortlist อยู่แล้วข้าม (ยกเว้น --force); ไม่ prepare เอง"""
     from datetime import timedelta
+
     from scripts import lifecycle
     today = datetime.now(ZoneInfo("Asia/Bangkok")).date()
     dates = [(today + timedelta(days=o)).isoformat() for o in range(1, args.days_ahead + 1)]

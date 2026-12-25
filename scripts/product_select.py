@@ -102,7 +102,7 @@ def normal_gate_pass(product: Product) -> tuple[bool, str]:
     return True, ""
 
 
-_MULTI_UNIT_RE = re.compile(r"(\d{1,3})\s*(?:ชิ้น|อัน|คู่|ชุด|pcs|pieces)|(?<![\w.])(?:x|×)\s*(\d{1,3})\b", re.I)
+_MULTI_UNIT_RE = re.compile(r"(\d{1,3})\s*(?:ชิ้น|อัน|คู่|ชุด|pcs|pieces)|(?<![\w.])(?:x|×)\s*(\d{1,3})\b", re.IGNORECASE)
 
 
 def image_gen_risk_screen(product: "Product") -> tuple[str, str]:

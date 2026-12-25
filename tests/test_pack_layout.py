@@ -3,13 +3,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts import pack_layout as pl
 from scripts import drive_sync, review_sheet, video_flow
+from scripts import pack_layout as pl
 from scripts.brief import BA_BRIEF_TEMPLATE, BRIEF_TEMPLATE, render_markdown
 
 BA = ("1-problem.png", "2-product.png", "3-in-use.png", "4-result.png")
@@ -49,9 +50,8 @@ class LayoutOfTest(unittest.TestCase):
             self.assertEqual(pl.layout_of(pack_with(Path(t), product={}, post={"layout": "ba-v1"})), "ba-v1")
 
     def test_unknown_layout_raises(self):
-        with tempfile.TemporaryDirectory() as t:
-            with self.assertRaises(ValueError):
-                pl.layout_of(pack_with(Path(t), product={"layout": "v9"}))
+        with tempfile.TemporaryDirectory() as t, self.assertRaises(ValueError):
+            pl.layout_of(pack_with(Path(t), product={"layout": "v9"}))
 
 
 class ResolverTest(unittest.TestCase):
@@ -123,7 +123,7 @@ class BaV1ConsumersTest(unittest.TestCase):
 
 
 class BriefProvenanceTest(unittest.TestCase):
-    BRIEF = {**BRIEF_TEMPLATE, "product": "a pan", "scene": "on a counter", "grounding": "wooden counter",
+    BRIEF: ClassVar[dict] = {**BRIEF_TEMPLATE, "product": "a pan", "scene": "on a counter", "grounding": "wooden counter",
              "shots": {"hero": "h", "close_up": "c", "wide_angle": "w", "context": "hand holds it"}}
 
     def test_legacy_provenance_uses_generated(self):

@@ -15,7 +15,12 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.brief import BA_EDIT1_TEMPLATE, BRIEF_TEMPLATE, brief_layout, validate_brief
+from scripts.brief import (
+    BA_EDIT1_TEMPLATE,
+    BRIEF_TEMPLATE,
+    brief_layout,
+    validate_brief,
+)
 from scripts.caption_lint import lint_caption
 from scripts.offer_evidence import link_problem
 from scripts.pack_layout import LEGACY_IMAGE_NAMES, default_layout, gen_dir, image_names
@@ -162,6 +167,7 @@ def record_offer_check(pkg: Path, *, mode: str, variant: str, variant_price: flo
     """STP ตรวจ offer สดแล้วบันทึกหลักฐานลง product.json; ค่าคอมต่อออเดอร์คำนวณจากราคา x อัตราคอมสด"""
     from datetime import datetime
     from zoneinfo import ZoneInfo
+
     from scripts.offer_evidence import MODES
     if mode not in MODES:
         raise ValueError(f"mode ต้องเป็น {MODES}")
@@ -192,7 +198,6 @@ def queue_state(pkg: Path) -> dict:
             return {}
 
     product = _json("product.json")
-    dest = product.get("affiliate_link_destination_check") or {}
     caption_path = pkg / "caption.txt"
     caption_ok = caption_path.exists() and not lint_caption(
         caption_path.read_text(encoding="utf-8").rstrip("\r\n"), product.get("affiliate_link")

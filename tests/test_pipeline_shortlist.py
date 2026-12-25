@@ -21,7 +21,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts import pipeline, verify_link
 from scripts.scrape import Product
 
-
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
@@ -351,6 +350,7 @@ _ab_patch = None
 def setUpModule():
     global _ab_patch
     from unittest import mock as _m
+
     from scripts import pipeline as _p
     _ab_patch = _m.patch.object(_p, "assign_variant", lambda item_id, **kw: "A")
     _ab_patch.start()

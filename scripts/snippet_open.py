@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AFFILIATE_URL = "https://affiliate.shopee.co.th/offer/product_offer"
-_PBCOPY_RE = re.compile(r"^pbcopy < (.+)$", re.M)
+_PBCOPY_RE = re.compile(r"^pbcopy < (.+)$", re.MULTILINE)
 COOKIE_SOON_DAYS = 4  # เตือนก่อน doctor WARN (5 วัน) หนึ่งวัน
 
 
@@ -45,7 +45,7 @@ def main() -> int:
     a = ap.parse_args()
     cmd = ["--packs", "--scrape"] if a.scrape else ["--week", str(a.days)]
     r = subprocess.run([sys.executable, "scripts/offer_snippet.py", *cmd],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True, text=True, check=False)
     sys.stderr.write(r.stderr)
     if r.returncode != 0:
         return r.returncode

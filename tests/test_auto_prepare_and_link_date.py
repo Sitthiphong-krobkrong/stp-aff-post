@@ -2,13 +2,13 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 from zoneinfo import ZoneInfo
 
-from scripts import auto_pick, offer_evidence, pipeline, verify_link
+from scripts import offer_evidence, pipeline, verify_link
 from scripts.verify_link import ErrorKind, LinkCheckResult, check_links_parallel
 
 TZ = ZoneInfo("Asia/Bangkok")
@@ -61,7 +61,7 @@ class AutoPrepareTest(unittest.TestCase):
 
     def test_retry_after_blocked_then_success(self):
         self._run({"prepare_status": "blocked", "products": []})
-        rc, d = self._run({"prepare_status": "ok", "products": [{"affiliate_link_destination_check": {"matched": True}}]})
+        _rc, d = self._run({"prepare_status": "ok", "products": [{"affiliate_link_destination_check": {"matched": True}}]})
         self.assertEqual((d["status"], d["prepare_attempts"]), ("prepared", 2))
 
 

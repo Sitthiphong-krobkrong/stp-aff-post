@@ -3,7 +3,8 @@
 import json
 from datetime import datetime
 
-from scripts import auto_tune, weekly_report as wr
+from scripts import auto_tune
+from scripts import weekly_report as wr
 from scripts.analysis.fb_insights import build_row
 
 NOW = datetime(2026, 12, 21, 12, 0, tzinfo=wr.TZ)

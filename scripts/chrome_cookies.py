@@ -136,7 +136,7 @@ def main() -> int:
     if missing:
         print("WARNING: ขาด cookie สำคัญ — login Shopee Affiliate ใน Chrome profile นี้ก่อน", file=sys.stderr)
     if args.check:
-        return subprocess.run([sys.executable, "scripts/pipeline.py", "check-ready", "--check-cookie"]).returncode
+        return subprocess.run([sys.executable, "scripts/pipeline.py", "check-ready", "--check-cookie"], check=False).returncode
     return 1 if missing else 0
 
 

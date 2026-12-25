@@ -28,7 +28,7 @@ STAGES: dict[str, tuple[str, ...]] = {
 }
 ALIASES = {"image": "brief", "report": "schedule", "publish": "schedule", "sourcing": "select"}
 CORE = "rules/core.md"
-_FRONT_RE = re.compile(r"\A---\n.*?\n---\n", re.S)
+_FRONT_RE = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 
 
 def _read(rel: str, root: Path) -> str:
@@ -52,9 +52,9 @@ def bundle(stage: str, root: Path = ROOT) -> str:
 def sizes(root: Path = ROOT) -> dict[str, dict]:
     """ขนาดต่อ stage (ตัวอักษร) — ประมาณ token ไทย ~ chars/2 (หยาบ ใช้เทียบกันเท่านั้น)"""
     out = {}
-    for key in STAGES:
+    for key, files in STAGES.items():
         chars = len(bundle(key, root))
-        out[key] = {"files": [CORE, *STAGES[key]], "chars": chars, "approx_tokens": chars // 2}
+        out[key] = {"files": [CORE, *files], "chars": chars, "approx_tokens": chars // 2}
     return out
 
 

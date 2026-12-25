@@ -1,11 +1,10 @@
 import functools
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts import fb_post, gen_images, pipeline, prepare_assets
+from scripts import fb_post, pipeline
 from scripts.db.sqlite_repo import SQLiteProductRepository
 from scripts.scraper import Product
 

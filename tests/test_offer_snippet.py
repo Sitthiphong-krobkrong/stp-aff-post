@@ -20,7 +20,7 @@ class OfferSnippetTests(unittest.TestCase):
         cfg = offer_snippet.build_config(date(2026, 12, 16), [["1", "2", "X", "FB20261215"]],
                                          [["กรรไกร", "Scissors"]], [["9", "q"]], {"5"}, 4)
         js = offer_snippet.build_snippet(cfg)
-        m = re.search(r"/\*CFG\*/(.*?)/\*CFG\*/", js, re.S)
+        m = re.search(r"/\*CFG\*/(.*?)/\*CFG\*/", js, re.DOTALL)
         got = json.loads(m.group(1))
         self.assertEqual(got["link"]["sub4"], "FB20261216")
         self.assertEqual(got["link"]["top_n"], 4)

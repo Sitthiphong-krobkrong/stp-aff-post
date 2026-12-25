@@ -9,8 +9,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.product_select import (
+    MIN_COMMISSION_THB,
+    _parse_min_price,
+    commission_gate_pass,
+)
 from scripts.scrape import Product
-from scripts.product_select import MIN_COMMISSION_THB, _parse_min_price, commission_gate_pass
 
 
 def _product(price_range: str, commission_rate: float | None) -> Product:
@@ -57,7 +61,7 @@ class CommissionGateTests(unittest.TestCase):
     def test_exactly_threshold_passes(self):
         """100 THB × 10% = 10 THB → ผ่านพอดี (>= 10)"""
         p = _product("100", 10.0)
-        passed, reason = commission_gate_pass(p)
+        passed, _reason = commission_gate_pass(p)
         self.assertTrue(passed)
 
     def test_below_threshold_fails(self):

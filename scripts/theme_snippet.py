@@ -21,7 +21,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import offer_snippet
-from scripts.product_select import FIRST_SALE_FILTERS, _NON_EVERYDAY_PATH, _parse_min_price
+from scripts.product_select import (
+    _NON_EVERYDAY_PATH,
+    FIRST_SALE_FILTERS,
+    _parse_min_price,
+)
 from scripts.product_type import _CONFIG_PATH as TYPES_PATH
 from scripts.product_type import type_key
 
@@ -119,7 +123,6 @@ def main() -> int:
     ap.add_argument("--ids", help="item_id คั่นด้วย , (คัดมือ)")
     args = ap.parse_args()
 
-    from scripts import pipeline
     today = date.today()
     ids_out = offer_snippet._exclude_ids() | rejected_ids()
     names_out = excluded_names(_load_recent_types(today))

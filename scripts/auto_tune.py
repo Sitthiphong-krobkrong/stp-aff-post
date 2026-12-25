@@ -66,6 +66,7 @@ def classify_hook_type(hook: str) -> str:
 def collect(root: Path = ROOT, now: datetime | None = None, days: int = 60) -> list[dict]:
     """posts + views + real clicks ต่อโพสต์ (ใช้ logic เดียวกับ weekly_report)"""
     from datetime import timedelta
+
     from scripts import weekly_report as wr
     now = now or datetime.now(TZ)
     posts = wr.load_posts(root, now, days)
@@ -128,8 +129,8 @@ def pick_winner(posts: list[dict], key: str) -> dict:
         return {"winner": None, "reason": f"มี arm ที่ข้อมูลพอ {len(elig)} (ต้อง >=2: โพสต์>={MIN_POSTS}, views>={MIN_VIEWS}, คลิก>={MIN_CLICKS})",
                 "table": table}
     pb = p_best(elig)
-    for k in table:
-        table[k]["p_best"] = round(pb.get(k, 0.0), 3)
+    for k, arm in table.items():
+        arm["p_best"] = round(pb.get(k, 0.0), 3)
     w = max(pb, key=pb.get)
     runner = max((k for k in elig if k != w), key=lambda k: _rate(elig[k]["clicks"], elig[k]["views"]))
     rw, rr = _rate(elig[w]["clicks"], elig[w]["views"]), _rate(elig[runner]["clicks"], elig[runner]["views"])
@@ -262,9 +263,9 @@ def render(prop: dict) -> str:
     """ข้อความภาษาไทยสำหรับ report"""
     ev = prop["evidence"]
     L = ["## 6. Auto-tune (ข้อเสนอ — ยังไม่มีผลจนกว่า STP สั่ง apply)", "",
-         f"วิธี: click ต่อ view แบบ beta-binomial; เสนอเมื่อ arm ละ >= {MIN_POSTS} โพสต์/{MIN_VIEWS} views/{MIN_CLICKS} คลิก, "
+         (f"วิธี: click ต่อ view แบบ beta-binomial; เสนอเมื่อ arm ละ >= {MIN_POSTS} โพสต์/{MIN_VIEWS} views/{MIN_CLICKS} คลิก, "
          f"P(ดีที่สุด) >= {P_WIN:.0%}, lift >= {MIN_LIFT:.0%} และไม่ได้ชนะเพราะโพสต์เดียว; "
-         f"ขยับ weight ครั้งละไม่เกิน {MAX_STEP:.0%}, ทุก arm เหลือ >= {EXPLORE_FLOOR:.0%} (exploration)", ""]
+         f"ขยับ weight ครั้งละไม่เกิน {MAX_STEP:.0%}, ทุก arm เหลือ >= {EXPLORE_FLOOR:.0%} (exploration)"), ""]
     for title, e in (("hook type", ev["hook"]), ("slot เวลา", ev["slot"])):
         L.append(f"**{title}**: {e['reason']}")
         if e["table"]:

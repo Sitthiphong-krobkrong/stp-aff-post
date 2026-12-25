@@ -23,7 +23,6 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.ab_variant import parse_variant
 from scripts.product_type import type_key
 from scripts.sub_id import sub_id_problem
 
@@ -145,7 +144,9 @@ def validate_queue(root: Path = Path("."), today: date | None = None) -> list[Fi
                 out.append(Finding(FAIL, "video", f"{p.name}: Reels Sub ID {vproblem}"))
             elif not p.product.get("video_affiliate_link"):
                 out.append(Finding(FAIL, "video", f"{p.name}: มี video_sub_id แต่ไม่มี video_affiliate_link"))
-        from scripts.reel_caption import reel_link_problem   # pack ที่ตั้งใจทำ Reel ต้องไม่ค้าง {LINK_V} / ลิงก์ -V ว่าง
+        from scripts.reel_caption import (
+            reel_link_problem,  # pack ที่ตั้งใจทำ Reel ต้องไม่ค้าง {LINK_V} / ลิงก์ -V ว่าง
+        )
         reel_problem = reel_link_problem(p.path, p.product)
         if reel_problem:
             out.append(Finding(FAIL, "video", f"{p.name}: {reel_problem}"))

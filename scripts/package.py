@@ -79,5 +79,5 @@ def create_package(
 if __name__ == "__main__":
     import sys
 
-    print(f"Usage: import package.create_package() from Claude Code")
+    print("Usage: import package.create_package() from Claude Code")
     sys.exit(0)

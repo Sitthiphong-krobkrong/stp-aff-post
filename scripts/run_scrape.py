@@ -16,9 +16,9 @@ Scrape flow:
 import argparse
 import json
 import sys
-from zoneinfo import ZoneInfo
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -66,7 +66,7 @@ SCRAPE_STEPS = """
    - แสดงจำนวนสินค้าที่ scrape ได้
    - แสดง top สินค้าตาม commission / sales
    - พร้อมส่งต่อให้ SELECT step
-""".format(url=DASHBOARD_URL)
+"""
 
 
 def print_steps():
@@ -270,7 +270,7 @@ def main():
         print("  1. python3 scripts/pipeline.py status")
         print("  2. ใช้ข้อมูลใน DB/output/research/ หรือ Affiliate session แบบ headless/background เท่านั้น")
         print("  3. ถ้ามี JSON ที่เก็บไว้แล้ว ใช้ --import FILE; หากตรวจสดไม่ได้ให้บันทึก blocked")
-        print("")
+        print()
         print("Commands:")
         print("  --import FILE     Import JSON จาก bookmarklet")
         print("  --latest          แสดง scrape ล่าสุด")

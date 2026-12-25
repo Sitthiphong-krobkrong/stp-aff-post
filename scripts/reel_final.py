@@ -33,7 +33,7 @@ def stitch(start: Path, clip: Path, end: Path, out: Path, *, runner=subprocess.r
     """สร้าง out ผ่าน reel_edit (ต่อ + ปรับเสียง + โลโก้) ; ล้มเหลว = raise RuntimeError
     คลิปเดียว = รูป Start 2 วิ + คลิป + รูป End 2 วิ (ไม่ trim) ; shots 2 ช็อตขึ้นไป = ต่อช็อตตรงๆ ไม่ใส่รูปนิ่ง
     ตัดเวลาว่างรอบเสียงพูดเอง (trims ระบุทับได้) ; opacity None = เลือกเองตามความรกของมุมโลโก้"""
-    from scripts import reel_edit   # import ตอนเรียก: reel_edit เองก็ import ค่าคงที่จากไฟล์นี้
+    from scripts import reel_edit  # import ตอนเรียก: reel_edit เองก็ import ค่าคงที่จากไฟล์นี้
     if shots and len(shots) > 1:
         reel_edit.edit(list(shots), out, trims=trims, opacity=opacity, auto_trim=True, runner=runner)
     else:

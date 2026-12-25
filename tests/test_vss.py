@@ -3,7 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.vss import categorize, pick_daily, score_product, tier_of, video_candidate_for
+from scripts.vss import (
+    categorize,
+    pick_daily,
+    score_product,
+    tier_of,
+    video_candidate_for,
+)
 
 
 class VssTest(unittest.TestCase):

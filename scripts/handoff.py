@@ -32,7 +32,7 @@ MAX_BYTES = 8 * 1024  # ทุก session อ่านไฟล์นี้ ต�
 def _run(args: list[str], cwd: Path = ROOT, timeout: int = 60) -> str:
     """รันคำสั่ง read-only; ล้มเหลวคืนข้อความสั้น ๆ แทน exception"""
     try:
-        p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         return f"(unavailable: {exc.__class__.__name__})"
     out = (p.stdout or "").rstrip()
@@ -65,7 +65,7 @@ def tail_run_log(path: Path | None = None, n: int = 8) -> list[str]:
 
 def extract_manual(existing: str) -> str:
     """ดึงส่วน MANUAL เดิมเพื่อไม่ให้หายตอน regenerate"""
-    m = re.search(re.escape(M_START) + r"\n(.*?)\n?" + re.escape(M_END), existing, re.S)
+    m = re.search(re.escape(M_START) + r"\n(.*?)\n?" + re.escape(M_END), existing, re.DOTALL)
     return m.group(1).strip("\n") + "\n" if m else MANUAL_TEMPLATE
 
 

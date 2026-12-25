@@ -28,8 +28,8 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.callout_lint import lint_hook, lint_text, load_config
-from scripts.pack_layout import gen_dir, image_names
 from scripts.overlay import CalloutPlacementError
+from scripts.pack_layout import gen_dir, image_names
 from scripts.pre_qa import changed_region
 
 OPTIONS = "callout-options.json"
@@ -202,6 +202,7 @@ def make_options_preview(pkg: Path, tmp: Path | None = None, cell: int = 320) ->
 def apply_set(pkg: Path, label: str) -> dict:
     """เลือกชุด -> post.json image_callouts (วางข้อความอัตโนมัติแล้วเก็บ x/y จริง) + overlay -> annotated/"""
     from PIL import ImageFont  # noqa: F401  (overlay โหลดฟอนต์เอง)
+
     from scripts import overlay
     options = json.loads((pkg / OPTIONS).read_text(encoding="utf-8"))
     sets = _sets(options)

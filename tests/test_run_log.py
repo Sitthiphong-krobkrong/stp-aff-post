@@ -30,9 +30,9 @@ class RunLogTest(unittest.TestCase):
                 raise SystemExit(1)
 
             argv = ["x", "prepare", "--date", "2026-12-15", "--token=SECRET"]
-            with mock.patch.object(run_log, "LOG_PATH", log), mock.patch.object(sys, "argv", argv):
-                with self.assertRaises(SystemExit):
-                    run_log.run_logged("pipeline", fn)
+            with mock.patch.object(run_log, "LOG_PATH", log), mock.patch.object(sys, "argv", argv), \
+                    self.assertRaises(SystemExit):
+                run_log.run_logged("pipeline", fn)
             row = json.loads(log.read_text().splitlines()[0])
             self.assertEqual(row["status"], 1)
             self.assertEqual(row["tokens"], 0)

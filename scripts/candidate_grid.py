@@ -30,7 +30,7 @@ def fetch_image(url: str, timeout: int = 8) -> Image.Image | None:
         return None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - https only
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # https only
             return Image.open(io.BytesIO(r.read(5_000_000))).convert("RGB")
     except Exception:  # noqa: BLE001
         return None

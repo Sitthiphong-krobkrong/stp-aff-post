@@ -87,7 +87,7 @@ class CalloutSetsTests(unittest.TestCase):
     def test_hook_required_and_no_exact_price(self):
         opts = _options()
         del opts["A"]["hook"]
-        res, ap = self._run(opts)
+        res, _ap = self._run(opts)
         self.assertFalse(res["A"]["ok"])
         res, _ = self._run(_options("ไม่ถึง 300 บาท ได้ที่ใส่ผ้าครบมุม"))
         self.assertTrue(any("ราคา" in e for e in res["A"]["errors"]))

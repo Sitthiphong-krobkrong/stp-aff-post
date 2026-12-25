@@ -21,7 +21,7 @@ class PackStatusTests(unittest.TestCase):
         self.assertIn("offer_snippet.py --packs", r["cmd"])
 
     def test_caption_cmd_has_pack_path(self):
-        ok = dict(ref_512=True, sub_id_link=True, offer_live=True)
+        ok = {"ref_512": True, "sub_id_link": True, "offer_live": True}
         with mock.patch.object(pack_status, "queue_state", return_value=_st(**ok)):
             r = pack_status.pack_report(Path("output/ready-to-post/x"))
         self.assertEqual(r["owner"], "AI")
@@ -32,9 +32,8 @@ class PackStatusTests(unittest.TestCase):
             self.assertEqual(pack_status.pack_report(Path("p"))["stage"], "qa_overlay")
 
     def test_render_empty(self):
-        with tempfile.TemporaryDirectory() as t:
-            with mock.patch.object(pack_status, "pending_shortlists", return_value=[]):
-                self.assertIn("ไม่มี pack ค้าง", pack_status.render(Path(t)))
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(pack_status, "pending_shortlists", return_value=[]):
+            self.assertIn("ไม่มี pack ค้าง", pack_status.render(Path(t)))
 
 
 if __name__ == "__main__":

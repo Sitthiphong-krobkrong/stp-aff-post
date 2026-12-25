@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from offer_fixture import ok_words, valid_product, yesterday_iso
+
 from scripts import gen_images, prepare_assets, qa_assemble
 from scripts.offer_evidence import offer_problems
 

@@ -111,7 +111,7 @@ def run_claude(prompt: str, label: str, *, timeout: int | None = None) -> dict:
         argv += ["--tools", AI_TOOLSET]
     t0 = time.time()
     try:
-        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=timeout or AI_TIMEOUT_S)
+        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=timeout or AI_TIMEOUT_S, check=False)
     except (subprocess.TimeoutExpired, OSError) as exc:
         log_event(label, ok=False, error=type(exc).__name__, seconds=round(time.time() - t0))
         return {"ok": False, "error": type(exc).__name__}

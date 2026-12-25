@@ -24,14 +24,25 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.ab_variant import parse_variant  # noqa: E402
-from scripts.auto_tune import MIN_CLICKS, MIN_POSTS, MIN_VIEWS, classify_hook_type, p_best  # noqa: E402
-from scripts.weekly_report import classify_click, click_coverage, is_covered, load_clicks  # noqa: E402
+from scripts.ab_variant import parse_variant
+from scripts.auto_tune import (
+    MIN_CLICKS,
+    MIN_POSTS,
+    MIN_VIEWS,
+    classify_hook_type,
+    p_best,
+)
+from scripts.weekly_report import (
+    classify_click,
+    click_coverage,
+    is_covered,
+    load_clicks,
+)
 
 TZ = ZoneInfo("Asia/Bangkok")
 PKG_DIRS = (("output/ready-to-post", "ready"), ("output/scheduled", "scheduled"), ("output/published", "published"))
 _PKG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})-")
-_URL = re.compile(r"https?://\S+|\b(?:s\.shopee|shope\.ee|fb\.me)\S*", re.I)
+_URL = re.compile(r"https?://\S+|\b(?:s\.shopee|shope\.ee|fb\.me)\S*", re.IGNORECASE)
 _TOKEN = re.compile(r"\bEAA[A-Za-z0-9]{10,}|\b[A-Za-z0-9_\-]{40,}\b")
 _PATH = re.compile(r"(?:/Users|/home)/[^\s]+")
 JOBS = ("check-ready", "mark-published", "daily-report", "daily-shortlist", "auto-prepare", "import-reports", "weekly-report")

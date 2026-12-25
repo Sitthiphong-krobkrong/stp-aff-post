@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unittest.mock import MagicMock, patch
 
 from offer_fixture import ok_words, valid_product
+
 from scripts import gen_images
 from scripts.gen_images import ALBUM_SIZE, CANONICAL_NAMES, build_all_prompts
 

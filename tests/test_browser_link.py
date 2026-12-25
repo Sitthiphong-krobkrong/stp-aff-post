@@ -23,7 +23,7 @@ class BrowserLinkTest(unittest.TestCase):
         self.assertNotIn("__ITEMS__", js)
         for bad in ("SPC_EC", "SPC_ST", "Cookie:"):
             self.assertNotIn(bad, js)
-        line = [l for l in js.splitlines() if "const items" in l][0]
+        line = next(l for l in js.splitlines() if "const items" in l)
         items = json.loads(line.split("=", 1)[1].strip().rstrip(";"))
         self.assertTrue(items[0]["sub_id"].endswith("FB20261214"))
 

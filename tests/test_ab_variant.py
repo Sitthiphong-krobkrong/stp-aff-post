@@ -31,6 +31,7 @@ def test_report(tmp_path):
 
 def test_slot_variant_counterbalanced_daily(tmp_path):
     from datetime import date, timedelta
+
     from scripts.ab_variant import variant_for_slot
     d0 = date(2026, 12, 14)
     for n in range(6):

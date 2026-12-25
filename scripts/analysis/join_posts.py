@@ -1,7 +1,10 @@
 """join FB post list + packages + Shopee click report -> output/research/post_join.json (read-only, local)"""
-import csv, glob, json, re
+import csv
+import glob
+import json
+import re
 from datetime import datetime, timedelta
-from pathlib import Path
+
 
 def norm(s): return re.sub(r"\s+", "", s or "")
 fb = json.load(open("output/research/fb_posts_list.json"))

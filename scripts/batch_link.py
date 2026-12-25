@@ -175,8 +175,9 @@ def main() -> None:
 
     # Generate one link per item (separate calls for unique sub_ids per item)
     # Format: sub1=STPPicks | sub2=ProductSlug | sub3=item_id | sub4=FB{date}
-    from scripts.sub_id import generate_sub_id_fields
     from datetime import date as _date
+
+    from scripts.sub_id import generate_sub_id_fields
     post_date = _date(int(args.date[:4]), int(args.date[4:6]), int(args.date[6:8]))
 
     results: dict[str, str] = {}

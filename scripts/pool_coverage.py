@@ -11,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.product_select import first_sale_gate_pass  # noqa: E402
-from scripts.scrape import Product  # noqa: E402
+from scripts.product_select import first_sale_gate_pass
+from scripts.scrape import Product
 
 
 def to_product(p: dict) -> Product:

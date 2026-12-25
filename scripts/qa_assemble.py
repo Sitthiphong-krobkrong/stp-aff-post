@@ -15,9 +15,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from PIL import Image, UnidentifiedImageError
 
@@ -28,7 +26,6 @@ from scripts.caption_lint import lint_caption
 from scripts.combined_preview import build_grid
 from scripts.overlay import overlay_package
 from scripts.pack_layout import LEGACY_IMAGE_NAMES, gen_dir, image_names
-
 
 IMAGE_NAMES = LEGACY_IMAGE_NAMES  # legacy; ใช้ image_names(source) เมื่อมี pack
 OFFLINE_TEST_ROOT = Path("output/research/image-tests")
@@ -69,7 +66,7 @@ def _dhash(image: Image.Image, hash_size: int = 8) -> int:
 
 def _hamming_distance(h1: int, h2: int) -> int:
     """นับจำนวน bits ที่ต่างกันระหว่าง 2 hash"""
-    return bin(h1 ^ h2).count("1")
+    return (h1 ^ h2).bit_count()
 
 
 def _error(code: str, path: str, detail: str = "") -> dict:

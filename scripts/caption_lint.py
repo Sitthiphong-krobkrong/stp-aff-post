@@ -27,7 +27,7 @@ BANNED_PHRASES = (
     "ร้านระบุ", "ร้านบอก", "ร้านว่า",   # อ้างร้านแทนที่จะบอกสิ่งที่เห็น (STP 21 ธ.ค.)
 )
 # ห้ามระบุราคาเป๊ะ (ตัวเลข+บาท/฿) ใช้ช่วงคร่าวๆ เช่น "หลักร้อย" — regex เดียวกับ callout_lint
-PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.I)
+PRICE_RE = re.compile(r"\d[\d,.]*\s*(?:บาท|฿|baht|thb)|(?:ราคา|฿)\s*\d", re.IGNORECASE)
 
 HASHTAG_RE = re.compile(r"(?<!\S)#[^\s#]+")
 STYLE_LABEL_RE = re.compile(r"\[Style\s+[^\]]+\]", re.IGNORECASE)

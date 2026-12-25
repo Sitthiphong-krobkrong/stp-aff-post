@@ -27,8 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts import reel_analyze  # noqa: E402
-from scripts.reel_final import FPS, H, HOLD_S, TIMEOUT_S, W, _ffprobe  # noqa: E402
+from scripts import reel_analyze
+from scripts.reel_final import FPS, HOLD_S, TIMEOUT_S, H, W, _ffprobe
 
 LOGO = ROOT / "assets" / "images" / "logo" / "stp-picks-blue-transparent.png"
 LOGO_PX, LOGO_MARGIN = 110, 24      # STP อนุมัติ 24 ธ.ค.: ชิดมุมซ้ายบน
@@ -163,7 +163,7 @@ def build_measure_argv(segments: list[dict]) -> list[str]:
 
 def parse_measure(stderr: str) -> dict | None:
     """ดึงบล็อก JSON ของ loudnorm จาก stderr ; ไม่ครบ/ค่าไม่ใช่ตัวเลข (-inf = เงียบ) = None"""
-    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr or "", re.S)
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr or "", re.DOTALL)
     if not m:
         return None
     try:

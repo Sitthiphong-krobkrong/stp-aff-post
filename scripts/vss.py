@@ -14,10 +14,10 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, asdict
-from zoneinfo import ZoneInfo
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 WEIGHTS = {"visual": 0.25, "reference": 0.25, "consistency": 0.20, "lifestyle": 0.15, "independence": 0.15}
 

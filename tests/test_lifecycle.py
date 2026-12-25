@@ -136,9 +136,8 @@ class MarkScheduledTests(unittest.TestCase):
             self.assertTrue((ready / "pending-slot").exists())
 
     def test_invalid_date_raises(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ValueError):
-                lifecycle.mark_scheduled("12-12-2026", Path(tmp), Path(tmp) / "s")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
+            lifecycle.mark_scheduled("12-12-2026", Path(tmp), Path(tmp) / "s")
 
 
 class CheckReadyTests(unittest.TestCase):
@@ -171,7 +170,7 @@ class ImportReportsTests(unittest.TestCase):
             reports.mkdir()
             (reports / "a.csv").write_text("x\n1\n", encoding="utf-8")
             calls: list[str] = []
-            importer = lambda p: calls.append(Path(p).name)  # noqa: E731
+            importer = lambda p: calls.append(Path(p).name)
 
             res = lifecycle.import_new_reports(reports, state, importer=importer)
             self.assertEqual(res.moved, ["a.csv"])

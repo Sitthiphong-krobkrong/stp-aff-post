@@ -194,8 +194,8 @@ def build_ba(pack: Path) -> tuple[str, str, str]:
         tail,
     ])
     b = "\n".join([
-        "Create a photorealistic 10-second vertical 9:16 video in ONE continuous scene. Use image 1 as the exact FIRST FRAME and "
-        "image 4 as the exact LAST FRAME. Image 3 shows the middle of the action. Image 2 is only a detail reference for the product.",
+        ("Create a photorealistic 10-second vertical 9:16 video in ONE continuous scene. Use image 1 as the exact FIRST FRAME and "
+        "image 4 as the exact LAST FRAME. Image 3 shows the middle of the action. Image 2 is only a detail reference for the product."),
         "",
         "0-2s PROBLEM (image 1): " + problem + ". Camera almost still.",
         "2-8s ACTION (image 3): " + use + ". Direction: " + (direction or "ONE direction only") + ".",

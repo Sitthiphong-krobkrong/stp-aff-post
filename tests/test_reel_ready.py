@@ -4,8 +4,8 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta
 
-from scripts import weekly_report as wr
 from scripts import lifecycle
+from scripts import weekly_report as wr
 from scripts.caption_lint import lint_shopee_video
 from scripts.reel_ready import check_reels
 
@@ -112,7 +112,7 @@ def test_session_retries_get_only():
 def test_check_ready_imports_without_numpy():
     """launchd check-ready ใช้ python ที่ไม่มี numpy"""
     code = "import sys; sys.modules['numpy'] = None; import scripts.reel_ready, scripts.drive_sync"
-    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr
 
 

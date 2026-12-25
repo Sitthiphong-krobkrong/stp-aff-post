@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from offer_fixture import ok_words, valid_product
+
 from scripts import gen_images
 
 NAMES = ("1-problem.png", "2-product.png", "3-in-use.png", "4-result.png")

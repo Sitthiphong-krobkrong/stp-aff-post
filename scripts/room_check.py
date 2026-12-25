@@ -29,7 +29,7 @@ THRESHOLDS = {
     "warmth_gap": 20.0,     # mean(R-B) ต่างจาก median ของชุดเกินนี้ = แสง/สีผิด
 }
 _BINS = 4
-_PLATE_RE = re.compile(r"^\*\*room_plate:\*\* (\S+\.png)\s*$", re.M)
+_PLATE_RE = re.compile(r"^\*\*room_plate:\*\* (\S+\.png)\s*$", re.MULTILINE)
 
 
 def features(path: Path) -> dict:

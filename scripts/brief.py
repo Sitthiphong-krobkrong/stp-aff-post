@@ -48,20 +48,20 @@ SHOTS = (
     ("close_up", "02-close-up.png", "02-close-up", "camera SUBSTANTIALLY closer than 01-hero"),
     ("wide_angle", "03-wide-angle.png", "03-wide-angle", "camera NOTICEABLY farther back than 01-hero"),
     ("context", "04-context.png", "04-context",
-     "hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
+     ("hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
      "product at TRUE real-life size relative to the hand (check against the reference), relaxed natural grip with "
      "anatomically correct fingers, the motion exactly as the product is really used (correct angle, direction and contact "
-     "point), same light direction and color temperature as 01-hero, no posed or advertising-style hands"),
+     "point), same light direction and color temperature as 01-hero, no posed or advertising-style hands")),
 )
 
 # layout ba-v1 (docs/plans/before-after-flow.md ข้อ 3 P1): wave 1 gen-from-ref (product, in_use); wave 2 edit จากรูป wave 1 (problem, result)
 BA_SHOTS = (
     ("product", "2-product.png", "2-product", "medium shot, product alone and centered"),
     ("in_use", "3-in-use.png", "3-in-use",
-     "hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
+     ("hand and forearm only, NO face, NO full person; candid smartphone snapshot of a real person mid-use in a lived-in Thai home, "
      "product at TRUE real-life size relative to the hand (check against the reference), relaxed natural grip with "
      "anatomically correct fingers, the motion exactly as the product is really used (correct angle, direction and contact "
-     "point), same light direction and color temperature as 2-product, no posed or advertising-style hands"),
+     "point), same light direction and color temperature as 2-product, no posed or advertising-style hands")),
 )
 BA_EDIT_SHOTS = (
     ("problem", "1-problem.png", "1-problem"),
@@ -133,7 +133,7 @@ BA_EDIT1_TEMPLATE = {
 }
 
 _PERCENT_RE = re.compile(r"\d+\s*%")
-_HAND_RE = re.compile(r"\b(hand|hands|forearm|arm|fingers|wrist)\b", re.I)
+_HAND_RE = re.compile(r"\b(hand|hands|forearm|arm|fingers|wrist)\b", re.IGNORECASE)
 
 
 def resolve_room(brief: dict, product_type: str = "") -> str:
@@ -316,8 +316,8 @@ def build_edit1_prompt(brief: dict, key: str, room: str = "") -> str:
             scene.insert(1, f"Home setting: {scene_lock(room)}")
         scene += [f"Show the situation BEFORE the product is used: {brief['shots']['problem'].strip().rstrip('.')}.",
                   f"The image must make this everyday situation (Thai hook) obvious at a glance, as a real moment and not a staged setup: \"{brief['hook'].strip()}\".",
-                  f"The product ({brief['product'].strip().rstrip('.')}) is used for: {brief['used_for'].strip().rstrip('.')}. "
-                  "The product itself is NOT visible in this image.",
+                  (f"The product ({brief['product'].strip().rstrip('.')}) is used for: {brief['used_for'].strip().rstrip('.')}. "
+                  "The product itself is NOT visible in this image."),
                   f"Camera: {CAMERA_BLOCK}.", f"Negatives: {NEGATIVE_BLOCK}."]
         return " ".join(scene)
     _k, file_name, role = next(s for s in EDIT1_SHOTS if s[0] == key)
@@ -357,8 +357,8 @@ def build_prompt(brief: dict, key: str, room: str = "", plate: str = "") -> str:
         negatives = NEGATIVE_BLOCK
     parts = [
         f"Create one square 1:1 Authentic Commercial UGC smartphone photo for {file_name}, role {role}.",
-        f"Use attached {REF_PATH} as the sole source of product truth for shape, color and material; "
-        "ignore listing marketing graphics, claims, background and composition.",
+        (f"Use attached {REF_PATH} as the sole source of product truth for shape, color and material; "
+        "ignore listing marketing graphics, claims, background and composition."),
         f"Product truth: {brief['product'].strip()}",
         scene_text,
         f"Product rests firmly on {brief['grounding'].strip()} with visible contact and a soft shadow.",
@@ -432,7 +432,7 @@ def render_markdown(brief: dict, product: dict, today: str | None = None) -> str
     return "\n".join(lines) + "\n"
 
 
-_ROOM_PLATE_RE = re.compile(r"^\*\*room_plate:\*\* (\S+\.png)\s*$", re.M)
+_ROOM_PLATE_RE = re.compile(r"^\*\*room_plate:\*\* (\S+\.png)\s*$", re.MULTILINE)
 
 
 def parse_room_plate(markdown: str) -> str:
@@ -441,7 +441,7 @@ def parse_room_plate(markdown: str) -> str:
     return m.group(1) if m else ""
 
 
-_PROMPT_BLOCK_RE = re.compile(r"^### (\S+\.png)\s*\n+```text\n(.*?)\n```", re.M | re.S)
+_PROMPT_BLOCK_RE = re.compile(r"^### (\S+\.png)\s*\n+```text\n(.*?)\n```", re.MULTILINE | re.DOTALL)
 
 
 def parse_final_prompts(markdown: str) -> dict[str, str]:

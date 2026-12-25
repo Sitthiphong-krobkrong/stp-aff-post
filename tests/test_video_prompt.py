@@ -62,7 +62,9 @@ def test_packs_for_date(tmp_path):
 
 def test_ba_reel_prompt_uses_text_free_start_end_and_direction(tmp_path, monkeypatch):
     import json
+
     from PIL import Image
+
     from scripts import video_prompt as vp
     monkeypatch.setattr(vp, "HANDOFF", tmp_path / "handoff")
     pk = tmp_path / "2026-12-25_1200-blind"

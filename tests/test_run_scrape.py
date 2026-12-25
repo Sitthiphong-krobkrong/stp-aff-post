@@ -113,11 +113,8 @@ class SessionStatusTests(unittest.TestCase):
 
     def test_check_session_playwright_missing_returns_error_json(self):
         """ถ้า playwright ไม่ได้ติดตั้ง ต้องได้ session_status=playwright_not_installed"""
-        import io
-        import contextlib
         from unittest.mock import patch as _patch
 
-        stdout_capture = io.StringIO()
         # mock importlib.import_module ให้ scraper raise ImportError
         with _patch("builtins.__import__", side_effect=ImportError("no playwright")):
             # simulate the check-session branch from main()

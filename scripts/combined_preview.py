@@ -15,7 +15,6 @@ from pathlib import Path
 
 from PIL import Image
 
-
 GRID_GAP_RATIO = 8 / 1254
 WHITE = (255, 255, 255)
 

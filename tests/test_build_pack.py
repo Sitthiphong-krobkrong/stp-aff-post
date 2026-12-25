@@ -68,7 +68,7 @@ def test_caption_fail_stops_before_gen(env, monkeypatch):
 
 
 def test_scheduled_pack_is_not_touched(env, monkeypatch):
-    pack, calls, tmp = env
+    pack, _calls, tmp = env
     (pack / "post.json").write_text(json.dumps({"fb_scheduled": {"photos": "123"}}), encoding="utf-8")
     monkeypatch.setattr(bp.caption_lint, "lint_package", lambda *a, **k: pytest.fail("ห้ามแตะ"))
     res = bp.build([pack], sheet=tmp / "s.jpg")

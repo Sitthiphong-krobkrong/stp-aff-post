@@ -49,7 +49,7 @@ _COL_NET_COMMISSION = (
     "ค่าคอมมิชชั่นสุทธิของ affiliate(฿)", "ค่าคอมมิชชันสุทธิ", "ค่าคอมมิชชั่นสุทธิ",
     "affiliate net commission(฿)", "net commission", "commission_thb", "คอมมิชชัน", "commission",
 )
-_SUB_ID_FIELD_RE = re.compile(r"^sub[_ ]?id ?([1-5])$", re.I)
+_SUB_ID_FIELD_RE = re.compile(r"^sub[_ ]?id ?([1-5])$", re.IGNORECASE)
 _CANCELLED = ("ยกเลิก", "cancel", "invalid", "ไม่สำเร็จ")
 
 
@@ -164,7 +164,6 @@ def import_csv(csv_path: str, show_columns: bool = False, rebuild: bool = False)
 
         col_item = _find_col(headers, _COL_ITEM_ID)
         col_sub = _find_col(headers, _COL_SUB_ID)
-        has_sub_fields = any(_SUB_ID_FIELD_RE.match(h.strip()) for h in headers)
         col_order = _find_col(headers, _COL_ORDER_ID)
         col_click_id = _find_col(headers, _COL_CLICK_ID)
         col_ref = _find_col(headers, _COL_REFERRER)

@@ -7,7 +7,7 @@ import sys
 import unittest
 import urllib.error
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -15,7 +15,12 @@ import json
 import tempfile
 
 from scripts import verify_link
-from scripts.verify_link import ErrorKind, LinkCheckResult, _is_login_challenge, check_link, check_links_parallel
+from scripts.verify_link import (
+    ErrorKind,
+    _is_login_challenge,
+    check_link,
+    check_links_parallel,
+)
 
 
 def _hop(*locations):
@@ -115,7 +120,7 @@ class TransientRetryTests(unittest.TestCase):
             mock_open.side_effect = urllib.error.HTTPError(
                 "https://shp.ee/x", 404, "Not Found", {}, None
             )
-            result = check_link("https://shp.ee/x", "12345", retries=2)
+            check_link("https://shp.ee/x", "12345", retries=2)
         self.assertEqual(mock_open.call_count, 1)  # ไม่ retry
 
 

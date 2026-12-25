@@ -317,8 +317,8 @@ def _video_section(posts: list[dict], clicks: list[dict], orders: dict | None, n
     if reels:
         per_click = f"{credits / vclicks:,.0f}" if vclicks else "-"
         per_order = f"{credits / ord_by['V']:,.0f}" if ord_by["V"] else "-"
-        L += ["", f"ต้นทุนวิดีโอ: {len(reels)} คลิป x ~{credits / len(reels):.0f} = **{credits:,.0f} Flow credits** | "
-              f"credits ต่อคลิก {per_click} | credits ต่อ order {per_order}",
+        L += ["", (f"ต้นทุนวิดีโอ: {len(reels)} คลิป x ~{credits / len(reels):.0f} = **{credits:,.0f} Flow credits** | "
+              f"credits ต่อคลิก {per_click} | credits ต่อ order {per_order}"),
               "(sample เล็ก อ่านเป็นทิศทาง; คลิกต่อคลิปวิดีโอเทียบกับรูปได้หยาบๆ เพราะ reach คนละแบบ)"]
     else:
         L += ["", "(ยังไม่มี Reels ที่ตั้งเวลาด้วยลิงก์ -V ในช่วงนี้)"]
@@ -364,8 +364,8 @@ def build(posts: list[dict], clicks: list[dict], insights: dict, perf: dict, exc
     start = (now - timedelta(days=days)).strftime("%d %b")
     L = [f"# STP Picks — {title} ({start} - {now.strftime('%d %b %Y')})", "",
          f"> sample: **{len(posts)} โพสต์**, {total} — เล็กมาก อ่านเป็นทิศทาง ไม่ใช่ข้อสรุป (ไม่ได้ทดสอบ significance)",
-         f"> คลิกแยกประเภท: คนอื่น(FB หลังโพสต์) **{kinds['real']}** | ก่อนโพสต์ {kinds['pre']} | referrer อื่น/ไม่มี pack {kinds['other']} | ช่วงที่ STP ระบุเอง {kinds['self']}"
-         " — ตารางด้านล่างนับเฉพาะ \"คนอื่น\"; ไม่มี IP/device จึงเป็น heuristic ไม่ใช่ข้อเท็จจริง", ""]
+         (f"> คลิกแยกประเภท: คนอื่น(FB หลังโพสต์) **{kinds['real']}** | ก่อนโพสต์ {kinds['pre']} | referrer อื่น/ไม่มี pack {kinds['other']} | ช่วงที่ STP ระบุเอง {kinds['self']}"
+         " — ตารางด้านล่างนับเฉพาะ \"คนอื่น\"; ไม่มี IP/device จึงเป็น heuristic ไม่ใช่ข้อเท็จจริง"), ""]
     if total == NA:
         del L[-2]  # ไม่มีข้อมูลเลย ไม่แสดงตารางสรุปประเภทที่เป็น 0
     if missing:

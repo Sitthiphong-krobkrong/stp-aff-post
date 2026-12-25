@@ -13,21 +13,29 @@ import json
 import os
 import re
 import signal
-import threading
-from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.brief import (BA_SHOTS, BA_WAVE2, EDIT1_BASE_FILE, EDIT1_FIRST, REF_PATH, is_edit_from_1,
-                           parse_final_prompts, parse_room_plate)
+from scripts.brief import (
+    BA_SHOTS,
+    BA_WAVE2,
+    EDIT1_BASE_FILE,
+    EDIT1_FIRST,
+    REF_PATH,
+    is_edit_from_1,
+    parse_final_prompts,
+    parse_room_plate,
+)
 from scripts.offer_evidence import offer_problems
-from scripts.release_gate import approved_words, words_problem
 from scripts.pack_layout import BA_V1, gen_dir, image_names, layout_of
+from scripts.release_gate import approved_words, words_problem
 from scripts.run_log import add_tokens, parse_codex_tokens
 
 ALBUM_SIZE = 4  # 4 UGC images ต่อ 1 post
@@ -200,8 +208,8 @@ def codex_command(output_dir: Path, items: list[dict]) -> list[str]:
     plate = next((it.get("room_plate") for it in items if it.get("room_plate")), "")
     plate_note = (f" Also attach the room plate ({plate}) to EVERY call as the environment reference." if plate else "")
     lines = [
-        f"{GEN_PREAMBLE}Use image_gen with the attached reference ({REF_PATH}).{plate_note} Send each prompt verbatim, unedited. "
-        f"Save to the exact output path. Touch no other files. Reply per path: OK, or FAIL with the exact reason.{_pack_note(output_dir)}",
+        (f"{GEN_PREAMBLE}Use image_gen with the attached reference ({REF_PATH}).{plate_note} Send each prompt verbatim, unedited. "
+        f"Save to the exact output path. Touch no other files. Reply per path: OK, or FAIL with the exact reason.{_pack_note(output_dir)}"),
     ]
     for it in items:
         lines += ["", f"OUTPUT: {it['output_path']}", "PROMPT:", it["prompt"]]
@@ -317,11 +325,11 @@ def _gen_one(out: Path, item: dict, runner, timeout: int, retries: int, hangs: "
         print(f"[gen] FAIL {target.name} attempt {attempt}/{retries + 1} exit={code}\n"
               f"      codex last message: {reason or '(none)'}\n"
               f"      stderr tail: {redact(_tail(err_text)) or '(none)'}", file=sys.stderr)
-        if code != "TimeoutExpired" and last_msg and refusals is not None:
-            if refusals.add(refusal_key(last_msg)) >= refusals.limit > 0:
-                print(f"[gen] STOP {target.name}: เหตุผลเดียวกันครบ {refusals.limit} ครั้ง ไม่ retry", file=sys.stderr)
-                code = "aborted_refusal"
-                break
+        if (code != "TimeoutExpired" and last_msg and refusals is not None
+                and refusals.add(refusal_key(last_msg)) >= refusals.limit > 0):
+            print(f"[gen] STOP {target.name}: เหตุผลเดียวกันครบ {refusals.limit} ครั้ง ไม่ retry", file=sys.stderr)
+            code = "aborted_refusal"
+            break
         if attempt <= retries:
             print(f"[gen] RETRY {target.name} (attempt {attempt + 1}/{retries + 1})", file=sys.stderr)
     return {"output_path": item["output_path"], "exists": target.exists(), "codex_exit": code,
@@ -357,7 +365,7 @@ def run_codex(prompts: list[dict], runner=_run_killable, timeout: int | None = N
         for wave in sorted({j[1].get("wave", 1) for j in jobs}):
             idx = [i for i, j in enumerate(jobs) if j[1].get("wave", 1) == wave]
             tmo = edit_timeout if wave > 1 else timeout
-            done = pool.map(lambda i: _gen_one(jobs[i][0], jobs[i][1], runner, tmo, retries, hangs, refusals), idx)
+            done = pool.map(lambda i, tmo=tmo: _gen_one(jobs[i][0], jobs[i][1], runner, tmo, retries, hangs, refusals), idx)
             for i, r in zip(idx, done):
                 results[i] = r
     for r in results:

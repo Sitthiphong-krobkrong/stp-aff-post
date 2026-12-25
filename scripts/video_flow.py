@@ -33,7 +33,7 @@ MAX_TEXT = 48  # ตัวอักษรต่อบรรทัดบนจอ
 def master_prompt(universal: Path = UNIVERSAL) -> str:
     """ดึงบล็อก Universal Master Prompt (section 3) ทั้งชุดแบบไม่แก้"""
     text = universal.read_text(encoding="utf-8")
-    m = re.search(r"## 3\. Universal Master Prompt\s*\n(.*?)\n## 4\.", text, re.S)
+    m = re.search(r"## 3\. Universal Master Prompt\s*\n(.*?)\n## 4\.", text, re.DOTALL)
     if not m:
         raise ValueError("ไม่พบ section 3 ใน UNIVERSAL_VIDEO_PROMPT.md")
     return m.group(1).strip()

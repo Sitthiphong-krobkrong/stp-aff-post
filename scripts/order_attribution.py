@@ -191,8 +191,8 @@ def summarize(orders: dict) -> dict:
 
 def render(orders: dict) -> str:
     s = summarize(orders)
-    L = [f"orders: organic {s['organic']} | non-organic {s['excluded']} | ยกเลิก {s['cancelled']} | "
-         f"ค่าคอม organic ฿{s['commission_thb']:,.2f}"]
+    L = [(f"orders: organic {s['organic']} | non-organic {s['excluded']} | ยกเลิก {s['cancelled']} | "
+         f"ค่าคอม organic ฿{s['commission_thb']:,.2f}")]
     for v, e in sorted(s["by_variant"].items()):
         L.append(f"  variant {v}: {e['orders']} order, ฿{e['commission_thb']:,.2f}")
     for k, e in sorted(s["by_pack"].items()):

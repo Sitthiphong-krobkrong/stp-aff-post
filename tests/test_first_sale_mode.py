@@ -8,7 +8,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.scrape import Product
 from scripts.product_select import (
     FIRST_SALE_FILTERS,
     MIN_COMMISSION_THB,
@@ -17,6 +16,7 @@ from scripts.product_select import (
     rank_products,
     score_product_first_sale,
 )
+from scripts.scrape import Product
 
 
 def _product(
@@ -87,7 +87,7 @@ class FirstSaleGateTests(unittest.TestCase):
     def test_commission_exactly_5_thb_passes(self):
         # 100 × 5% = 5.0 THB >= 5
         p = _product("100", 5.0, 4.9, 50, 6000)
-        passed, reason = first_sale_gate_pass(p)
+        passed, _reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
 
     def test_missing_rating_fails(self):
@@ -104,7 +104,7 @@ class FirstSaleGateTests(unittest.TestCase):
 
     def test_rating_exactly_48_passes(self):
         p = _product("150", 8.0, 4.8, 50, 6000)
-        passed, reason = first_sale_gate_pass(p)
+        passed, _reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
 
     def test_missing_sales_count_fails(self):
@@ -121,7 +121,7 @@ class FirstSaleGateTests(unittest.TestCase):
 
     def test_sales_exactly_5000_passes(self):
         p = _product("150", 8.0, 4.9, 50, 5000)
-        passed, reason = first_sale_gate_pass(p)
+        passed, _reason = first_sale_gate_pass(p)
         self.assertTrue(passed)
 
     def test_price_400_passes(self):

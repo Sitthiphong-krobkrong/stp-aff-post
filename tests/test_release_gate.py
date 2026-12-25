@@ -6,9 +6,10 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 import pytest
-
 from offer_fixture import valid_product
-from scripts import fb_post, gen_images, release_gate as rg
+
+from scripts import fb_post, gen_images
+from scripts import release_gate as rg
 from scripts.pack_layout import image_names
 
 LINES = ["แดดส่องเข้าห้อง", "ม่านกันแสง", "ดึงปิดง่าย", "นอนต่อได้"]

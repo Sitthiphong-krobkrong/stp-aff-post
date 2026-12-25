@@ -17,8 +17,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.db.sqlite_repo import DEFAULT_DB_PATH, SQLiteProductRepository  # noqa: E402
-from scripts.product_type import infer_type_family, normalize_product_type  # noqa: E402
+from scripts.db.sqlite_repo import (
+    DEFAULT_DB_PATH,
+    SQLiteProductRepository,
+)
+from scripts.product_type import infer_type_family, normalize_product_type
 
 PUBLISHED_INDEX = Path("output/published_index.json")
 

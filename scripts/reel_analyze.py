@@ -25,7 +25,7 @@ _TIMEOUT_S = 120
 
 
 def _run(argv: list[str]) -> bytes:
-    proc = subprocess.run(argv, capture_output=True, timeout=_TIMEOUT_S)
+    proc = subprocess.run(argv, capture_output=True, timeout=_TIMEOUT_S, check=False)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or b"").decode("utf-8", "replace")[-160:])
     return proc.stdout

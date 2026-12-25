@@ -9,7 +9,6 @@ from PIL import Image
 
 from scripts import qa_assemble
 
-
 SNAPSHOT = Path(__file__).resolve().parent / "fixtures/T01-A/test-package"
 REAL_FIXTURE = Path(__file__).resolve().parent.parent / "output/research/image-tests/T01-A-2026-12-05-kades"
 
@@ -353,7 +352,7 @@ class DHashTests(unittest.TestCase):
                 Image.new("RGB", (32, 32), (100, 50, 30)).save(source / "original" / name)
             output_root = root / "image-tests"
             with patch.object(qa_assemble, "OFFLINE_TEST_ROOT", output_root):
-                result, code = qa_assemble.run(
+                result, _code = qa_assemble.run(
                     source, None, check_only=True, require_live=False, dhash_threshold=8
                 )
             # ถ้า ok=True ต้องไม่มี warning
@@ -491,7 +490,7 @@ class JsonOutputTests(unittest.TestCase):
 
     def test_json_output_parseable_with_near_duplicate_warnings(self):
         """result dict ต้อง JSON-serializable และ near_duplicate_warnings ต้องมี fields ที่จำเป็น"""
-        result, code = qa_assemble.run(
+        result, _code = qa_assemble.run(
             self.source, None, check_only=True, require_live=False, dhash_threshold=64
         )
         json_str = json.dumps(result, ensure_ascii=False)
@@ -537,7 +536,7 @@ class BackwardCompatTests(unittest.TestCase):
             [sys.executable, "scripts/pipeline.py", "status"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
-            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"}, check=False,
         )
         self.assertNotIn("ImportError", result.stderr)
         self.assertNotIn("ModuleNotFoundError", result.stderr)
@@ -551,7 +550,7 @@ class BackwardCompatTests(unittest.TestCase):
              "--source", ".", "--check-only", "--dhash-threshold", "99"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
-            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"}, check=False,
         )
         self.assertNotEqual(result.returncode, 0)
 
@@ -564,7 +563,7 @@ class BackwardCompatTests(unittest.TestCase):
              "--source", ".", "--check-only", "--dhash-threshold", "-1"],
             capture_output=True, text=True, timeout=15,
             cwd=str(Path(__file__).resolve().parent.parent),
-            env={**__import__("os").environ, "STP_RUN_LOG": "0"},
+            env={**__import__("os").environ, "STP_RUN_LOG": "0"}, check=False,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("0–64", result.stderr)

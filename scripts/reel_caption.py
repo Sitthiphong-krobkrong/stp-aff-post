@@ -38,8 +38,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.caption_lint import (  # noqa: E402
-    BANNED_PHRASES, CTA_PREFIX, EMOJI_RE, HASHTAG_RE, PRICE_RE, URL_RE, caption_hook, same_hook,
+from scripts.caption_lint import (
+    BANNED_PHRASES,
+    CTA_PREFIX,
+    EMOJI_RE,
+    HASHTAG_RE,
+    PRICE_RE,
+    URL_RE,
+    caption_hook,
+    same_hook,
 )
 
 LINK_V_PLACEHOLDER = "{LINK_V}"

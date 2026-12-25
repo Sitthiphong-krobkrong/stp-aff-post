@@ -27,7 +27,7 @@ from scripts.product_select import MIN_COMMISSION_THB, NORMAL_FILTERS, _parse_mi
 from scripts.sub_id import _pascal
 
 TEMPLATE = Path(__file__).resolve().parent / "js" / "offer_scrape.js"
-_CFG_RE = re.compile(r"/\*CFG\*/.*?/\*CFG\*/", re.S)
+_CFG_RE = re.compile(r"/\*CFG\*/.*?/\*CFG\*/", re.DOTALL)
 
 # หมวดที่ยังไม่เคยโพสต์ (รอบ 3) — [keyword ไทย, slug สำหรับ Sub ID]
 DEFAULT_KEYWORDS = [

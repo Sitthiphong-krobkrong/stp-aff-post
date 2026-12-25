@@ -132,8 +132,8 @@ class PendingTest(unittest.TestCase):
     def test_window_and_dirs(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
-            a = make_pack(root, "a", post_date="2026-12-15")
-            b = make_pack(root, "b", post_date="2026-12-16", sub="scheduled")
+            make_pack(root, "a", post_date="2026-12-15")
+            make_pack(root, "b", post_date="2026-12-16", sub="scheduled")
             make_pack(root, "old", post_date="2026-12-01")
             make_pack(root, "far", post_date="2027-01-30")
             got = drive_sync.pending_packs(root, days=7, today=date(2026, 12, 14))
@@ -245,7 +245,7 @@ class StatusFolderTest(unittest.TestCase):
 
     def test_housekeeping_marks_posted_and_uploads_late_reel_pick(self):
         from unittest.mock import patch
-        runner, calls = fake_drive("1-todo/posted/\n")
+        runner, _calls = fake_drive("1-todo/posted/\n")
         with tempfile.TemporaryDirectory() as t:
             posted = make_pack(Path(t), "posted", post_date="2026-12-20", sub="published")
             (posted / "caption.txt").write_text("hook one\n", encoding="utf-8")
@@ -311,9 +311,8 @@ class WatchTest(unittest.TestCase):
 
     def test_busy_lock_skips_without_touching_drive(self):
         runner, calls = fake_drive(self.CLIP)
-        with tempfile.TemporaryDirectory() as t:
-            with drive_sync._reel_lock(Path(t)):
-                out = drive_sync.watch(Path(t), runner=runner, base="gd:f")
+        with tempfile.TemporaryDirectory() as t, drive_sync._reel_lock(Path(t)):
+            out = drive_sync.watch(Path(t), runner=runner, base="gd:f")
         self.assertEqual((out["skipped"], calls), ("busy", []))
 
     def test_bad_clip_is_tried_and_reported_once(self):
@@ -346,6 +345,7 @@ class WatchTest(unittest.TestCase):
 class StitchFfmpegTest(unittest.TestCase):
     def _run(self, *, audio: bool):
         from PIL import Image
+
         from scripts import reel_final
         with tempfile.TemporaryDirectory() as t:
             d = Path(t)
@@ -375,7 +375,7 @@ class StitchFfmpegTest(unittest.TestCase):
 class BaUploadLayoutTest(unittest.TestCase):
     def test_flow_and_meta_sets_are_self_contained(self):
         from unittest.mock import patch
-        runner, calls = fake_drive()
+        runner, _calls = fake_drive()
         with tempfile.TemporaryDirectory() as t:
             pack = make_pack(Path(t))
             (pack / "images").mkdir()
